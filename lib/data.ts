@@ -1,6 +1,8 @@
 import { unstable_cache } from 'next/cache';
 import { cache } from 'react';
 import { seed as fictionalSeed } from './seed';
+import { emptySnapshot, withHistory } from './history';
+import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, withBroadcastTimes } from './mal';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
@@ -26,11 +28,23 @@ const withMal = async (seed: Seed): Promise<Seed> => {
   return shows ? withBroadcastTimes(seed, shows) : seed;
 };
 
+// Recorded date changes, written by the cron route. Read at most once per 6 hours so visitors never touch Blob
+// (going over Blob's Hobby limits blocks it for 30 days); any Blob problem just means no history is shown.
+const storedHistory = unstable_cache(async () => {
+  if (!historyEnabled()) return emptySnapshot();
+  try {
+    return (await readSnapshot()).snapshot;
+  } catch (error) {
+    console.warn('History: could not read stored date changes:', String(error));
+    return emptySnapshot();
+  }
+}, ['release-history-v1'], { revalidate: 6 * 3600 });
+
 // One fixed cache key for the whole live schedule. If a refresh throws, Next.js keeps serving the last good copy
 // ("the last successfully generated data will continue to be served"), so an outage never blanks the site.
 // The token is read inside, not passed in: arguments become part of the stored cache key.
 const liveSeed = unstable_cache(
-  async () => withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)),
+  async () => withHistory(await withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)), await storedHistory()),
   ['live-seed-v1'],
   { revalidate: 6 * 3600 },
 );
@@ -61,7 +75,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
   const token = process.env.TMDB_TOKEN;
   if (token && tmdbIdentity(slug)) {
     const seed = await fetchTmdbTitle(token, slug);
-    return seed && withMal(seed);
+    return seed && withHistory(await withMal(seed), await storedHistory());
   }
   const seed = await loadSeed();
   if (seed.unavailable) throw new Error('TMDB is unavailable');

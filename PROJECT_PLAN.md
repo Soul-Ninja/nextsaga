@@ -257,7 +257,8 @@ Weeks are planning targets, not commitments; provider permission or licensing wo
 - [ ] Friendly error page (`app/error.tsx`) and a degraded state for when TMDB is unreachable, instead of Next.js's bare "This page couldn't load".
 - [ ] Deploy to Vercel: set `TMDB_TOKEN`, `MAL_CLIENT_ID` and `NEXT_PUBLIC_SITE_URL`, check security headers and `robots.txt` on the live site.
 - [ ] Add a Vercel firewall rate-limit rule for `/search` and `/anime/*`; the in-code limit (20 searches/minute per visitor) counts per server instance only.
-- [ ] Decide on storing previous release dates (Vercel KV or Postgres) so live postponements are recorded, as `AGENTS.md` requires.
+- [x] Store previous release dates (owner decision 2026-11-21: one private Vercel Blob file). `lib/history.ts` + `app/api/history/refresh` record every TMDB date change; Vercel Cron runs it 4x a day (`vercel.json`, Hobby allows once-daily jobs); writes only on change, with `ifMatch` conditional writes; pages read it through a 6-hour cache.
+- [ ] At deploy: create a **private** Blob store (access cannot be changed later), connect it to the project, set `CRON_SECRET` (16+ random characters). Check the first cron runs in the Vercel logs.
 - [ ] Add the official TMDB logo to the attribution (from themoviedb.org/about/logos-attribution).
 - [ ] Waiting on replies: AniList (emailed 2026-11-17) and MyAnimeList (support form, 2026-11-17).
 
