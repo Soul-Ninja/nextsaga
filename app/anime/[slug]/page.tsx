@@ -15,7 +15,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
   const seed = await loadAnimeSeed(slug).catch(() => null);
   const anime = seed?.anime.find((a) => a.slug === slug);
-  return { title: anime ? `${titleOf(anime)} · Nextwatch` : 'Nextwatch' };
+  return { title: anime ? `${titleOf(anime)} · Nextwatch` : 'Not found · Nextwatch' };
 }
 
 export default async function AnimePage({ params }: Props) {

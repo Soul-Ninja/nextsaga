@@ -86,3 +86,65 @@ input[type='search']:focus-visible { outline: 2px solid var(--radar); outline-of
 .prose h2 { margin: 1.5rem 0 0.5rem; font-size: 1.15rem; }
 .prose p, .prose li { color: var(--text); }
 .prose ul { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
+
+/* ---- Signal lost: error and 404 pages ----------------------------------------------------------
+   Motion borrows stop-motion timing (stepped easing, ~10-13 fps) so the TV feels hand-animated. */
+.signal-lost { max-width: 36rem; margin: 0 auto; padding: 2rem 1rem 3rem; display: grid; justify-items: center; gap: 0.75rem; text-align: center; }
+.signal-lost h1 { margin-top: 1.25rem; font-size: clamp(1.6rem, 5vw, 2.2rem); text-wrap: balance; }
+.signal-lost p { max-width: 60ch; }
+.signal-status { min-height: 1.5em; color: var(--radar); }
+.signal-actions { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.75rem; }
+.signal-actions .follow { margin-top: 0; }
+.signal-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 1rem; border-radius: 8px; background: var(--surface); text-decoration: none; }
+.signal-link:focus-visible, .signal-lost a:focus-visible { outline: 2px solid var(--radar); outline-offset: 2px; }
+.signal-lost code { font-size: 0.9em; color: var(--text); }
+
+.tv { --tv-w: clamp(220px, 62vw, 320px); position: relative; width: var(--tv-w); padding-bottom: 10px; }
+.tv-body { position: relative; z-index: 1; padding: 12px 12px 10px; border-radius: 22px; background: var(--surface); box-shadow: 0 18px 40px -18px rgb(0 0 0 / 0.8), inset 0 1px 0 rgb(255 255 255 / 0.06); }
+.tv-screen { position: relative; aspect-ratio: 4 / 3; border-radius: 16px / 22px; overflow: hidden; background: #040406; box-shadow: inset 0 0 0 2px #000, inset 0 0 28px rgb(66 215 195 / 0.12); }
+.tv-screen::after { content: ''; position: absolute; inset: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(ellipse at center, transparent 55%, rgb(0 0 0 / 0.55)); }
+.tv-picture { position: absolute; inset: 0; display: grid; place-items: center; transform-origin: center; }
+.tv-noise { position: absolute; inset: -40%; width: 180%; height: 180%; opacity: 0.55; mix-blend-mode: screen;
+  animation: tv-static 0.6s steps(1) infinite; }
+.tv-roll { position: absolute; inset: 0 0 auto; height: 28%; background: linear-gradient(to bottom, transparent, rgb(255 255 255 / 0.09), transparent);
+  animation: tv-roll 3.4s linear infinite; }
+.tv-label { position: relative; margin: 0; padding: 0.2rem 0.55rem; background: #000; color: var(--text); font-weight: 800; letter-spacing: 0.14em; font-size: clamp(0.8rem, 2.6vw, 1rem);
+  animation: tv-stamp 0.42s steps(3) both; }
+.tv-panel { display: flex; align-items: center; gap: 10px; padding: 9px 4px 0; }
+.tv-knob { width: 18px; height: 18px; border-radius: 50%; background: conic-gradient(from 0deg, #3a3a48 0 85%, var(--signal) 85% 92%, #3a3a48 92%); box-shadow: inset 0 0 0 2px #0c0c11; }
+.tv-knob-small { width: 12px; height: 12px; }
+.tv-grille { flex: 1; height: 10px; border-radius: 3px; background: repeating-linear-gradient(90deg, #0c0c11 0 3px, transparent 3px 7px); opacity: 0.8; }
+.tv-foot { position: absolute; bottom: 0; width: 14%; height: 12px; border-radius: 0 0 6px 6px; background: #0e0e14; }
+.tv-foot-left { left: 16%; } .tv-foot-right { right: 16%; }
+.tv-bolt { position: absolute; z-index: 2; top: 18%; width: 15%; fill: var(--signal); opacity: 0; pointer-events: none; }
+.tv-bolt-left { left: -9%; transform: rotate(-14deg); } .tv-bolt-right { right: -9%; transform: scaleX(-1) rotate(-14deg); }
+
+/* The authored moment: power down to a line, then a dot, then bloom back - in choppy frames. */
+.tv[data-phase='retuning'] .tv-picture { animation: tv-power-cycle 0.95s steps(12, end) both; }
+.tv[data-phase='retuning'] .tv-bolt { animation: tv-bolt 0.95s steps(6, end) both; }
+.tv[data-phase='retuning'] .tv-knob:first-child { animation: tv-knob 0.5s steps(4, end) both; }
+.tv[data-hidden] *, .tv[data-hidden] *::after { animation-play-state: paused !important; }
+
+@keyframes tv-static { /* jumps stay within the 40% overhang on every side */
+  0% { transform: translate(0, 0); } 17% { transform: translate(-11%, 7%); } 33% { transform: translate(6%, -9%); }
+  50% { transform: translate(-7%, -4%); } 67% { transform: translate(9%, 10%); } 83% { transform: translate(-3%, 12%); }
+}
+@keyframes tv-roll { from { transform: translateY(-110%); } to { transform: translateY(380%); } }
+@keyframes tv-stamp { from { transform: scale(1.45); } to { transform: scale(1); } } /* scale only: the label never depends on animation to be visible */
+@keyframes tv-power-cycle {
+  0% { transform: scale(1, 1); filter: brightness(1); }
+  22% { transform: scale(1, 0.03); filter: brightness(2.4); }
+  38% { transform: scale(0.03, 0.03); filter: brightness(3); }
+  52% { transform: scale(0, 0); opacity: 0; }
+  66% { transform: scale(0.03, 0.03); opacity: 1; filter: brightness(3); }
+  82% { transform: scale(1, 0.03); filter: brightness(2.2); }
+  100% { transform: scale(1, 1); filter: brightness(1); }
+}
+@keyframes tv-bolt { 0%, 30% { opacity: 0; } 40% { opacity: 1; translate: 0 -4px; } 60% { opacity: 1; translate: 0 2px; } 80% { opacity: 1; } 100% { opacity: 0; } }
+@keyframes tv-knob { to { rotate: 135deg; } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tv-noise, .tv-roll, .tv-label { animation: none; }
+  .tv-roll { display: none; }
+}
