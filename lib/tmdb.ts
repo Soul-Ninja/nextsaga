@@ -1,6 +1,7 @@
 import type { Anime, EventStatus, ReleaseEvent, Seed, SourceEvidence } from './types';
 import { getJson } from './http';
 import { seedProblems } from './validate';
+import { isPosterPath } from './poster';
 
 // TMDB is a general film/TV database: episode dates come without times, so events are DAY precision at best.
 const API = 'https://api.themoviedb.org/3';
@@ -9,7 +10,9 @@ const ANIMATION = 16;
 export const MOVIE_REGIONS = ['JP', 'IN', 'US'];
 
 // ---- Response shapes (only the fields we read). Everything is checked at runtime: TMDB is an external source.
-interface TvSummary { id: number; name: string; original_name: string; first_air_date?: string }
+// poster_path, overview and genres are unchecked here: details() validates them.
+interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown }
+interface TvSummary extends Details { id: number; name: string; original_name: string; first_air_date?: string }
 interface TvDetails extends TvSummary {
   status?: string;
   production_companies?: Array<{ name: string }>;
@@ -17,7 +20,7 @@ interface TvDetails extends TvSummary {
   next_episode_to_air?: { air_date?: string; episode_number?: number; season_number?: number } | null;
   seasons?: Array<{ season_number: number; air_date?: string }>;
 }
-interface MovieSummary { id: number; title: string; original_title: string; release_date?: string }
+interface MovieSummary extends Details { id: number; title: string; original_title: string; release_date?: string }
 interface ReleaseDates { results: Array<{ iso_3166_1: string; release_dates: Array<{ release_date: string; type: number }> }> }
 
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
@@ -86,7 +89,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
   if (!nonEmpty(identity.kind === 'tv' ? data.name : data.title)) throw new Error('Invalid TMDB title name');
   // Normalize optional fields before the existing typed mapper; malformed nested rows cannot crash it.
   const mapped = identity.kind === 'tv'
-    ? mapTv({ id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
+    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
       first_air_date: isDate(data.first_air_date) ? data.first_air_date : undefined,
       status: typeof data.status === 'string' ? data.status : undefined,
       production_companies: Array.isArray(data.production_companies) ? data.production_companies.filter((c: unknown) => record(c) && nonEmpty(c.name)) as Array<{ name: string }> : [],
@@ -97,7 +100,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
         episode_number: positiveId(data.next_episode_to_air.episode_number) ? data.next_episode_to_air.episode_number : undefined,
         season_number: positiveId(data.next_episode_to_air.season_number) ? data.next_episode_to_air.season_number : undefined,
       } : null }, now)
-    : mapMovie({ id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
+    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
       status: typeof data.status === 'string' ? data.status : undefined }, normalizeReleaseDates(data.release_dates), now);
   if (!mapped) return null;
   mapped.anime.slug = animeId;
@@ -121,6 +124,20 @@ function titles(name: string, original: string): Record<string, string> {
   return original && original !== name ? { en: name, ja: original } : { en: name };
 }
 
+// Synopses ship to every browser with the schedule, so they are kept short and cut at a word.
+const OVERVIEW_MAX = 300;
+function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres'> {
+  const text = nonEmpty(d.overview) ? d.overview.trim().replace(/\s+/g, ' ') : '';
+  const overview = text.length > OVERVIEW_MAX ? `${text.slice(0, OVERVIEW_MAX + 1).replace(/\s+\S*$/, '')}…` : text;
+  const genres = Array.isArray(d.genres)
+    ? d.genres.flatMap((g: unknown) => (record(g) && g.id !== ANIMATION && nonEmpty(g.name) ? [g.name.trim()] : [])).slice(0, 3) : [];
+  return {
+    ...(isPosterPath(d.poster_path) && { posterPath: d.poster_path }),
+    ...(overview && { overview }),
+    ...(genres.length > 0 && { genres }),
+  };
+}
+
 const TV_STATUS: Record<string, EventStatus> = { 'In Production': 'IN_PRODUCTION', Planned: 'ANNOUNCED', Pilot: 'ANNOUNCED' };
 const MOVIE_STATUS: Record<string, EventStatus> = { 'In Production': 'IN_PRODUCTION', 'Post Production': 'IN_PRODUCTION', Planned: 'ANNOUNCED' };
 
@@ -134,7 +151,7 @@ export function mapTv(tv: TvDetails, now: string): { anime: Anime; events: Relea
   };
   const anime: Anime = {
     id, slug: slugFor(tv.name, tv.id), titles: titles(tv.name, tv.original_name), format: 'TV',
-    studios: tv.production_companies?.map((c) => c.name).filter(nonEmpty).slice(0, 3),
+    studios: tv.production_companies?.map((c) => c.name).filter(nonEmpty).slice(0, 3), ...details(tv),
   };
   const today = now.slice(0, 10);
   const next = tv.next_episode_to_air;
@@ -173,7 +190,7 @@ export function mapMovie(movie: MovieSummary & { status?: string }, dates: Relea
     id: `ev-${id}`, sourceName: 'TMDB', url: `https://www.themoviedb.org/movie/${movie.id}`,
     claim: 'Release dates by country listed on TMDB', observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
   };
-  const anime: Anime = { id, slug: slugFor(movie.title, movie.id), titles: titles(movie.title, movie.original_title), format: 'MOVIE' };
+  const anime: Anime = { id, slug: slugFor(movie.title, movie.id), titles: titles(movie.title, movie.original_title), format: 'MOVIE', ...details(movie) };
   const today = now.slice(0, 10);
   const events: ReleaseEvent[] = [];
   for (const country of Array.isArray(dates?.results) ? dates.results : []) {

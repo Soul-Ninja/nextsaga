@@ -4,6 +4,7 @@ import Link from 'next/link';
 import type { Anime } from '../../../lib/types';
 import { span, STATUS_LABEL, titleOf, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
+import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
 import { useViewer } from '../../useViewer';
@@ -41,10 +42,16 @@ export function AnimeDetail({ animeId, builtAt }: { animeId: string; builtAt: st
 
   return (
     <article aria-labelledby="anime-heading">
-      <h1 id="anime-heading">{title}</h1>
-      {facts && <p className="zone">{facts}</p>}
-      {!seed.fictional && <p className="meta">{seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View source</a>)}</p>}
-      <FollowButton animeId={anime.id} title={title} />
+      <div className="detail-head">
+        <Poster anime={anime} size="w342" title={title} />
+        <div>
+          <h1 id="anime-heading">{title}</h1>
+          {facts && <p className="zone">{facts}</p>}
+          {anime.overview && <p>{anime.overview}</p>}
+          {!seed.fictional && <p className="meta">{seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View source</a>)}</p>}
+          <FollowButton animeId={anime.id} title={title} />
+        </div>
+      </div>
 
       {relations.length > 0 && (
         <ul className="relations">

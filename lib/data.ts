@@ -45,7 +45,8 @@ const storedHistory = unstable_cache(async () => {
 // The token is read inside, not passed in: arguments become part of the stored cache key.
 const liveSeed = unstable_cache(
   async () => withHistory(await withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)), await storedHistory()),
-  ['live-seed-v1'],
+  // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
+  ['live-seed-v2'],
   { revalidate: 6 * 3600 },
 );
 

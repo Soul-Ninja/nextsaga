@@ -5,6 +5,7 @@ import { useState } from 'react';
 import { localDate, radarWeek, type RadarItem } from '../lib/radar';
 import { STATUS_LABEL, titleOf, whereLabel } from '../lib/universe';
 import { FollowButton } from './FollowButton';
+import { Poster } from './Poster';
 import { useSeed } from './SeedProvider';
 import { Sources } from './Sources';
 import { useViewer } from './useViewer';
@@ -33,12 +34,15 @@ function Row({ item, zone }: { item: RadarItem; zone: string }) {
       <p className="time">
         {item.instantUtc ? <><time dateTime={item.instantUtc}>{timeLabel(item.instantUtc, zone)}</time>{item.event.expectedTime && <span className="meta"> expected</span>}</> : untimedLabel(item)}
       </p>
-      <div>
+      <Poster anime={anime} size="w154" title={title} />
+      <div className="row-body">
         <h4>
           <Link href={`/anime/${anime.slug}`}>{title}</Link>
           {event.season !== undefined && ` · Season ${event.season}`}
           {event.episode !== undefined && ` · Episode ${event.episode}`}
         </h4>
+        {anime.genres && anime.genres.length > 0 && <p className="meta">{anime.genres.join(' · ')}</p>}
+        {anime.overview && <p className="overview">{anime.overview}</p>}
         <p>{whereLabel(event)} · {STATUS_LABEL[event.status]}</p>
         <Sources event={event} zone={zone} />
         <FollowButton animeId={anime.id} title={title} />

@@ -28,6 +28,8 @@ export interface Anime {
   format?: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL';
   studios?: string[];
   genres?: string[];
+  posterPath?: string; // TMDB image file path, e.g. "/abc.jpg"; see lib/poster.ts
+  overview?: string; // short synopsis from the source, at most ~300 characters
   relations?: Array<{ animeId: string; type: 'SEQUEL' | 'PREQUEL' | 'ADAPTATION' | 'OTHER' }>;
 }
 

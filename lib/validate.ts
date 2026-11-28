@@ -1,3 +1,4 @@
+import { isPosterPath } from './poster';
 import type { ReleaseWindow, Seed } from './types';
 
 // Date.parse rolls 2027-02-30 over to March, so compare the round-tripped string instead.
@@ -70,6 +71,7 @@ export function seedProblems(seed: Seed): string[] {
     if (slugs.has(a.slug)) at(`duplicate slug ${a.slug}`);
     slugs.add(a.slug);
     if (Object.keys(a.titles).length === 0) at('needs at least one title');
+    if (a.posterPath !== undefined && !isPosterPath(a.posterPath)) at('poster must be a plain TMDB image file path');
     for (const r of a.relations ?? []) if (!animeIds.has(r.animeId)) at(`unknown related anime ${r.animeId}`);
   }
 

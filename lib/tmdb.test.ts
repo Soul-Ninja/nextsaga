@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity } from './tmdb';
 import { seedProblems } from './validate';
+import { posterUrl } from './poster';
 
 // Hand-written payloads shaped like TMDB responses; not real TMDB content.
 const NOW = '2026-11-17T06:00:00Z';
@@ -253,5 +254,28 @@ describe('dropInvalid', () => {
     warn.mockRestore();
     expect(seed.anime.map((a) => a.id)).toEqual(['tmdb-tv-101']);
     expect(seedProblems(seed)).toEqual([]);
+  });
+});
+
+describe('poster art and details', () => {
+  it('keeps a TMDB poster path, a short synopsis and genre names (not "Animation")', () => {
+    const m = mapTv(tv({ poster_path: '/aB3_x-9.jpg', overview: '  A quiet story.  ', genres: [{ id: 16, name: 'Animation' }, { id: 18, name: 'Drama' }] }), NOW)!;
+    expect(m.anime).toMatchObject({ posterPath: '/aB3_x-9.jpg', overview: 'A quiet story.', genres: ['Drama'] });
+    expect(posterUrl(m.anime.posterPath!, 'w154')).toBe('https://image.tmdb.org/t/p/w154/aB3_x-9.jpg');
+  });
+
+  it('drops poster paths that are not plain TMDB image files and cuts long synopses at a word', () => {
+    for (const poster_path of ['https://evil.example/x.jpg', '/../x.jpg', '/x.svg', '', null]) {
+      expect(mapTv(tv({ poster_path }), NOW)!.anime.posterPath).toBeUndefined();
+    }
+    const overview = mapTv(tv({ overview: 'word '.repeat(100) }), NOW)!.anime.overview!;
+    expect(overview.length).toBeLessThanOrEqual(301);
+    expect(overview.endsWith('word…')).toBe(true);
+  });
+
+  it('carries the poster through a title lookup and a movie listing', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ id: 101, name: 'Example', original_language: 'ja', genres: [{ id: 16 }], status: 'Ended', poster_path: '/p.png' })));
+    expect((await fetchTmdbTitle('t', 'tmdb-tv-101', NOW, fetchImpl as typeof fetch))!.anime[0]!.posterPath).toBe('/p.png');
+    expect(mapMovie({ id: 7, title: 'Film', original_title: 'Film', poster_path: '/m.jpg' }, { results: [] }, NOW)!.anime.posterPath).toBe('/m.jpg');
   });
 });
