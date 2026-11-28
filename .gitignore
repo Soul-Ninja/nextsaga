@@ -11,3 +11,6 @@ test-results/
 !.env.example
 .env.local
 .agents/
+
+# Local Windows launcher, not shared
+start-local.bat
