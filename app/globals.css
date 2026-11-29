@@ -16,6 +16,10 @@ h1, h2, h3, p { margin: 0; }
 
 .site, main { max-width: 44rem; margin: 0 auto; padding: 1rem; }
 .brand { color: var(--text); font-weight: 700; font-size: 1.25rem; text-decoration: none; }
+.brand { display: inline-flex; align-items: center; min-height: 44px; }
+.wordmark { display: block; height: 1.6rem; width: auto; fill: currentColor; }
+.wordmark-accent { fill: var(--signal); }
+.brand:focus-visible { outline: 2px solid var(--radar); outline-offset: 4px; border-radius: 4px; }
 
 .banner { border: 1px solid var(--signal); border-radius: 8px; padding: 0.75rem; margin-bottom: 1rem; }
 .zone, .empty, .meta { color: var(--muted); }

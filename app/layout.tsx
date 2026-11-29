@@ -5,6 +5,7 @@ import { loadSeed } from '../lib/data';
 import { CORRECTIONS_URL, SITE_URL } from '../lib/site';
 import { MainNav } from './MainNav';
 import { SeedProvider } from './SeedProvider';
+import { Wordmark } from './Wordmark';
 import './globals.css';
 
 export const metadata: Metadata = {
@@ -19,7 +20,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en">
       <body>
         <header className="site">
-          <Link href="/" className="brand">Nextwatch</Link>
+          <Link href="/" className="brand"><Wordmark /><span className="sr-only">Nextwatch</span></Link>
           <MainNav />
           {/* A plain GET form, so search works before (or without) JavaScript. */}
           <form action="/search" role="search" className="site-search">
