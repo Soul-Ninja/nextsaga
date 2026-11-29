@@ -5,5 +5,6 @@ export const POSTER_PATH = /^\/[A-Za-z0-9_-]+\.(?:jpg|jpeg|png|webp)$/;
 
 export const isPosterPath = (value: unknown): value is string => typeof value === 'string' && POSTER_PATH.test(value);
 
-/** TMDB's own pre-made sizes; w154 suits list rows, w342 a title page. */
-export const posterUrl = (path: string, size: 'w154' | 'w342') => `https://image.tmdb.org/t/p/${size}${path}`;
+/** TMDB's own pre-made sizes; w154 suits list rows, w342 rails and title pages, w780 the home-page hero. */
+export type PosterSize = 'w154' | 'w342' | 'w780';
+export const posterUrl = (path: string, size: PosterSize) => `https://image.tmdb.org/t/p/${size}${path}`;

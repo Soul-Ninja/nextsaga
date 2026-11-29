@@ -52,6 +52,7 @@ Store source links and verification times per claim. Prefer official studio, pro
 - A changed/retracted date invalidates previous countdown and generates an audit record.
 
 ## 5. Images, trailers, typography
+- TMDB popularity score (2026-11-29): used only to order premieres and choose the home-page hero, labelled as TMDB's score and never shown as a count of people. It is part of the already-approved TMDB data.
 - Asset inventory: TMDB poster art (see the TMDB row above), hotlinked from `image.tmdb.org`; owner: the title's rights holders; limits: non-commercial, no rehosting or transformation. Only plain TMDB file paths are accepted (`lib/poster.ts`).
 - Maintain an inventory of assets: source, creator/owner, license or authorization, attribution, format and expiry/limits.
 - Prefer authorized official poster/key art URLs or licensed assets; do not assume any API image can be downloaded, rehosted, transformed or redistributed.

@@ -12,14 +12,19 @@ const FORMAT_LABELS: Record<NonNullable<Anime['format']>, string> = {
   TV: 'TV', MOVIE: 'Movies', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Specials',
 };
 
-export function Horizon({ format: param, builtAt }: { format?: string; builtAt: string }) {
+export function Horizon({ format: param, genre: genreParam, builtAt }: { format?: string; genre?: string; builtAt: string }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   // Only offer formats that exist in the data, so no filter can lead to a guaranteed empty page.
   const FORMATS = [...new Set(seed.anime.flatMap((a) => a.format ?? []))];
 
   const format = FORMATS.find((f) => f === param); // ignore unknown values instead of showing nothing
-  const items = upcomingFor(seed, seed.anime.filter((a) => !format || a.format === format).map((a) => a.id), view.now)
+  const genre = seed.anime.some((a) => a.genres?.includes(genreParam ?? '')) ? genreParam : undefined;
+  const href = (f?: string, g?: string) => {
+    const q = new URLSearchParams({ ...(f && { format: f }), ...(g && { genre: g }) }).toString();
+    return q ? `/horizon?${q}` : '/horizon';
+  };
+  const items = upcomingFor(seed, seed.anime.filter((a) => (!format || a.format === format) && (!genre || a.genres?.includes(genre))).map((a) => a.id), view.now)
     .filter((i) => i.next);
   const groups = horizonGroups(items, view.now).filter((g) => g.items.length > 0);
 
@@ -35,7 +40,7 @@ export function Horizon({ format: param, builtAt }: { format?: string; builtAt: 
         <ul className="days">
           {[undefined, ...FORMATS].map((f) => (
             <li key={f ?? 'all'}>
-              <Link href={f ? `/horizon?format=${f}` : '/horizon'} aria-current={f === format ? 'true' : undefined}>
+              <Link href={href(f, genre)} aria-current={f === format ? 'true' : undefined}>
                 {f ? FORMAT_LABELS[f] : 'All'}
               </Link>
             </li>
@@ -43,6 +48,7 @@ export function Horizon({ format: param, builtAt }: { format?: string; builtAt: 
         </ul>
       </nav>
 
+      {genre && <p className="filter-note">Genre: <strong>{genre}</strong> <Link href={href(format)}>Show all genres</Link></p>}
       {groups.length === 0 && <p className="empty">No upcoming titles match this filter.</p>}
       {groups.map((g) => (
         <section key={g.bucket} className="day" aria-labelledby={`h-${g.bucket}`}>

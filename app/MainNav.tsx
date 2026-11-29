@@ -4,9 +4,9 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 
 const LINKS = [
-  { href: '/', label: 'Radar' },
-  { href: '/horizon', label: 'Horizon' },
-  { href: '/my-universe', label: 'My Universe' },
+  { href: '/#radar', path: '/', label: 'Radar' }, // the Radar sits below the home-page hero
+  { href: '/horizon', path: '/horizon', label: 'Horizon' },
+  { href: '/my-universe', path: '/my-universe', label: 'My Universe' },
 ];
 
 export function MainNav() {
@@ -14,9 +14,9 @@ export function MainNav() {
   return (
     <nav aria-label="Main">
       <ul className="main-nav">
-        {LINKS.map(({ href, label }) => (
+        {LINKS.map(({ href, path, label }) => (
           <li key={href}>
-            <Link href={href} aria-current={pathname === href ? 'page' : undefined}>{label}</Link>
+            <Link href={href} aria-current={pathname === path ? 'page' : undefined}>{label}</Link>
           </li>
         ))}
       </ul>

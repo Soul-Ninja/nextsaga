@@ -46,7 +46,7 @@ const storedHistory = unstable_cache(async () => {
 const liveSeed = unstable_cache(
   async () => withHistory(await withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)), await storedHistory()),
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v2'],
+  ['live-seed-v3'],
   { revalidate: 6 * 3600 },
 );
 

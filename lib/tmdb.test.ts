@@ -279,3 +279,10 @@ describe('poster art and details', () => {
     expect(mapMovie({ id: 7, title: 'Film', original_title: 'Film', poster_path: '/m.jpg' }, { results: [] }, NOW)!.anime.posterPath).toBe('/m.jpg');
   });
 });
+
+describe('popularity', () => {
+  it('keeps TMDB’s popularity score and drops anything that is not a non-negative number', () => {
+    expect(mapTv(tv({ popularity: 12.5 }), NOW)!.anime.popularity).toBe(12.5);
+    for (const popularity of [-1, Number.NaN, '5', null]) expect(mapTv(tv({ popularity }), NOW)!.anime.popularity).toBeUndefined();
+  });
+});

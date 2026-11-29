@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { STATUS_LABEL, titleOf, whenLabel, whereLabel, type UniverseItem } from '../lib/universe';
 import { FollowButton } from './FollowButton';
+import { Poster } from './Poster';
 import { Sources } from './Sources';
 
 /** A title with its next release, as shown on Horizon and My Universe. */
@@ -11,6 +12,8 @@ export function ReleaseCard({ item, zone }: { item: UniverseItem; zone: string }
   const title = titleOf(anime);
   return (
     <li className="card">
+      <Poster anime={anime} size="w154" title={title} />
+      <div className="row-body">
       <h3><Link href={`/anime/${anime.slug}`}>{title}</Link></h3>
       {anime.format && <p className="meta">{anime.format === 'MOVIE' ? 'Movie' : anime.format}</p>}
       {next ? (
@@ -28,6 +31,7 @@ export function ReleaseCard({ item, zone }: { item: UniverseItem; zone: string }
         <p className="meta">No upcoming release loaded. Open the title for release details.</p>
       )}
       <div><FollowButton animeId={anime.id} title={title} /></div>
+      </div>
     </li>
   );
 }

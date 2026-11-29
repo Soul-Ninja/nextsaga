@@ -30,6 +30,7 @@ export interface Anime {
   genres?: string[];
   posterPath?: string; // TMDB image file path, e.g. "/abc.jpg"; see lib/poster.ts
   overview?: string; // short synopsis from the source, at most ~300 characters
+  popularity?: number; // TMDB's own popularity score (a relative trend signal, not a count of people)
   relations?: Array<{ animeId: string; type: 'SEQUEL' | 'PREQUEL' | 'ADAPTATION' | 'OTHER' }>;
 }
 

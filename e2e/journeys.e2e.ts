@@ -72,6 +72,26 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByText('You’re not following anything yet.')).toBeVisible();
   });
 
+  test('a day chip shows that day only and marks itself current', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/');
+    const days = page.getByRole('navigation', { name: 'Choose a day' });
+    await expect(page.locator('#day-2026-11-16')).toBeVisible();
+    await days.getByRole('link', { name: /^Fri 20/ }).click();
+    await expect(page.locator('#day-2026-11-20')).toBeVisible();
+    await expect(page.locator('#day-2026-11-16')).toBeHidden();
+    await expect(days.getByRole('link', { name: /^Fri 20/ })).toHaveAttribute('aria-current', 'true');
+  });
+
+  test('a genre on the home page opens Horizon filtered to it', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/');
+    await page.getByRole('link', { name: /^Fantasy/ }).click();
+    await expect(page).toHaveURL(/\/horizon\?genre=Fantasy$/);
+    await expect(page.getByRole('main').getByRole('link', { name: 'Glass Orchard Season 2' })).toBeVisible();
+    await expect(page.getByRole('main').getByRole('link', { name: 'Lantern Tide' })).toHaveCount(0);
+  });
+
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
     await at(page, new Date('2026-11-20T15:14:57Z'));
     await page.goto('/');

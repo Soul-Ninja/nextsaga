@@ -11,7 +11,7 @@ export const MOVIE_REGIONS = ['JP', 'IN', 'US'];
 
 // ---- Response shapes (only the fields we read). Everything is checked at runtime: TMDB is an external source.
 // poster_path, overview and genres are unchecked here: details() validates them.
-interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown }
+interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown; popularity?: unknown }
 interface TvSummary extends Details { id: number; name: string; original_name: string; first_air_date?: string }
 interface TvDetails extends TvSummary {
   status?: string;
@@ -89,7 +89,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
   if (!nonEmpty(identity.kind === 'tv' ? data.name : data.title)) throw new Error('Invalid TMDB title name');
   // Normalize optional fields before the existing typed mapper; malformed nested rows cannot crash it.
   const mapped = identity.kind === 'tv'
-    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
+    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
       first_air_date: isDate(data.first_air_date) ? data.first_air_date : undefined,
       status: typeof data.status === 'string' ? data.status : undefined,
       production_companies: Array.isArray(data.production_companies) ? data.production_companies.filter((c: unknown) => record(c) && nonEmpty(c.name)) as Array<{ name: string }> : [],
@@ -100,7 +100,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
         episode_number: positiveId(data.next_episode_to_air.episode_number) ? data.next_episode_to_air.episode_number : undefined,
         season_number: positiveId(data.next_episode_to_air.season_number) ? data.next_episode_to_air.season_number : undefined,
       } : null }, now)
-    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
+    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
       status: typeof data.status === 'string' ? data.status : undefined }, normalizeReleaseDates(data.release_dates), now);
   if (!mapped) return null;
   mapped.anime.slug = animeId;
@@ -126,7 +126,7 @@ function titles(name: string, original: string): Record<string, string> {
 
 // Synopses ship to every browser with the schedule, so they are kept short and cut at a word.
 const OVERVIEW_MAX = 300;
-function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres'> {
+function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity'> {
   const text = nonEmpty(d.overview) ? d.overview.trim().replace(/\s+/g, ' ') : '';
   const overview = text.length > OVERVIEW_MAX ? `${text.slice(0, OVERVIEW_MAX + 1).replace(/\s+\S*$/, '')}…` : text;
   const genres = Array.isArray(d.genres)
@@ -135,6 +135,7 @@ function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres'> 
     ...(isPosterPath(d.poster_path) && { posterPath: d.poster_path }),
     ...(overview && { overview }),
     ...(genres.length > 0 && { genres }),
+    ...(typeof d.popularity === 'number' && Number.isFinite(d.popularity) && d.popularity >= 0 && { popularity: d.popularity }),
   };
 }
 
