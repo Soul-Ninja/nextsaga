@@ -9,7 +9,7 @@
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 system-ui, sans-serif; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 16px/1.5 var(--font-body), system-ui, sans-serif; }
 a { color: var(--radar); }
 a:focus-visible { outline: 2px solid var(--radar); outline-offset: 2px; }
 h1, h2, h3, p { margin: 0; }
@@ -37,6 +37,8 @@ h1, h2, h3, p { margin: 0; }
 .row h4 { font-size: 1rem; margin: 0; }
 .row-body { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
 .time { font-weight: 600; }
+/* Barlow's digits are proportional by default; equal-width digits keep times and counts aligned. */
+.time, .count, time { font-variant-numeric: tabular-nums; }
 .overview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 0.95rem; }
 @media (max-width: 30rem) { .row { grid-template-columns: 4.5rem 1fr; gap: 0.25rem 0.75rem; } .row .time { grid-column: 1 / -1; } }
 

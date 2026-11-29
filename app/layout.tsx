@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { Barlow } from 'next/font/google';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
 import { loadSeed } from '../lib/data';
@@ -7,6 +8,10 @@ import { MainNav } from './MainNav';
 import { SeedProvider } from './SeedProvider';
 import { Wordmark } from './Wordmark';
 import './globals.css';
+
+// Self-hosted at build time (no request to Google from visitors). Barlow has no variable version, so only the
+// weights the CSS uses are loaded; latin-ext covers romanised titles such as "Shōnen".
+const barlow = Barlow({ weight: ['400', '600', '700'], subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-body' });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -17,7 +22,7 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const seed = await loadSeed();
   return (
-    <html lang="en">
+    <html lang="en" className={barlow.variable}>
       <body>
         <header className="site">
           <Link href="/" className="brand"><Wordmark /><span className="sr-only">Nextwatch</span></Link>
