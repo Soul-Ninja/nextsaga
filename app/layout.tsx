@@ -44,7 +44,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </ul>
           {!seed.fictional && (
             <p className="meta">
-              Release data from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>. This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
+              {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
+              Release data from <a href="https://www.themoviedb.org" rel="noopener noreferrer" className="tmdb-logo"><img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} /></a>. This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.
             </p>
           )}
         </footer>

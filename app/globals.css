@@ -93,6 +93,8 @@ input[type='search']:focus-visible { outline: 2px solid var(--radar); outline-of
 .site-footer { max-width: 44rem; margin: 2rem auto 0; padding: 1rem; border-top: 1px solid var(--surface); }
 .site-footer ul { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; list-style: none; margin: 0; padding: 0; }
 .site-footer a { display: inline-block; min-height: 44px; line-height: 44px; color: var(--muted); }
+/* TMDB's approved logo, unaltered (only scaled), as its terms require. */
+.tmdb-logo img { height: 1.25rem; width: auto; vertical-align: middle; }
 .prose h2 { margin: 1.5rem 0 0.5rem; font-size: 1.15rem; }
 .prose p, .prose li { color: var(--text); }
 .prose ul { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
