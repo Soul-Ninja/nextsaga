@@ -1,6 +1,6 @@
 # Nextsaga — Data Sources, Provenance and Asset Policy
 
-> The project was called Nextwatch until 2026-12-05. Approvals recorded below under that period apply to the same project; the MyAnimeList API client was renamed to Nextsaga on 2026-12-06; the TMDB app registration and the AniList enquiry still show the old name until the owner updates them.
+> The project was called Nextwatch until 2026-12-05. Approvals recorded below under that period apply to the same project; the MyAnimeList API client was renamed to Nextsaga on 2026-12-06; the TMDB API key holds no site-specific details (owner, 2026-12-06), so nothing there needs renaming; the AniList enquiry (2026-11-17) still uses the old name.
 
 **Status:** REQUIRED PRE-IMPLEMENTATION RESEARCH. No provider is automatically approved by inclusion below.
 
