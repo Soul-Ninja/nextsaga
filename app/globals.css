@@ -1,5 +1,5 @@
 /* ---- Nextsaga visual identity ----------------------------------------------------------------
-   Plain black, white type, one red "on air" accent (from the wordmark) and teal for links and follows.
+   Plain black, white type, one red accent (the band of light in the mark) and teal for links and follows.
    Dusk is an anime magic-hour sky (sakura pink, violet, evening blue). It appears in only three places:
    the header line, the hero glow and the countdown rule. Everything else stays black and white. */
 :root {
@@ -37,7 +37,7 @@ h3 { font-size: 1.05rem; font-weight: 600; }
 .zone, .empty, .meta { color: var(--muted); }
 .zone { margin: 0.4rem 0 1.25rem; max-width: 65ch; }
 /* Barlow's digits are proportional by default; equal-width digits keep times and counts aligned. */
-.time, .count, time, .cd { font-variant-numeric: tabular-nums; }
+.time, .count, time { font-variant-numeric: tabular-nums; }
 
 /* ---- Frame: header, page width, footer */
 .site, main { max-width: var(--wide); margin: 0 auto; padding: 1rem var(--gutter); }
@@ -45,9 +45,10 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
 .site-header { position: relative; }
 .site-header::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--dusk); opacity: 0.75; }
 .site { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
-.brand { display: inline-flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; }
-.wordmark { display: block; height: 1.6rem; width: auto; fill: currentColor; }
-.wordmark-accent { fill: var(--signal); }
+.brand { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text); text-decoration: none; }
+.wordmark { display: block; height: 1.35rem; width: auto; fill: currentColor; }
+.mark { display: block; height: 2rem; width: auto; fill: currentColor; }
+.mark-light { fill: var(--signal); }
 .brand:focus-visible { outline-offset: 4px; border-radius: 4px; }
 .main-nav { display: flex; gap: 0.25rem; list-style: none; margin: 0; padding: 0; }
 .main-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; color: var(--muted); font-weight: 600; text-decoration: none; transition: color 0.15s; }
@@ -59,10 +60,11 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
 .site-search button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .site-search button:hover { background: var(--raised); }
 @media (max-width: 40rem) {
-  .site { grid-template-columns: auto 1fr; column-gap: 0.75rem; }
+  .site { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; }
   .site > nav { grid-column: 1 / -1; order: 3; margin-inline: -0.75rem; }
   .site-search { width: 100%; }
-  .wordmark { height: 1.3rem; }
+  .wordmark { height: 1.15rem; }
+  .mark { height: 1.75rem; }
 }
 
 input[type='search'] { min-height: 44px; padding: 0 0.75rem; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); color: var(--text); font: inherit; min-width: 0; }
@@ -127,22 +129,23 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-title a { color: var(--text); text-decoration: none; }
 .hero-title a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
 .hero-facts { color: var(--muted); font-weight: 600; }
-.cd { display: grid; gap: 0.15rem; margin-top: 0.75rem; font-family: var(--display); font-weight: 600; font-size: 1.35rem; color: var(--muted); }
-.cd::after { content: ''; display: block; width: min(100%, 22rem); height: 2px; margin-top: 0.6rem; background: var(--dusk); transform-origin: left;
+/* The countdown: big condensed digits, small labels under them, dim colons between, no box around it. Digits are
+   sized to the column (container units), so three-digit days never run into the poster. */
+.cd { display: grid; gap: 0.55rem; justify-items: start; justify-self: stretch; container-type: inline-size; margin-top: clamp(0.5rem, 2vw, 1.25rem); }
+.cd::after { content: ''; display: block; width: min(100%, 22rem); height: 2px; margin-top: 0.35rem; background: var(--dusk); transform-origin: left;
   animation: dusk-rule 1.2s var(--ease-out) both; }
-.cd[role='timer'] { display: block; }
-.cd-label { display: block; font-family: var(--font-body); font-size: 0.85rem; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.cd-unit { display: inline-flex; align-items: baseline; gap: 0.1rem; margin-right: 0.35rem; }
-.cd-n { font-size: clamp(3.25rem, 9vw, 6rem); font-weight: 700; line-height: 0.95; color: var(--text); }
-.cd-word { font-size: clamp(2rem, 6vw, 3.5rem); }
-.cd-note { font-family: var(--font-body); font-size: 0.95rem; font-weight: 400; }
-.cd-pending { color: var(--text); }
-.hero-when { font-weight: 600; }
+.cd-clock-digits { --cd-size: clamp(2.4rem, 14.5cqi, 6.75rem); display: flex; align-items: flex-start; gap: clamp(0.25rem, 1.6cqi, 0.9rem); }
+.cd-part { display: grid; justify-items: center; gap: 0.45rem; min-width: 1.15em; font-size: var(--cd-size); }
+.cd-digits { display: block; font-family: var(--display); font-weight: 700; font-size: 1em; line-height: 0.82; letter-spacing: 0.01em;
+  font-variant-numeric: tabular-nums; animation: cd-settle 0.4s var(--ease-out); }
+.cd-unit-label { font-size: max(0.68rem, 0.115em); font-weight: 600; letter-spacing: 0.16em; text-transform: uppercase; color: var(--muted); line-height: 1; }
+.cd-sep { font-family: var(--display); font-weight: 600; font-size: var(--cd-size); line-height: 0.74; color: #4a4a56; }
+.cd-word { font-family: var(--display); font-weight: 700; font-size: clamp(2.25rem, 7vw, 4rem); line-height: 0.95; text-transform: uppercase; }
+.cd-line { font-weight: 600; color: var(--text); }
+@keyframes cd-settle { from { opacity: 0.25; transform: translateY(-0.06em); } }
 .hero-overview { max-width: 60ch; color: var(--muted); display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; }
 .hero-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; margin-top: 0.25rem; }
 .hero-actions .follow { margin-top: 0; }
-.hero-why { font-size: 0.9rem; margin-top: 0.25rem; }
-.hero-copy > .meta:last-child { font-size: 0.9rem; }
 @keyframes dusk-rule { from { transform: scaleX(0.08); } to { transform: scaleX(1); } }
 @media (max-width: 40rem) {
   /* Poster beside the title, everything else full width: the hero stays poster-led but short enough to reach the Radar. */
@@ -238,7 +241,7 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 .prose ul { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cd::after { animation: none; }
+  .cd::after, .cd-digits { animation: none; }
   .tile-link .poster, .follow, .btn, .days a, .chips a { transition: none; }
   .tile-link:hover .poster { transform: none; }
 }

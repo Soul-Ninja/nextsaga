@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { countdown } from './countdown';
+import { countdown, countdownPhase, countdownTarget, zonedDayStart } from './countdown';
+import type { ReleaseEvent } from './types';
 
 describe('countdown', () => {
   it('splits the remaining time', () => {
@@ -11,5 +12,66 @@ describe('countdown', () => {
   });
   it('returns null for an unparseable instant instead of NaN', () => {
     expect(countdown('not a date', '2026-11-17T00:00:00Z')).toBeNull();
+  });
+});
+
+
+const event = (window: ReleaseEvent['window'], extra: Partial<ReleaseEvent> = {}): ReleaseEvent => ({
+  id: 'e', animeId: 'a', kind: 'TV_BROADCAST', window, status: 'SCHEDULED', region: 'JP', evidenceIds: [], updatedAt: '2026-12-06T00:00:00Z', ...extra,
+});
+
+describe('zonedDayStart', () => {
+  it('finds midnight in Tokyo as the previous UTC evening', () => {
+    expect(zonedDayStart('2027-02-04', 'Asia/Tokyo')).toBe('2027-02-03T15:00:00.000Z');
+  });
+  it('follows DST instead of a fixed offset', () => {
+    expect(zonedDayStart('2027-03-14', 'America/New_York')).toBe('2027-03-14T05:00:00.000Z'); // DST starts at 2am that day
+    expect(zonedDayStart('2027-03-15', 'America/New_York')).toBe('2027-03-15T04:00:00.000Z');
+    expect(zonedDayStart('2027-11-07', 'America/New_York')).toBe('2027-11-07T04:00:00.000Z'); // DST ends at 2am that day
+  });
+  it('handles half-hour zones, zones ahead of UTC across a month end, and leap days', () => {
+    expect(zonedDayStart('2027-01-01', 'Asia/Kolkata')).toBe('2026-12-31T18:30:00.000Z');
+    expect(zonedDayStart('2028-02-29', 'Asia/Tokyo')).toBe('2028-02-28T15:00:00.000Z');
+  });
+});
+
+describe('countdownTarget', () => {
+  it('runs a date-only release to the start of its day in the release zone, and that day ends a day later', () => {
+    expect(countdownTarget(event({ precision: 'DAY', localDate: '2027-02-04', timezone: 'Asia/Tokyo' }))).toEqual({
+      startUtc: '2027-02-03T15:00:00.000Z', endUtc: '2027-02-04T15:00:00.000Z', time: 'DAY_START', timezone: 'Asia/Tokyo',
+    });
+  });
+  it('keeps a leap day as one day', () => {
+    const t = countdownTarget(event({ precision: 'DAY', localDate: '2028-02-29', timezone: 'Asia/Tokyo' }))!;
+    expect([t.startUtc, t.endUtc]).toEqual(['2028-02-28T15:00:00.000Z', '2028-02-29T15:00:00.000Z']);
+  });
+  it('tells a confirmed time from one expected from a broadcast slot', () => {
+    expect(countdownTarget(event({ precision: 'EXACT', instantUtc: '2027-01-10T14:30:00Z' }))?.time).toBe('CONFIRMED');
+    expect(countdownTarget(event({ precision: 'EXACT', instantUtc: '2027-01-10T14:30:00Z' }, { expectedTime: true }))?.time).toBe('EXPECTED');
+  });
+  it('gives no clock for a date without a zone or a vague window', () => {
+    expect(countdownTarget(event({ precision: 'DAY', localDate: '2027-02-04' }))).toBeNull();
+    expect(countdownTarget(event({ precision: 'MONTH', year: 2027, month: 2 }))).toBeNull();
+    expect(countdownTarget(event({ precision: 'SEASON', year: 2027, season: 'SPRING' }))).toBeNull();
+    expect(countdownTarget(event({ precision: 'YEAR', year: 2027 }))).toBeNull();
+    expect(countdownTarget(event({ precision: 'TBA' }))).toBeNull();
+  });
+});
+
+describe('countdownPhase', () => {
+  const day = countdownTarget(event({ precision: 'DAY', localDate: '2027-02-04', timezone: 'Asia/Tokyo' }))!;
+  it('counts down to the start of the release day', () => {
+    expect(countdownPhase(day, '2026-12-06T00:00:00Z')).toEqual({ phase: 'COUNTING', left: { days: 59, hours: 15, minutes: 0, seconds: 0 } });
+    expect(countdownPhase(day, '2027-02-03T14:59:59Z')).toEqual({ phase: 'COUNTING', left: { days: 0, hours: 0, minutes: 0, seconds: 1 } });
+  });
+  it('switches to release day at midnight in the release zone, not the viewer’s, and never to released', () => {
+    expect(countdownPhase(day, '2027-02-03T15:00:00Z')).toEqual({ phase: 'RELEASE_DAY' });
+    expect(countdownPhase(day, '2027-02-04T14:59:59Z')).toEqual({ phase: 'RELEASE_DAY' });
+    expect(countdownPhase(day, '2027-02-04T15:00:00Z')).toEqual({ phase: 'REACHED' });
+  });
+  it('marks an exact time reached at the instant, with no release-day phase', () => {
+    const exact = countdownTarget(event({ precision: 'EXACT', instantUtc: '2027-01-10T14:30:00Z' }))!;
+    expect(countdownPhase(exact, '2027-01-10T14:29:59Z').phase).toBe('COUNTING');
+    expect(countdownPhase(exact, '2027-01-10T14:30:00Z')).toEqual({ phase: 'REACHED' });
   });
 });

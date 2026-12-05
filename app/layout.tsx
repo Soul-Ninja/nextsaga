@@ -1,4 +1,4 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
@@ -6,7 +6,7 @@ import { loadSeed } from '../lib/data';
 import { CORRECTIONS_URL, SITE_URL } from '../lib/site';
 import { MainNav } from './MainNav';
 import { SeedProvider } from './SeedProvider';
-import { Wordmark } from './Wordmark';
+import { Mark, Wordmark } from './Wordmark';
 import './globals.css';
 
 // Self-hosted at build time (no request to Google from visitors). Barlow has no variable version, so only the
@@ -21,13 +21,16 @@ export const metadata: Metadata = {
   description: 'Upcoming anime broadcasts and releases in your local time.',
 };
 
+// The browser chrome on phones matches the black frame.
+export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' };
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const seed = await loadSeed();
   return (
     <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
         <header className="site-header"><div className="site">
-          <Link href="/" className="brand"><Wordmark /><span className="sr-only">Nextsaga</span></Link>
+          <Link href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga</span></Link>
           <MainNav />
           {/* A plain GET form, so search works before (or without) JavaScript. */}
           <form action="/search" role="search" className="site-search">

@@ -14,7 +14,7 @@ for (const [zone, day, time] of [
     test('shows the 00:15 JST broadcast on the viewer’s own day and time', async ({ page }) => {
       await at(page, MONDAY);
       await page.goto('/');
-      await expect(page.getByText('Days and times in your timezone')).toBeVisible(); // Chromium may report Asia/Calcutta
+      await expect(page.getByText(/^Times in [A-Za-z ]+ Time\.$/)).toBeVisible(); // the browser's zone has taken over, e.g. "India Standard Time"
       await expect(page.locator(`#day-${day}`)).toContainText(time);
       await expect(page.locator(`#day-${day}`)).toContainText('TV broadcast in Japan');
     });
@@ -95,7 +95,7 @@ test.describe('with a fixed timezone', () => {
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
     await at(page, new Date('2026-11-20T15:14:57Z'));
     await page.goto('/');
-    await expect(page.getByRole('timer')).toContainText(/Starts in 00h 00m 0\ds/);
+    await expect(page.getByRole('timer')).toHaveAccessibleName('0 days, 0 hours and 0 minutes to go');
     await page.clock.runFor(5000);
     await expect(page.getByRole('timer')).toHaveCount(0);
     await expect(page.getByText('The scheduled time has passed.')).toBeVisible();

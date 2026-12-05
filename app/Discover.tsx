@@ -20,13 +20,12 @@ function lists(seed: Seed, now: string) {
   return { top, seasons: ofType('NEW_SEASON'), movies: ofType('MOVIE'), series: ofType('NEW_SERIES') };
 }
 
-const POPULARITY_NOTE = 'Series, season and film premieres, ranked by TMDB’s popularity score. Not a count of fans.';
-
 export function AnticipatedRail({ builtAt }: { builtAt: string }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   const { top } = lists(seed, view.now);
-  return <Rail id="anticipated-heading" title="Most anticipated" note={seed.fictional ? undefined : POPULARITY_NOTE} items={top} zone={view.zone} more={{ href: '/horizon', label: 'All upcoming' }} />;
+  // How it is ranked is explained on the About page (#ranking), not over the posters.
+  return <Rail id="anticipated-heading" title="Most anticipated" items={top} zone={view.zone} more={{ href: '/horizon', label: 'All upcoming' }} />;
 }
 
 export function MoreRails({ builtAt }: { builtAt: string }) {

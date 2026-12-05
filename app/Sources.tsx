@@ -6,7 +6,7 @@ import { useSeed } from './SeedProvider';
 const shortDate = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(instant));
 
-/** Where a release claim comes from, how sure it is, and when it was last checked. */
+/** Where a release claim comes from, how sure it is, and when it was last checked. Shown on title pages only. */
 export function Sources({ event, zone }: { event: ReleaseEvent; zone: string }) {
   const { evidence } = useSeed();
   const sources = event.evidenceIds.flatMap((id) => evidence.find((e) => e.id === id) ?? []);
@@ -17,10 +17,10 @@ export function Sources({ event, zone }: { event: ReleaseEvent; zone: string }) 
         <span key={s.id}>
           {i > 0 && ', '}
           <a href={s.url} rel="noopener noreferrer">{s.sourceName}</a>
-          {s.confidence !== 'OFFICIAL' && ' (unverified)'}
+          {s.confidence !== 'OFFICIAL' && ', not an official announcement'}
         </span>
       ))}
-      {event.lastVerifiedAt && ` · checked ${shortDate(event.lastVerifiedAt, zone)}`}
+      {event.lastVerifiedAt && ` · Last checked ${shortDate(event.lastVerifiedAt, zone)}`}
     </p>
   );
 }

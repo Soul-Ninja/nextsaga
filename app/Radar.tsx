@@ -3,11 +3,11 @@
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { localDate, radarWeek, type RadarItem } from '../lib/radar';
+import { regionName } from '../lib/showcase';
 import { STATUS_LABEL, titleOf, whereLabel } from '../lib/universe';
 import { FollowButton } from './FollowButton';
 import { Poster } from './Poster';
 import { useSeed } from './SeedProvider';
-import { Sources } from './Sources';
 import { useViewer } from './useViewer';
 
 // Date-only strings are formatted in UTC so the label never shifts by a day.
@@ -20,11 +20,18 @@ const dayLabel = (date: string, style: 'long' | 'short') => {
 const timeLabel = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(instant));
 
-// A day-only date belongs to the source's zone (e.g. Japan), which can be a day off from the viewer's.
+// A day-only date belongs to the source's zone (e.g. Japan), which can be a day off from the viewer's, so say whose date it is.
 const untimedLabel = ({ event }: RadarItem) => {
   const zone = event.window.precision === 'DAY' ? event.window.timezone : undefined;
-  return zone ? `${zone.split('/').pop()!.replace(/_/g, ' ')} date, time not announced` : 'Time not announced';
+  return <>Time TBA{zone && <span className="meta"> {event.region ? regionName(event) : zone.split('/').pop()!.replace(/_/g, ' ')} date</span>}</>;
 };
+
+// The zone's everyday name ("India Standard Time"), falling back to its IANA ID.
+const zoneName = (zone: string, at: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: zone, timeZoneName: 'long' }).formatToParts(new Date(at)).find((p) => p.type === 'timeZoneName')?.value ?? zone;
+
+// Only statuses that change what a fan should expect earn a word on the row; "Scheduled" is the default and goes unsaid.
+const notable = (status: RadarItem['event']['status']) => status !== 'SCHEDULED';
 
 // Busy days show the first few releases (in time order) and fold the rest, so the week stays scannable.
 const DAY_PREVIEW = 4;
@@ -46,8 +53,7 @@ function Row({ item, zone }: { item: RadarItem; zone: string }) {
         </h4>
         {anime.genres && anime.genres.length > 0 && <p className="meta">{anime.genres.join(' · ')}</p>}
         {anime.overview && <p className="overview">{anime.overview}</p>}
-        <p>{whereLabel(event)} · {STATUS_LABEL[event.status]}</p>
-        <Sources event={event} zone={zone} />
+        <p className="meta">{whereLabel(event)}{notable(event.status) && ` · ${STATUS_LABEL[event.status]}`}</p>
         <FollowButton animeId={anime.id} title={title} />
       </div>
     </li>
@@ -72,9 +78,7 @@ export function Radar({ builtAt }: { builtAt: string }) {
     <section id="radar" className="radar" aria-labelledby="radar-heading">
       <h2 id="radar-heading">{weekOffset === 0 ? 'This week’s Radar' : `Radar · ${range}`}</h2>
       <p className="zone">
-        {view.local
-          ? `Days and times in your timezone (${view.zone}).`
-          : `Days and times in Japan time (${view.zone}). Your local times appear once the page finishes loading.`}
+        {view.local ? `Times in ${zoneName(view.zone, view.now)}.` : 'Times in Japan time until your local time loads.'}
       </p>
 
       <div className="week-nav">
