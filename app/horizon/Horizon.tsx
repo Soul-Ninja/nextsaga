@@ -32,7 +32,7 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
     <section aria-labelledby="horizon-heading">
       <h1 id="horizon-heading">Horizon</h1>
       <p className="zone">
-        What’s coming, grouped by when it can happen. Dates are only as exact as the source.
+        Everything coming up, grouped by season.
         {!view.local && ' Exact times are in Japan time until the page finishes loading.'}
       </p>
 

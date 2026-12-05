@@ -4,7 +4,7 @@ import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { localDate, radarWeek, type RadarItem } from '../lib/radar';
 import { regionName } from '../lib/showcase';
-import { STATUS_LABEL, titleOf, whereLabel } from '../lib/universe';
+import { episodeLabel, shortWhere, STATUS_LABEL, titleOf } from '../lib/universe';
 import { FollowButton } from './FollowButton';
 import { Poster } from './Poster';
 import { useSeed } from './SeedProvider';
@@ -23,7 +23,7 @@ const timeLabel = (instant: string, timeZone: string) =>
 // A day-only date belongs to the source's zone (e.g. Japan), which can be a day off from the viewer's, so say whose date it is.
 const untimedLabel = ({ event }: RadarItem) => {
   const zone = event.window.precision === 'DAY' ? event.window.timezone : undefined;
-  return <>Time TBA{zone && <span className="meta"> {event.region ? regionName(event) : zone.split('/').pop()!.replace(/_/g, ' ')} date</span>}</>;
+  return <>Time TBA{zone && <span className="time-note">{event.region ? regionName(event) : zone.split('/').pop()!.replace(/_/g, ' ')} date</span>}</>;
 };
 
 // The zone's everyday name ("India Standard Time"), falling back to its IANA ID.
@@ -34,28 +34,28 @@ const zoneName = (zone: string, at: string) =>
 const notable = (status: RadarItem['event']['status']) => status !== 'SCHEDULED';
 
 // Busy days show the first few releases (in time order) and fold the rest, so the week stays scannable.
-const DAY_PREVIEW = 4;
+const DAY_PREVIEW = 8; // rows are one compact line each, so a full evening fits before the fold
 
+/**
+ * One release in the day's schedule: time, poster, title, the episode and where it airs, then Follow. Synopses live on
+ * the title page; here a row only needs to say what is on and when, so a day scans at a glance.
+ */
 function Row({ item, zone }: { item: RadarItem; zone: string }) {
   const { event, anime } = item;
   const title = titleOf(anime);
+  const what = [episodeLabel(event), anime.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   return (
-    <li className="row">
+    <li className="row release-row">
       <p className="time">
-        {item.instantUtc ? <><time dateTime={item.instantUtc}>{timeLabel(item.instantUtc, zone)}</time>{item.event.expectedTime && <span className="meta"> expected</span>}</> : untimedLabel(item)}
+        {item.instantUtc ? <><time dateTime={item.instantUtc}>{timeLabel(item.instantUtc, zone)}</time>{item.event.expectedTime && <span className="time-note">expected</span>}</> : untimedLabel(item)}
       </p>
       <Poster anime={anime} size="w154" title={title} />
       <div className="row-body">
-        <h4>
-          <Link href={`/anime/${anime.slug}`}>{title}</Link>
-          {event.season !== undefined && ` · Season ${event.season}`}
-          {event.episode !== undefined && ` · Episode ${event.episode}`}
-        </h4>
-        {anime.genres && anime.genres.length > 0 && <p className="meta">{anime.genres.join(' · ')}</p>}
-        {anime.overview && <p className="overview">{anime.overview}</p>}
-        <p className="meta">{whereLabel(event)}{notable(event.status) && ` · ${STATUS_LABEL[event.status]}`}</p>
-        <FollowButton animeId={anime.id} title={title} />
+        <h4 className="row-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h4>
+        {what && <p className="row-when">{what}</p>}
+        <p className="row-meta">{shortWhere(event)}{notable(event.status) && ` · ${STATUS_LABEL[event.status]}`}</p>
       </div>
+      <FollowButton animeId={anime.id} title={title} />
     </li>
   );
 }
@@ -76,15 +76,18 @@ export function Radar({ builtAt }: { builtAt: string }) {
 
   return (
     <section id="radar" className="radar" aria-labelledby="radar-heading">
-      <h2 id="radar-heading">{weekOffset === 0 ? 'This week’s Radar' : `Radar · ${range}`}</h2>
-      <p className="zone">
-        {view.local ? `Times in ${zoneName(view.zone, view.now)}.` : 'Times in Japan time until your local time loads.'}
-      </p>
-
-      <div className="week-nav">
-        <button type="button" className="btn" onClick={() => setWeekOffset((w) => w - 1)}>← Previous week</button>
-        {weekOffset !== 0 && <button type="button" className="btn" onClick={() => setWeekOffset(0)}>This week</button>}
-        <button type="button" className="btn" onClick={() => setWeekOffset((w) => w + 1)}>Next week →</button>
+      <div className="radar-head">
+        <div>
+          <h2 id="radar-heading">{weekOffset === 0 ? 'This week’s Radar' : `Radar · ${range}`}</h2>
+          <p className="zone">
+            {view.local ? `Times in ${zoneName(view.zone, view.now)}.` : 'Times in Japan time until your local time loads.'}
+          </p>
+        </div>
+        <div className="week-nav">
+          <button type="button" className="btn" onClick={() => setWeekOffset((w) => w - 1)}>← Previous week</button>
+          {weekOffset !== 0 && <button type="button" className="btn" onClick={() => setWeekOffset(0)}>Back to this week</button>}
+          <button type="button" className="btn" onClick={() => setWeekOffset((w) => w + 1)}>Next week →</button>
+        </div>
       </div>
 
       <nav aria-label="Choose a day">

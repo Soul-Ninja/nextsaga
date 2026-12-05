@@ -3,11 +3,11 @@ import type { LinkedTitle } from '../lib/extras';
 import { Poster } from './Poster';
 
 /**
- * A scrolling row of poster tiles for titles that may sit outside the upcoming schedule: Trending on the home page,
- * "More like this" on title pages. Each tile opens the title page, where Follow and the release facts live.
+ * A scrolling row of poster tiles for titles that may sit outside the upcoming schedule, such as "More like this" on
+ * title pages. Each tile opens the title page, where Follow and the release facts live.
  */
-export function TitleRail({ id, title, items, ranked, more }: {
-  id: string; title: string; items: Array<LinkedTitle & { rank?: number }>; ranked?: boolean; more?: { href: string; label: string };
+export function TitleRail({ id, title, items, more }: {
+  id: string; title: string; items: LinkedTitle[]; more?: { href: string; label: string };
 }) {
   if (items.length === 0) return null;
   return (
@@ -21,10 +21,7 @@ export function TitleRail({ id, title, items, ranked, more }: {
           <li key={item.id} className="tile">
             <Link href={`/anime/${item.id}`} className="tile-link">
               <Poster anime={{ id: item.id, slug: item.id, titles: { en: item.title }, ...(item.posterPath && { posterPath: item.posterPath }) }} size="w342" title={item.title} />
-              <span className="tile-title">
-                {ranked && item.rank !== undefined && <span className="tile-rank">{item.rank}<span className="sr-only">.</span></span>}
-                {item.title}
-              </span>
+              <span className="tile-title">{item.title}</span>
             </Link>
             <p className="meta tile-meta">{item.format === 'MOVIE' ? 'Movie' : 'TV series'}</p>
           </li>

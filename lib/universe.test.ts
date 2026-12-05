@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
 import type { ReleaseEvent, Seed } from './types';
-import { upcomingFor, windowLabel } from './universe';
+import { episodeLabel, shortWhere, upcomingFor, windowLabel } from './universe';
 
 const NOW = '2026-11-16T03:00:00Z';
 const nextId = (s: Seed, animeId: string, now = NOW) => upcomingFor(s, [animeId], now)[0]?.next?.id;
@@ -66,5 +66,23 @@ describe('windowLabel', () => {
     expect(windowLabel({ precision: 'SEASON', year: 2027, season: 'FALL' }, 'Asia/Kolkata')).toBe('Fall 2027');
     expect(windowLabel({ precision: 'YEAR', year: 2027 }, 'Asia/Kolkata')).toBe('2027');
     expect(windowLabel({ precision: 'TBA' }, 'Asia/Kolkata')).toBe('Release date TBA');
+  });
+});
+
+describe('compact list labels', () => {
+  const base = { id: 'e', animeId: 'a', window: { precision: 'TBA' as const }, status: 'SCHEDULED' as const, evidenceIds: [], updatedAt: '2026-12-06T00:00:00Z' };
+  it('shortens a broadcast but keeps its country, and never implies worldwide', () => {
+    expect(shortWhere({ ...base, kind: 'TV_BROADCAST', region: 'JP', platform: 'TV Tokyo' })).toBe('TV in Japan · TV Tokyo');
+    expect(shortWhere({ ...base, kind: 'TV_BROADCAST' })).toBe('TV in region unknown');
+    expect(shortWhere({ ...base, kind: 'THEATRICAL_RELEASE', region: 'IN' })).toBe('Cinemas in India');
+    expect(shortWhere({ ...base, kind: 'STREAMING_RELEASE', region: 'US' })).toBe('Streaming on an unconfirmed platform in United States');
+  });
+  it('leaves out "Season 1" and keeps later seasons', () => {
+    expect(episodeLabel({ season: 1, episode: 10 })).toBe('Episode 10');
+    expect(episodeLabel({ season: 2, episode: 3 })).toBe('Season 2 · Episode 3');
+    expect(episodeLabel({ episode: 1552 })).toBe('Episode 1552');
+    expect(episodeLabel({ season: 3 })).toBe('Season 3');
+    expect(episodeLabel({ season: 1 })).toBe('Season 1');
+    expect(episodeLabel({})).toBe('');
   });
 });

@@ -100,6 +100,18 @@ export async function loadTitleExtras(animeId: string): Promise<TitleExtras | nu
 }
 
 const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });
+const cachedTrendingToday = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!, fetch, 'day'), ['trending-day-v1'], { revalidate: 3 * 3600 });
+
+/** TMDB's daily trending list (anime only), for the Top 10's "Today" view; empty when unavailable. */
+export const loadTrendingToday = cache(async (): Promise<TrendingTitle[]> => {
+  if (!process.env.TMDB_TOKEN) return [];
+  try {
+    return await cachedTrendingToday();
+  } catch (error) {
+    console.warn('TMDB: daily trending skipped:', String(error));
+    return [];
+  }
+});
 
 export const loadTrending = cache(async (): Promise<TrendingTitle[]> => {
   if (!process.env.TMDB_TOKEN) return [];

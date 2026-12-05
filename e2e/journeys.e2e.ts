@@ -16,7 +16,7 @@ for (const [zone, day, time] of [
       await page.goto('/');
       await expect(page.getByText(/^Times in [A-Za-z ]+ Time\.$/)).toBeVisible(); // the browser's zone has taken over, e.g. "India Standard Time"
       await expect(page.locator(`#day-${day}`)).toContainText(time);
-      await expect(page.locator(`#day-${day}`)).toContainText('TV broadcast in Japan');
+      await expect(page.locator(`#day-${day}`)).toContainText('TV in Japan');
     });
   });
 }
@@ -29,7 +29,7 @@ test.describe('with a fixed timezone', () => {
     await page.goto('/');
     await page.getByRole('button', { name: 'Next week →' }).click();
     await expect(page.getByRole('heading', { name: 'Radar · Mon 23 – Sun 29' })).toBeVisible();
-    await page.getByRole('button', { name: 'This week', exact: true }).click();
+    await page.getByRole('button', { name: 'Back to this week' }).click();
     await expect(page.getByRole('heading', { name: 'This week’s Radar' })).toBeVisible();
   });
 
@@ -67,7 +67,7 @@ test.describe('with a fixed timezone', () => {
     await page.goto('/my-universe');
     await page.reload();
     await expect(page.getByRole('main').getByRole('link', { name: 'Older sample anime' })).toHaveAttribute('href', '/anime/tmdb-tv-101');
-    await expect(page.getByText('No upcoming release loaded.')).toBeVisible();
+    await expect(page.getByText('No upcoming release listed yet.')).toBeVisible();
     await page.getByRole('button', { name: 'Following Older sample anime' }).click();
     await expect(page.getByText('You’re not following anything yet.')).toBeVisible();
   });

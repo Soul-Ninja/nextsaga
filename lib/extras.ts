@@ -110,15 +110,17 @@ export async function fetchTitleExtras(token: string, animeId: string, fetchImpl
   return parseExtras(data, identity.kind);
 }
 
-// The weekly list is mostly non-anime, so it is read page by page until enough anime turn up, within a fixed cap.
-const TRENDING_WANT = 20;
+// The lists are mostly non-anime, so they are read page by page until enough anime turn up, within a fixed cap.
+// The weekly list keeps 20 so title pages can show a rank beyond the home page's Top 10.
+const TRENDING_WANT = { week: 20, day: 10 } as const;
 const TRENDING_MAX_PAGES = 15;
 
-/** TMDB's combined (TV and film) weekly trending list, filtered to anime and ranked in its own order. */
-export async function fetchTrending(token: string, fetchImpl: Fetch = fetch): Promise<TrendingTitle[]> {
+/** TMDB's combined (TV and film) daily or weekly trending list, filtered to anime and ranked in its own order. */
+export async function fetchTrending(token: string, fetchImpl: Fetch = fetch, window: 'day' | 'week' = 'week'): Promise<TrendingTitle[]> {
+  const want = TRENDING_WANT[window];
   const found = new Map<string, LinkedTitle>();
-  for (let page = 1; page <= TRENDING_MAX_PAGES && found.size < TRENDING_WANT; page++) {
-    const data = await tmdbGet<unknown>(`/trending/all/week?language=en-US&page=${page}`, token, fetchImpl);
+  for (let page = 1; page <= TRENDING_MAX_PAGES && found.size < want; page++) {
+    const data = await tmdbGet<unknown>(`/trending/all/${window}?language=en-US&page=${page}`, token, fetchImpl);
     if (!row(data) || !Array.isArray(data.results)) throw new Error('Invalid TMDB trending response');
     for (const item of data.results) {
       const title = linkedTitle(item);
@@ -126,7 +128,7 @@ export async function fetchTrending(token: string, fetchImpl: Fetch = fetch): Pr
     }
     if (typeof data.total_pages === 'number' && page >= data.total_pages) break;
   }
-  return [...found.values()].slice(0, TRENDING_WANT).map((t, i) => ({ ...t, rank: i + 1 }));
+  return [...found.values()].slice(0, want).map((t, i) => ({ ...t, rank: i + 1 }));
 }
 
 /** How many anime (Japanese-language animation, TV and film) TMDB lists: the scope the site search covers. */

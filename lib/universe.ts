@@ -78,6 +78,24 @@ export function whereLabel(event: ReleaseEvent): string {
   return event.kind === 'TRAILER' ? 'Trailer' : 'Announcement';
 }
 
+/**
+ * whereLabel, shortened for dense lists ("TV in Japan · TV Tokyo"). It still names the country, so a Japanese
+ * broadcast never reads as worldwide streaming.
+ */
+export function shortWhere(event: ReleaseEvent): string {
+  const country = event.region ? regionNames.of(event.region) ?? event.region : 'region unknown';
+  if (event.kind === 'TV_BROADCAST') return `TV in ${country}${event.platform ? ` · ${event.platform}` : ''}`;
+  if (event.kind === 'THEATRICAL_RELEASE') return `Cinemas in ${country}`;
+  return whereLabel(event);
+}
+
+/** "Episode 10", or "Season 2 · Episode 3" once there is more than one season; "" when neither is known. */
+export function episodeLabel(event: Pick<ReleaseEvent, 'season' | 'episode'>): string {
+  const season = event.season !== undefined && event.season > 1 ? `Season ${event.season}` : '';
+  const episode = event.episode !== undefined ? `Episode ${event.episode}` : '';
+  return [season, episode].filter(Boolean).join(' · ') || (event.season !== undefined ? `Season ${event.season}` : '');
+}
+
 export const titleOf = (anime: Anime) => Object.values(anime.titles)[0] ?? anime.slug;
 
 export const STATUS_LABEL: Record<ReleaseEvent['status'], string> = {

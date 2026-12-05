@@ -116,8 +116,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
   background: radial-gradient(120% 90% at 25% 15%, rgb(154 92 255 / 0.35), transparent 60%), var(--surface); box-shadow: inset 0 0 0 1px var(--line); }
 
 /* ---- Hero: the featured premiere and its countdown */
-.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(15rem, 23rem); gap: clamp(1.5rem, 5vw, 4.5rem);
-  align-items: center; padding: clamp(1.5rem, 5vw, 4rem) 0 clamp(1.5rem, 4vw, 3rem); }
+.hero { position: relative; isolation: isolate; display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem); gap: clamp(1.5rem, 5vw, 4.5rem);
+  align-items: center; padding: clamp(1.25rem, 4vw, 3rem) 0 clamp(1rem, 3vw, 2rem); }
 /* "closest-side" makes each glow fade out before the edge of the hero, so it never shows a hard cut. */
 .hero::before { content: ''; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: radial-gradient(closest-side at 80% 45%, rgb(154 92 255 / 0.32), transparent),
@@ -188,11 +188,54 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .tile .follow { align-self: end; min-height: 40px; padding: 0 0.85rem; } /* follows line up even when a title wraps */
 @media (pointer: coarse) { .tile .follow { min-height: 44px; } }
 
-/* ---- Home: Radar beside the ways into Horizon */
-.home-split { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: clamp(2rem, 5vw, 4.5rem); align-items: start; margin-top: clamp(1.5rem, 4vw, 3rem); }
+/* ---- Home: the Radar with the Top 10 beside it, then the poster rails and ways into Horizon */
+.home-split { display: grid; grid-template-columns: minmax(0, 1fr) 20rem; gap: clamp(2rem, 4vw, 3.5rem); align-items: start; margin-top: clamp(1rem, 3vw, 2rem); }
+.home-split:has(> .home-aside:empty) { grid-template-columns: minmax(0, 1fr); } /* nothing trending or followed: the Radar takes the width */
 .home-aside { display: grid; gap: 2.5rem; }
+.home-aside:empty { display: none; }
 @media (max-width: 62rem) { .home-split { grid-template-columns: minmax(0, 1fr); } }
+
+/* Season and genre ways into Horizon: a full-width band, seasons beside genres once there is room. */
+.home > .explore { margin-block: clamp(2rem, 5vw, 3.5rem); }
+@media (min-width: 48rem) {
+  .home > .explore { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); column-gap: clamp(2rem, 5vw, 4rem); align-items: start; }
+  .home > .explore > h2 { grid-column: 1 / -1; }
+  .home > .explore > h3:nth-of-type(1), .home > .explore > .explore-list { grid-column: 1; }
+  .home > .explore > h3:nth-of-type(1) { grid-row: 2; }
+  .home > .explore > .explore-list { grid-row: 3; }
+  .home > .explore > h3:nth-of-type(2), .home > .explore > .chips { grid-column: 2; }
+  .home > .explore > h3:nth-of-type(2) { grid-row: 2; }
+  .home > .explore > .chips { grid-row: 3; align-self: start; }
+}
 .explore h3 { margin: 1.25rem 0 0.25rem; color: var(--muted); font-size: 0.8rem; letter-spacing: 0.1em; text-transform: uppercase; }
+
+/* ---- Top 10 trending: rank, small poster, title. The top three carry a brighter, larger numeral. */
+.top10-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.5rem 1rem; }
+.segmented { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
+.segmented button { min-height: 36px; padding: 0 0.85rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: color 0.15s, background-color 0.15s; }
+.segmented button:hover { color: var(--text); }
+.segmented button[aria-pressed='true'] { background: var(--text); color: #000; }
+.segmented button:focus-visible { outline-color: var(--text); }
+@media (pointer: coarse) { .segmented button { min-height: 44px; } }
+.top10-list { list-style: none; padding: 0; margin: 0.75rem 0 0; border-top: 1px solid var(--line); }
+.top10-link { display: grid; grid-template-columns: 2.4rem 2.75rem minmax(0, 1fr); gap: 0.8rem; align-items: center; padding: 0.5rem 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.top10-link .poster { width: 2.75rem; border-radius: 4px; }
+.top10-rank { font-family: var(--display); font-size: 1.45rem; font-weight: 700; line-height: 1; color: #5c5c68; font-variant-numeric: tabular-nums; text-align: right; }
+.top10-lead .top10-rank { font-size: 1.9rem; color: var(--text); }
+.top10-text { display: grid; gap: 0.1rem; min-width: 0; }
+.top10-title { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.top10-lead .top10-title { font-weight: 700; }
+.top10-meta { color: var(--muted); font-size: 0.8rem; }
+.top10-link:hover .top10-title { text-decoration: underline; text-underline-offset: 0.2em; }
+.top10-link:focus-visible { outline-offset: -2px; border-radius: 4px; }
+.top10-note { margin-top: 0.6rem; font-size: 0.85rem; }
+.top10-note a { color: var(--muted); }
+.top10-note a:hover { color: var(--text); }
+/* Tablet: the sidebar sits under the Radar at full width, so the ten run in two columns of five. */
+@media (min-width: 40rem) and (max-width: 62rem) {
+  .top10-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 2rem; border-top: 0; }
+  .top10-list > li:nth-child(1), .top10-list > li:nth-child(6) { border-top: 1px solid var(--line); }
+}
 .explore-list { list-style: none; margin: 0 0 0.5rem; padding: 0; }
 .explore-list li { display: flex; align-items: center; justify-content: space-between; gap: 1rem; border-bottom: 1px solid var(--line); }
 .explore-list a { display: flex; align-items: center; min-height: 44px; color: var(--text); text-decoration: none; }
@@ -210,23 +253,40 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .home-aside .day > h2 { font-size: 1.5rem; }
 .day ol, .cards { list-style: none; padding: 0; margin: 0; display: grid; }
 .row, .card { display: grid; gap: 0.25rem 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
-.row { grid-template-columns: 5.5rem 4rem minmax(0, 1fr); }
-.card:has(> .poster) { grid-template-columns: 4rem minmax(0, 1fr); }
 .row h4, .card h3 { font-size: 1.05rem; font-weight: 600; line-height: 1.3; margin: 0; }
 .row h4 a, .card h3 a { color: var(--text); text-decoration: none; }
 .row h4 a:hover, .card h3 a:hover { color: var(--radar); text-decoration: underline; }
 .row-body { display: grid; gap: 0.25rem; align-content: start; min-width: 0; }
 .time { font-family: var(--display); font-size: 1.2rem; font-weight: 600; line-height: 1.2; }
-.time .meta { font-family: var(--font-body); font-size: 0.85rem; font-weight: 400; }
-.overview { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; color: var(--muted); font-size: 0.95rem; }
+.time-note { display: block; font-family: var(--font-body); font-size: 0.8rem; font-weight: 400; color: var(--muted); }
+
+/* One row shape for every release list (Radar, Horizon, My Universe, search): poster, what and when, Follow at the end. */
+.release-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; padding: 0.85rem 0; }
+.row.release-row { grid-template-columns: 4.75rem 3.5rem minmax(0, 1fr) auto; }
+.release-row-compact { grid-template-columns: minmax(0, 1fr) auto; }
+.release-row .row-body { gap: 0.15rem; align-content: center; }
+.release-row .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }
+.row-when { font-size: 0.95rem; }
+.row-meta { color: var(--muted); font-size: 0.9rem; }
+.release-row .follow { margin-top: 0; min-height: 40px; padding: 0 0.85rem; }
+.release-row .time { align-self: start; padding-top: 0.15rem; }
+@media (pointer: coarse) { .release-row .follow { min-height: 44px; } }
+
+.radar-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 1rem; }
+.radar-head .zone { margin: 0.35rem 0 0; }
+.radar-head .week-nav { margin: 0; }
+.radar-head .btn { min-height: 40px; padding: 0 0.85rem; font-size: 0.95rem; }
+@media (pointer: coarse) { .radar-head .btn { min-height: 44px; } }
 .empty { padding: 1rem 0; }
 .day-more summary { display: flex; align-items: center; gap: 0.5rem; min-height: 44px; color: var(--radar); font-weight: 600; cursor: pointer; }
 .day-more summary::before { content: '+'; width: 1ch; font-size: 1.2em; }
 .day-more[open] summary::before { content: '\2212'; }
 .day-more summary:hover { text-decoration: underline; }
 @media (max-width: 30rem) {
-  .row { grid-template-columns: 4rem minmax(0, 1fr); gap: 0.35rem 0.85rem; }
-  .row .time { grid-column: 1 / -1; }
+  .row.release-row { grid-template-columns: 3.25rem minmax(0, 1fr) auto; column-gap: 0.85rem; }
+  .release-row { grid-template-columns: 3.25rem minmax(0, 1fr) auto; column-gap: 0.85rem; }
+  .row .time { grid-column: 1 / -1; display: flex; align-items: baseline; gap: 0.5rem; padding: 0; }
+  .row .time .time-note { display: inline; }
 }
 
 /* ---- Title pages and prose */
@@ -299,8 +359,6 @@ main.title-page > * { max-width: none; }
 .tags { list-style: none; padding: 0; margin: 0; display: flex; flex-wrap: wrap; gap: 0.15rem 0; color: var(--muted); }
 .tags li:not(:last-child)::after { content: '·'; margin: 0 0.5rem; color: #55555f; }
 .title-source { font-size: 0.9rem; }
-
-.tile-rank { margin-right: 0.4rem; font-family: var(--display); font-size: 1.3rem; font-weight: 700; line-height: 1; font-variant-numeric: tabular-nums; }
 .relations, .history { padding-left: 1.25rem; margin: 0.75rem 0 0; }
 .history { color: var(--muted); }
 main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
@@ -311,7 +369,7 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .cd::after, .cd-digits { animation: none; }
-  .tile-link .poster, .follow, .btn, .days a, .chips a { transition: none; }
+  .tile-link .poster, .follow, .btn, .days a, .chips a, .segmented button { transition: none; }
   .tile-link:hover .poster { transform: none; }
 }
 

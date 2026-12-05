@@ -125,3 +125,19 @@ describe('catalog count', () => {
     expect(catalogLabel(640)).toBe('640');
   });
 });
+
+describe('daily trending', () => {
+  it('reads the daily list and stops at ten anime', async () => {
+    const urls: string[] = [];
+    const fake = (async (url: string) => {
+      urls.push(url);
+      const page = Number(new URL(url).searchParams.get('page'));
+      return json({ results: Array.from({ length: 4 }, (_, i) => ({ ...anime(page * 10 + i), media_type: 'tv' })), total_pages: 50 });
+    }) as typeof fetch;
+    const list = await fetchTrending('t', fake, 'day');
+    expect(list).toHaveLength(10);
+    expect(list.map((t) => t.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
+    expect(urls).toHaveLength(3);
+    expect(urls.every((u) => u.includes('/trending/all/day?'))).toBe(true);
+  });
+});
