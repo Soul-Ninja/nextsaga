@@ -102,6 +102,13 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .days a[aria-current] .count { color: #44444c; }
 .count { color: var(--muted); margin-left: 0.4rem; }
 .week-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
+/* The week as a one-line calendar strip at every width: weekday, date, number of releases. */
+.day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(0.25rem, 1vw, 0.5rem); margin-bottom: 1.25rem; }
+.day-strip a { display: grid; justify-items: center; gap: 0.15rem; min-height: 0; padding: 0.5rem 0.1rem 0.45rem; border-radius: 12px; text-align: center; }
+.day-wd { font-size: 0.7rem; font-weight: 600; letter-spacing: 0.04em; text-transform: uppercase; color: var(--muted); }
+.day-num { font-family: var(--display); font-size: 1.35rem; font-weight: 700; line-height: 1; }
+.day-strip .count { margin-left: 0; font-size: 0.75rem; }
+.day-strip a[aria-current] .day-wd { color: #44444c; }
 .search-page { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin: 0.75rem 0 1rem; }
 .search-page input { flex: 1; }
 .search-page .follow { margin-top: 0; }
@@ -214,7 +221,7 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .segmented { display: inline-flex; padding: 2px; border: 1px solid var(--line); border-radius: 999px; }
 .segmented button { min-height: 36px; padding: 0 0.85rem; border: 0; border-radius: 999px; background: transparent; color: var(--muted); font: inherit; font-size: 0.85rem; font-weight: 600; cursor: pointer; transition: color 0.15s, background-color 0.15s; }
 .segmented button:hover { color: var(--text); }
-.segmented button[aria-pressed='true'] { background: var(--text); color: #000; }
+.segmented button[aria-pressed='true'], .segmented button[aria-selected='true'] { background: var(--text); color: #000; }
 .segmented button:focus-visible { outline-color: var(--text); }
 @media (pointer: coarse) { .segmented button { min-height: 44px; } }
 .top10-list { list-style: none; padding: 0; margin: 0.75rem 0 0; border-top: 1px solid var(--line); }
@@ -231,6 +238,20 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .top10-note { margin-top: 0.6rem; font-size: 0.85rem; }
 .top10-note a { color: var(--muted); }
 .top10-note a:hover { color: var(--text); }
+/* Phones show seven; "Show remaining rankings" reveals the rest. Applied only once JavaScript runs (see Top10). */
+.top10-rest { display: none; }
+@media (max-width: 40rem) {
+  .top10-collapsible > li:nth-child(n + 8) { display: none; }
+  .top10-rest { display: flex; align-items: center; gap: 0.5rem; width: 100%; min-height: 44px; padding: 0; border: 0; background: none; color: var(--radar); font: inherit; font-weight: 600; cursor: pointer; }
+  .top10-rest::before { content: '+'; width: 1ch; font-size: 1.2em; }
+  .top10-rest:hover { text-decoration: underline; }
+}
+
+/* Phones: the Radar and the Top 10 are two tabs (HomeSplit), so the Top 10 is not buried under a day's schedule. */
+.home-main { min-width: 0; }
+.home-tabs { display: flex; margin-bottom: 1.25rem; }
+.home-tabs button { flex: 1; min-height: 44px; font-size: 0.95rem; }
+
 /* Tablet: the sidebar sits under the Radar at full width, so the ten run in two columns of five. */
 @media (min-width: 40rem) and (max-width: 62rem) {
   .top10-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-template-rows: repeat(5, auto); grid-auto-flow: column; column-gap: 2rem; border-top: 0; }

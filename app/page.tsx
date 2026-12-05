@@ -1,14 +1,14 @@
 import { loadTrending, loadTrendingToday } from '../lib/data';
 import { Apex } from './Apex';
+import { HomeSplit } from './HomeSplit';
 import { AnticipatedRail, Explore, MoreRails } from './Discover';
 import { Radar } from './Radar';
 import { Top10 } from './Top10';
 import { UniversePreview } from './UniversePreview';
 
 /**
- * The home page answers three questions in order: what is coming next (the hero), what airs this week (the Radar,
- * with the Top 10 of what fans are into right now beside it), then what to look forward to (Most anticipated and the
- * rails), with ways into Horizon by season and genre.
+ * The home page: what is coming next (the hero and Most anticipated), then what airs this week (the Radar) beside
+ * what fans are into right now (the Top 10), then ways into Horizon by season and genre, and the poster rails.
  */
 export default async function Home() {
   const builtAt = new Date().toISOString();
@@ -18,14 +18,13 @@ export default async function Home() {
     <main className="home">
       <h1 className="sr-only">Nextsaga: upcoming anime and releases in your local time</h1>
       <Apex builtAt={builtAt} />
-      <div className="home-split">
-        <Radar builtAt={builtAt} />
-        <aside className="home-aside" aria-label="Trending and your follows">
-          <Top10 week={week} day={day} />
-          <UniversePreview builtAt={builtAt} />
-        </aside>
-      </div>
       <AnticipatedRail builtAt={builtAt} />
+      <HomeSplit
+        radar={<Radar builtAt={builtAt} />}
+        top10={<Top10 week={week} day={day} />}
+        universe={<UniversePreview builtAt={builtAt} />}
+        hasTop10={week.length > 0 || day.length > 0}
+      />
       <Explore builtAt={builtAt} />
       <MoreRails builtAt={builtAt} />
     </main>

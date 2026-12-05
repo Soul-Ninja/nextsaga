@@ -17,6 +17,8 @@ const dayLabel = (date: string, style: 'long' | 'short') => {
   return `${new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' }).format(d)} ${d.getUTCDate()}`; // "Fri 20": fits a phone row
 };
 
+const weekday = (date: string) => new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short' }).format(new Date(`${date}T00:00Z`));
+
 const timeLabel = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' }).format(new Date(instant));
 
@@ -91,11 +93,13 @@ export function Radar({ builtAt }: { builtAt: string }) {
       </div>
 
       <nav aria-label="Choose a day">
-        <ul className="days">
+        <ul className="days day-strip">
           {week.map((day) => (
             <li key={day.date}>
+              {/* A calendar strip: weekday, date, how many releases. Reads "Fri 20: 12 releases" to a screen reader. */}
               <a href={`#day-${day.date}`} aria-current={day.date === shown ? 'true' : undefined}>
-                {day.date === today ? 'Today' : dayLabel(day.date, 'short')}
+                <span className="day-wd">{day.date === today ? 'Today' : weekday(day.date)}</span>{' '}
+                <span className="day-num">{Number(day.date.slice(8))}</span>
                 <span className="sr-only">: </span><span className="count">{day.items.length}</span>
                 <span className="sr-only"> {day.items.length === 1 ? 'release' : 'releases'}</span>
               </a>
