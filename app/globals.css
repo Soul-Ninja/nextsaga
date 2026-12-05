@@ -1,4 +1,4 @@
-/* ---- Nextwatch visual identity ----------------------------------------------------------------
+/* ---- Nextsaga visual identity ----------------------------------------------------------------
    Plain black, white type, one red "on air" accent (from the wordmark) and teal for links and follows.
    Dusk is an anime magic-hour sky (sakura pink, violet, evening blue). It appears in only three places:
    the header line, the hero glow and the countdown rule. Everything else stays black and white. */
@@ -234,6 +234,7 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 .prose h2 { margin: 2rem 0 0.5rem; font-size: 1.4rem; }
 .prose p, .prose li { color: var(--text); max-width: 65ch; }
+.prose p + p { margin-top: 0.75rem; }
 .prose ul { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
 
 @media (prefers-reduced-motion: reduce) {

@@ -7,7 +7,7 @@ export default function Home() {
   const builtAt = new Date().toISOString();
   return (
     <main className="home">
-      <h1 className="sr-only">Nextwatch: upcoming anime and releases in your local time</h1>
+      <h1 className="sr-only">Nextsaga: upcoming anime and releases in your local time</h1>
       <Apex builtAt={builtAt} />
       <AnticipatedRail builtAt={builtAt} />
       <div className="home-split">

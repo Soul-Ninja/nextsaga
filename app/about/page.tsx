@@ -2,14 +2,14 @@ import type { Metadata } from 'next';
 import { CORRECTIONS_URL } from '../../lib/site';
 import { loadSeed } from '../../lib/data';
 
-export const metadata: Metadata = { title: 'About · Nextwatch' };
+export const metadata: Metadata = { title: 'About · Nextsaga' };
 
 export default async function AboutPage() {
   const seed = await loadSeed();
   return (
     <main className="prose">
-      <h1>About Nextwatch</h1>
-      <p>Nextwatch shows when the anime you are waiting for comes out, in your own timezone, and only says what a source supports.</p>
+      <h1>About Nextsaga</h1>
+      <p>Nextsaga shows when the anime you are waiting for comes out, in your own timezone, and only says what a source supports.</p>
 
       <h2 id="method">How dates work</h2>
       <ul>
@@ -36,7 +36,7 @@ export default async function AboutPage() {
       <ul>
         <li>There are no accounts, cookies, ads or analytics.</li>
         <li>Your followed list and public title labels are stored only in this browser (local storage). The followed list is not sent to a server. Opening a title requests its public details; clearing this site’s data removes your follows.</li>
-        <li>Searches are part of the page address and are not stored by Nextwatch.</li>
+        <li>Searches are part of the page address and are not stored by Nextsaga.</li>
       </ul>
 
       <h2 id="corrections">Report a correction</h2>

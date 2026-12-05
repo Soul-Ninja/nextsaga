@@ -1,4 +1,4 @@
-# Nextwatch — Agent Instructions
+# Nextsaga — Agent Instructions
 
 These instructions apply to AI coding agents and human contributors working in this repository. Three documents carry the rules: this file (how to work), `PROJECT_PLAN.md` (what to build) and `docs/DATA_SOURCES.md` (which data and assets may be used).
 
@@ -12,7 +12,7 @@ These instructions apply to AI coding agents and human contributors working in t
 ## Product identity
 **Highest-priority directive:** build useful, understandable features before sophisticated visual presentation. No 3D hover, Canvas particles, cinematic page transitions or large motion dependency until key journeys are implemented and verified with real users. Simplicity does not mean deleting planned capabilities; make the existing capabilities easier to reach.
 
-- Nextwatch is **not** a MAL/AniList clone or a reviews-and-forums product.
+- Nextsaga is **not** a MAL/AniList clone or a reviews-and-forums product.
 - Its center is **anticipating a release event**, backed by credible information.
 - Five product systems: Apex, Radar, Horizon, My Universe and post-MVP Pulse.
 - Cinema is part of the brand; information clarity, mobile speed and accessibility are foundational.

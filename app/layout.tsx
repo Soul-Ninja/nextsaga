@@ -17,7 +17,7 @@ const barlowCondensed = Barlow_Condensed({ weight: ['600', '700'], subsets: ['la
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
-  title: 'Nextwatch',
+  title: 'Nextsaga',
   description: 'Upcoming anime broadcasts and releases in your local time.',
 };
 
@@ -27,7 +27,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
         <header className="site-header"><div className="site">
-          <Link href="/" className="brand"><Wordmark /><span className="sr-only">Nextwatch</span></Link>
+          <Link href="/" className="brand"><Wordmark /><span className="sr-only">Nextsaga</span></Link>
           <MainNav />
           {/* A plain GET form, so search works before (or without) JavaScript. */}
           <form action="/search" role="search" className="site-search">

@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Horizon } from './Horizon';
 
-export const metadata: Metadata = { title: 'Horizon · Nextwatch' };
+export const metadata: Metadata = { title: 'Horizon · Nextsaga' };
 
 type Props = { searchParams: Promise<{ format?: string | string[]; genre?: string | string[] }> };
 

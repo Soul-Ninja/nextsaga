@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Television } from './Television';
 
-export const metadata: Metadata = { title: 'Not found · Nextwatch' };
+export const metadata: Metadata = { title: 'Not found · Nextsaga' };
 
 export default function NotFound() {
   return (

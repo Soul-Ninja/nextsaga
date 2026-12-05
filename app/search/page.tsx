@@ -5,7 +5,7 @@ import { SearchResults } from './SearchResults';
 import { loadSearch } from '../../lib/data';
 import { SeedProvider } from '../SeedProvider';
 
-export const metadata: Metadata = { title: 'Search · Nextwatch' };
+export const metadata: Metadata = { title: 'Search · Nextsaga' };
 
 // Each new search costs several TMDB requests, so one visitor gets 20 searches a minute.
 const allowSearch = createLimiter(20, 60_000);

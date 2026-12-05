@@ -1,9 +1,9 @@
-# Nextwatch
+# Nextsaga
 **The Anime Anticipation & Live Release Radar**
 
 > **Functional prototype — live TMDB integration, with labelled fictional samples when no token is configured. Not approved for public launch.**
 
-Nextwatch is an event-driven anime discovery and upcoming-release experience: **Apex** (flagship premiere), **Radar** (daily local-time airing schedule), **Horizon** (future releases), **My Universe** (personal follows) and **Pulse** (post-MVP community anticipation).
+Nextsaga is an event-driven anime discovery and upcoming-release experience: **Apex** (flagship premiere), **Radar** (daily local-time airing schedule), **Horizon** (future releases), **My Universe** (personal follows) and **Pulse** (post-MVP community anticipation).
 
 ## Documents
 1. [`AGENTS.md`](AGENTS.md) — how to work: hard rules, time and release-state rules, checks, sign-off boundaries.

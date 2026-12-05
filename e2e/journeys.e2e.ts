@@ -140,7 +140,7 @@ test.describe('without JavaScript', () => {
   test('an unknown address shows the no-channel page with working ways back', async ({ page }) => {
     const response = await page.goto('/this-page-does-not-exist');
     expect(response?.status()).toBe(404);
-    await expect(page).toHaveTitle('Not found · Nextwatch');
+    await expect(page).toHaveTitle('Not found · Nextsaga');
     await expect(page.getByRole('heading', { name: 'Nothing on this channel', level: 1 })).toBeVisible();
     await page.getByRole('main').getByRole('link', { name: 'Browse Horizon' }).click();
     await expect(page).toHaveURL(/\/horizon$/);

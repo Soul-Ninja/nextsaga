@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { upcomingFor } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
+import { AnticipatedRail } from '../Discover';
 import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
 import { useFollows } from '../useFollows';
@@ -16,10 +17,15 @@ function List() {
   const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
   const items = upcomingFor(withFollowTitles(seed, titles), ids, new Date().toISOString());
   if (items.length === 0) {
+    // An empty list is the first visit for most people, so offer titles to follow right here instead of a dead end.
     return (
-      <p className="empty">
-        You’re not following anything yet. <Link href="/">Find something on the Radar</Link>.
-      </p>
+      <>
+        <p className="empty">
+          You’re not following anything yet. Follow a title and its next release, with any date change, shows up here.
+          {' '}Start with the picks below, or <Link href="/#radar">browse this week’s Radar</Link>.
+        </p>
+        <AnticipatedRail builtAt={new Date().toISOString()} />
+      </>
     );
   }
 

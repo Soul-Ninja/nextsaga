@@ -1,5 +1,6 @@
 import type { Seed } from './types';
 
+// Keys keep the site's former name on purpose: renaming them would erase every visitor's saved follows.
 export const FOLLOWS_KEY = 'nextwatch:follows';
 export const FOLLOW_TITLES_KEY = 'nextwatch:follow-titles';
 export type FollowTitles = Record<string, { title: string; slug: string }>;
