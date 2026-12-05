@@ -30,7 +30,7 @@ const record = (value: unknown): value is Record<string, unknown> => value !== n
 const positiveId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
 
 // Japanese-language animation is the same scope as the discovery feed, not an exhaustive definition of anime.
-function isAnime(value: unknown): value is Record<string, unknown> {
+export function isAnime(value: unknown): value is Record<string, unknown> {
   return record(value) && value.adult !== true && value.original_language === 'ja' &&
     (Array.isArray(value.genre_ids) ? value.genre_ids.includes(ANIMATION)
       : Array.isArray(value.genres) && value.genres.some((g: unknown) => record(g) && g.id === ANIMATION));

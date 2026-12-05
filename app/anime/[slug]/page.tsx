@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
-import { loadAnimeSeed, loadSeed } from '../../../lib/data';
+import { loadAnimeSeed, loadSeed, loadTitleExtras, loadTrending } from '../../../lib/data';
 import { titleOf } from '../../../lib/universe';
 import { AnimeDetail } from './AnimeDetail';
 import { SeedProvider } from '../../SeedProvider';
@@ -28,9 +28,12 @@ export default async function AnimePage({ params }: Props) {
   }
   const anime = seed?.anime.find((a) => a.slug === slug);
   if (!seed || !anime) notFound();
+  // Banner, trailer, staff, cast, tags and similar anime; both loaders return empty rather than fail the page.
+  const [extras, trending] = await Promise.all([loadTitleExtras(anime.id), loadTrending()]);
+  const trendingRank = trending.find((t) => t.id === anime.id)?.rank ?? null;
   return (
-    <main>
-      <SeedProvider seed={seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} /></SeedProvider>
+    <main className="title-page">
+      <SeedProvider seed={seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} extras={extras} trendingRank={trendingRank} /></SeedProvider>
     </main>
   );
 }

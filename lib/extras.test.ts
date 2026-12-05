@@ -1,0 +1,127 @@
+import { describe, expect, it } from 'vitest';
+import { catalogLabel, fetchCatalogCount, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras } from './extras';
+
+const anime = (id: number, extra: Record<string, unknown> = {}) => ({ id, name: `Show ${id}`, original_language: 'ja', genre_ids: [16], poster_path: `/p${id}.jpg`, ...extra });
+const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+
+describe('parseExtras', () => {
+  const tv = {
+    backdrop_path: '/wide.jpg',
+    videos: { results: [
+      { site: 'YouTube', type: 'Featurette', official: true, key: 'aaaaaaaaaaa', name: 'Making of' },
+      { site: 'Vimeo', type: 'Trailer', official: true, key: 'bbbbbbbbbbb' },
+      { site: 'YouTube', type: 'Teaser', official: true, key: 'ccccccccccc', name: 'Teaser' },
+      { site: 'YouTube', type: 'Trailer', official: true, key: 'ddddddddddd', name: 'Official Trailer' },
+    ] },
+    aggregate_credits: {
+      cast: [
+        { name: 'Mayumi Tanaka', profile_path: '/mt.jpg', roles: [{ character: 'Monkey D. Luffy (voice)' }] },
+        { name: 'No Role', roles: [] },
+        { name: 'Akemi Okamura', profile_path: 'https://evil.example/x.jpg', roles: [{ character: 'Nami (voice)' }] },
+      ],
+      crew: [
+        { name: 'Masashi Koizuka', jobs: [{ job: 'Series Director' }] },
+        { name: 'Hideaki Abe', jobs: [{ job: 'Assistant Director' }] },
+        { name: 'Eiichiro Oda', jobs: [{ job: 'Original Story' }] },
+        { name: 'Masashi Koizuka', jobs: [{ job: 'Storyboard' }] },
+      ],
+    },
+    keywords: { results: [{ name: 'Pirate' }, { name: 'pirate' }, { name: 'anime' }, { name: 'friendship' }, { id: 3 }] },
+    recommendations: { results: [anime(2), { ...anime(3), original_language: 'en' }, { ...anime(4), genre_ids: [18] }, { ...anime(5), adult: true }] },
+  };
+
+  it('takes the official trailer over teasers and featurettes, YouTube only', () => {
+    expect(parseExtras(tv, 'tv').trailer).toEqual({ youtubeKey: 'ddddddddddd', name: 'Official Trailer' });
+  });
+  it('falls back to an official teaser, and gives no trailer for a bad key or another site', () => {
+    expect(parseExtras({ videos: { results: [tv.videos.results[2]] } }, 'tv').trailer?.youtubeKey).toBe('ccccccccccc');
+    expect(parseExtras({ videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'javascript:alert(1)' }, tv.videos.results[1]] } }, 'tv').trailer).toBeUndefined();
+  });
+  it('names the series director as Director and leaves out assistant directors', () => {
+    expect(parseExtras(tv, 'tv').crew).toEqual([
+      { role: 'Director', names: ['Masashi Koizuka'] },
+      { role: 'Original creator', names: ['Eiichiro Oda'] },
+    ]);
+  });
+  it('reads film credits too', () => {
+    const film = { credits: { crew: [{ name: 'Mamoru Hosoda', job: 'Director' }], cast: [{ name: 'Kana Ichinose', character: 'Suzu (voice)' }] } };
+    expect(parseExtras(film, 'movie').crew).toEqual([{ role: 'Director', names: ['Mamoru Hosoda'] }]);
+    expect(parseExtras(film, 'movie').cast).toEqual([{ name: 'Kana Ichinose', character: 'Suzu' }]);
+  });
+  it('strips "(voice)", skips actors without a role, and drops photo paths that are not plain TMDB paths', () => {
+    expect(parseExtras(tv, 'tv').cast).toEqual([
+      { name: 'Mayumi Tanaka', character: 'Monkey D. Luffy', profilePath: '/mt.jpg' },
+      { name: 'Akemi Okamura', character: 'Nami' },
+    ]);
+  });
+  it('dedupes keywords, drops generic ones, and recommends anime only', () => {
+    const extras = parseExtras(tv, 'tv');
+    expect(extras.keywords).toEqual(['pirate', 'friendship']);
+    expect(extras.recommendations).toEqual([{ id: 'tmdb-tv-2', title: 'Show 2', format: 'TV', posterPath: '/p2.jpg' }]);
+    expect(extras.backdropPath).toBe('/wide.jpg');
+  });
+  it('survives a malformed payload with empty sections instead of throwing', () => {
+    for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc' }]) {
+      expect(parseExtras(bad, 'tv')).toEqual({ crew: [], cast: [], keywords: [], recommendations: [] });
+    }
+  });
+});
+
+describe('fetchTitleExtras', () => {
+  it('asks for everything in one request and ignores IDs that are not TMDB titles', async () => {
+    const urls: string[] = [];
+    const fake = (async (url: string) => { urls.push(url); return json({ id: 241709 }); }) as typeof fetch;
+    await fetchTitleExtras('t', 'tmdb-tv-241709', fake);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('/tv/241709?language=en-US&append_to_response=videos,aggregate_credits,keywords,recommendations');
+    expect(await fetchTitleExtras('t', 'glass-orchard', fake)).toBeNull();
+    expect(urls).toHaveLength(1);
+  });
+});
+
+describe('linkedTitle', () => {
+  it('needs a media type from the list or the caller', () => {
+    expect(linkedTitle(anime(9))).toBeNull();
+    expect(linkedTitle({ ...anime(9), media_type: 'tv' })?.id).toBe('tmdb-tv-9');
+    expect(linkedTitle({ id: 7, title: 'Film', original_language: 'ja', genre_ids: [16], media_type: 'movie' })).toEqual({ id: 'tmdb-movie-7', title: 'Film', format: 'MOVIE' });
+    expect(linkedTitle({ ...anime(9), media_type: 'person' })).toBeNull();
+  });
+});
+
+describe('fetchTrending', () => {
+  it('ranks anime in the list’s own order, skipping other titles and repeats, across pages', async () => {
+    const pages: Record<number, unknown[]> = {
+      1: [{ id: 1, name: 'Western drama', original_language: 'en', genre_ids: [18], media_type: 'tv' }, { ...anime(10), media_type: 'tv' }],
+      2: [{ ...anime(10), media_type: 'tv' }, { id: 11, title: 'Anime film', original_language: 'ja', genre_ids: [16], media_type: 'movie' }],
+    };
+    const fake = (async (url: string) => {
+      const page = Number(new URL(url).searchParams.get('page'));
+      return json({ results: pages[page] ?? [], total_pages: 2 });
+    }) as typeof fetch;
+    expect((await fetchTrending('t', fake)).map((t) => [t.rank, t.id])).toEqual([[1, 'tmdb-tv-10'], [2, 'tmdb-movie-11']]);
+  });
+  it('stops at the page cap even if few anime turned up', async () => {
+    let calls = 0;
+    const fake = (async () => { calls++; return json({ results: [], total_pages: 500 }); }) as typeof fetch;
+    expect(await fetchTrending('t', fake)).toEqual([]);
+    expect(calls).toBe(15);
+  });
+  it('rejects a malformed page', async () => {
+    await expect(fetchTrending('t', (async () => json({ nope: true })) as typeof fetch)).rejects.toThrow('Invalid TMDB trending response');
+  });
+});
+
+describe('catalog count', () => {
+  it('adds TV and film totals for the same scope as search', async () => {
+    const fake = (async (url: string) => json({ total_results: url.includes('/discover/tv') ? 5514 : 6030 })) as typeof fetch;
+    expect(await fetchCatalogCount('t', fake)).toBe(11544);
+  });
+  it('rejects a missing total rather than showing a made-up number', async () => {
+    await expect(fetchCatalogCount('t', (async () => json({})) as typeof fetch)).rejects.toThrow();
+  });
+  it('rounds down to the thousand, never up', () => {
+    expect(catalogLabel(11544)).toBe('11,000+');
+    expect(catalogLabel(1999)).toBe('1,000+');
+    expect(catalogLabel(640)).toBe('640');
+  });
+});

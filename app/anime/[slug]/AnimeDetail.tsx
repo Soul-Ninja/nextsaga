@@ -1,12 +1,15 @@
 'use client';
 
 import Link from 'next/link';
+import type { TitleExtras } from '../../../lib/extras';
+import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
 import { span, STATUS_LABEL, titleOf, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
 import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
+import { TitleRail } from '../../TitleRail';
 import { useViewer } from '../../useViewer';
 
 const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: string, from: string]> = {
@@ -18,7 +21,17 @@ const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: str
 const shortDate = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(instant));
 
-export function AnimeDetail({ animeId, builtAt }: { animeId: string; builtAt: string }) {
+/** "Opens in a new tab" icon: the trailer plays on YouTube, not here (no third-party scripts on Nextsaga). */
+const External = () => (
+  <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+);
+
+/**
+ * A title page: banner, poster and the essentials up top; releases, voice cast and similar anime in the main column;
+ * staff, studio, genres and tags beside it. Every section beyond the release facts is optional (`extras` is null with
+ * fictional data or when TMDB is unavailable) and simply does not render without data.
+ */
+export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeId: string; builtAt: string; extras: TitleExtras | null; trendingRank: number | null }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   const animeById = new Map(seed.anime.map((a) => [a.id, a]));
@@ -26,7 +39,8 @@ export function AnimeDetail({ animeId, builtAt }: { animeId: string; builtAt: st
   const anime = animeById.get(animeId);
   if (!anime) return null;
   const title = titleOf(anime);
-  const facts = [anime.format, ...(anime.studios ?? []), ...(anime.genres ?? [])].filter(Boolean).join(' · ');
+  const facts = [anime.format === 'MOVIE' ? 'Movie' : anime.format === 'TV' ? 'TV series' : anime.format, ...(anime.studios ?? []).slice(0, 2)].filter(Boolean).join(' · ');
+  const staff = extras?.crew ?? [];
 
   // Both directions, so a prequel's page also points at its sequel.
   const relations = [
@@ -41,61 +55,132 @@ export function AnimeDetail({ animeId, builtAt }: { animeId: string; builtAt: st
     .sort((a, b) => startOf(a.window).localeCompare(startOf(b.window)));
 
   return (
-    <article aria-labelledby="anime-heading">
+    <article aria-labelledby="anime-heading" className={extras?.backdropPath ? 'title has-banner' : 'title'}>
+      {extras?.backdropPath && (
+        <div className="title-banner" aria-hidden="true">
+          {/* eslint-disable-next-line @next/next/no-img-element -- TMDB art is hotlinked unchanged, never optimised (docs/DATA_SOURCES.md) */}
+          <img src={backdropUrl(extras.backdropPath, 'w1280')} srcSet={`${backdropUrl(extras.backdropPath, 'w780')} 780w, ${backdropUrl(extras.backdropPath, 'w1280')} 1280w`}
+            sizes="(max-width: 76rem) 100vw, 76rem" alt="" width={1280} height={720} fetchPriority="high" decoding="async" referrerPolicy="no-referrer" />
+        </div>
+      )}
       <div className="detail-head">
-        <Poster anime={anime} size="w342" title={title} />
+        <Poster anime={anime} size="w342" title={title} eager />
         <div>
           <h1 id="anime-heading">{title}</h1>
-          {facts && <p className="zone">{facts}</p>}
-          {anime.overview && <p>{anime.overview}</p>}
-          {!seed.fictional && <p className="meta">{seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View source</a>)}</p>}
-          <FollowButton animeId={anime.id} title={title} />
+          {facts && <p className="title-facts">{facts}</p>}
+          {trendingRank !== null && (
+            <p className="title-trend"><Link href="/#trending">#{trendingRank} in trending anime this week</Link></p>
+          )}
+          {anime.overview && <p className="title-overview">{anime.overview}</p>}
+          <div className="title-actions">
+            <FollowButton animeId={anime.id} title={title} primary />
+            {extras?.trailer && (
+              <a className="btn" href={`https://www.youtube.com/watch?v=${extras.trailer.youtubeKey}`} target="_blank" rel="noopener noreferrer">
+                Watch trailer <External /><span className="sr-only"> on YouTube (opens in a new tab)</span>
+              </a>
+            )}
+          </div>
         </div>
       </div>
 
-      {relations.length > 0 && (
-        <ul className="relations">
-          {relations.map(([label, other]) => (
-            <li key={`${label}-${other.id}`}>{label} <Link href={`/anime/${other.slug}`}>{titleOf(other)}</Link></li>
-          ))}
-        </ul>
-      )}
+      <div className="title-body">
+        <div className="title-main">
+          <section aria-labelledby="releases-heading" className="day">
+            <h2 id="releases-heading">Releases</h2>
+            {!view.local && <p className="meta">Exact times are in Japan time until the page finishes loading.</p>}
+            {events.length === 0 ? (
+              <p className="empty">{anime.format === 'TV' ? 'No upcoming TV episode is listed in this record. Movies and other releases may have separate pages.' : 'No upcoming release date is listed in this record. This does not mean no announcement exists.'}</p>
+            ) : (
+              <ul className="cards">
+                {events.map((e) => (
+                  <li key={e.id} className="card">
+                    <h3>
+                      {whenLabel(e, view.zone)}
+                      {e.season !== undefined && ` · Season ${e.season}`}
+                      {e.episode !== undefined && ` · Episode ${e.episode}`}
+                    </h3>
+                    <p>{whereLabel(e)} · {STATUS_LABEL[e.status]}</p>
+                    <Sources event={e} zone={view.zone} />
+                    {e.history && e.history.length > 0 && (
+                      <div>
+                        <p className="badge-line"><span className="badge">Date changed</span></p>
+                        <ul className="history">
+                          {e.history.map((h) => (
+                            <li key={h.changedAt}>
+                              Previously {windowLabel(h.previous, view.zone)}, changed {shortDate(h.changedAt, view.zone)}
+                              {' '}(source: {evidenceById.get(h.evidenceId)?.sourceName ?? 'unknown'})
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
 
-      <section aria-labelledby="releases-heading" className="day">
-        <h2 id="releases-heading">Releases</h2>
-        {!view.local && <p className="meta">Exact times are in Japan time until the page finishes loading.</p>}
-        {events.length === 0 ? (
-          <p className="empty">{anime.format === 'TV' ? 'No upcoming TV episode is listed in this record. Movies and other releases may have separate pages.' : 'No upcoming release date is listed in this record. This does not mean no announcement exists.'}</p>
-        ) : (
-          <ul className="cards">
-            {events.map((e) => (
-              <li key={e.id} className="card">
-                <h3>
-                  {whenLabel(e, view.zone)}
-                  {e.season !== undefined && ` · Season ${e.season}`}
-                  {e.episode !== undefined && ` · Episode ${e.episode}`}
-                </h3>
-                <p>{whereLabel(e)} · {STATUS_LABEL[e.status]}</p>
-                <Sources event={e} zone={view.zone} />
-                {e.history && e.history.length > 0 && (
-                  <div>
-                    <p className="badge-line"><span className="badge">Date changed</span></p>
-                    <ul className="history">
-                      {e.history.map((h) => (
-                        <li key={h.changedAt}>
-                          Previously {windowLabel(h.previous, view.zone)}, changed {shortDate(h.changedAt, view.zone)}
-                          {' '}(source: {evidenceById.get(h.evidenceId)?.sourceName ?? 'unknown'})
-                        </li>
-                      ))}
-                    </ul>
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      {!seed.fictional && <p><Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find upcoming titles matching this name</Link></p>}
+          {extras && extras.cast.length > 0 && (
+            <section aria-labelledby="cast-heading" className="title-section">
+              <h2 id="cast-heading">Voice cast</h2>
+              <ul className="cast">
+                {extras.cast.map((c) => (
+                  <li key={`${c.name}-${c.character}`} className="cast-member">
+                    {c.profilePath
+                      // eslint-disable-next-line @next/next/no-img-element -- TMDB photo, hotlinked unchanged
+                      ? <img className="cast-photo" src={profileUrl(c.profilePath)} alt="" width={185} height={278} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      : <span className="cast-photo cast-photo-empty" aria-hidden="true">{c.name.charAt(0)}</span>}
+                    <span className="cast-text"><span className="cast-character">{c.character}</span><span className="cast-actor">{c.name}</span></span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
+
+          {extras && <TitleRail id="similar-heading" title="More like this" items={extras.recommendations} />}
+        </div>
+
+        <aside className="title-aside" aria-label="About this title">
+          {(staff.length > 0 || (anime.studios?.length ?? 0) > 0) && (
+            <dl className="facts">
+              {staff.map((s) => (
+                <div key={s.role}><dt>{s.role}</dt><dd>{s.names.join(', ')}</dd></div>
+              ))}
+              {anime.studios && anime.studios.length > 0 && <div><dt>{anime.studios.length > 1 ? 'Studios' : 'Studio'}</dt><dd>{anime.studios.join(', ')}</dd></div>}
+            </dl>
+          )}
+          {anime.genres && anime.genres.length > 0 && (
+            <div className="facts-group">
+              <h2 className="facts-heading">Genres</h2>
+              <ul className="chips">
+                {anime.genres.map((g) => <li key={g}><Link href={`/horizon?${new URLSearchParams({ genre: g })}`}>{g}</Link></li>)}
+              </ul>
+            </div>
+          )}
+          {extras && extras.keywords.length > 0 && (
+            <div className="facts-group">
+              <h2 className="facts-heading">Tags</h2>
+              <ul className="tags">{extras.keywords.map((k) => <li key={k}>{k}</li>)}</ul>
+            </div>
+          )}
+          {relations.length > 0 && (
+            <div className="facts-group">
+              <h2 className="facts-heading">Related</h2>
+              <ul className="relations">
+                {relations.map(([label, other]) => (
+                  <li key={`${label}-${other.id}`}>{label} <Link href={`/anime/${other.slug}`}>{titleOf(other)}</Link></li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {!seed.fictional && (
+            <p className="meta title-source">
+              {seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View on TMDB</a>)}
+              {' · '}<Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find titles with this name</Link>
+            </p>
+          )}
+        </aside>
+      </div>
     </article>
   );
 }

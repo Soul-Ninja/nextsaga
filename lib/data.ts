@@ -6,6 +6,7 @@ import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, withBroadcastTimes } from './mal';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
+import { fetchCatalogCount, fetchTitleExtras, fetchTrending, type TitleExtras, type TrendingTitle } from './extras';
 import type { Seed } from './types';
 
 /**
@@ -81,4 +82,44 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
   const seed = await loadSeed();
   if (seed.unavailable) throw new Error('TMDB is unavailable');
   return seed.anime.some((a) => a.slug === slug) ? seed : null;
+});
+
+// ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
+// Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
+
+const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v1'], { revalidate: 6 * 3600 });
+
+export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
+  if (!process.env.TMDB_TOKEN) return null;
+  try {
+    return await cachedExtras(animeId);
+  } catch (error) {
+    console.warn('TMDB: title extras skipped:', animeId, String(error));
+    return null;
+  }
+}
+
+const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });
+
+export const loadTrending = cache(async (): Promise<TrendingTitle[]> => {
+  if (!process.env.TMDB_TOKEN) return [];
+  try {
+    return await cachedTrending();
+  } catch (error) {
+    console.warn('TMDB: trending skipped:', String(error));
+    return [];
+  }
+});
+
+const cachedCatalogCount = unstable_cache(async () => fetchCatalogCount(process.env.TMDB_TOKEN!), ['catalog-count-v1'], { revalidate: 24 * 3600 });
+
+/** How many anime search covers, or null with fictional data or when TMDB is unavailable. */
+export const loadCatalogCount = cache(async (): Promise<number | null> => {
+  if (!process.env.TMDB_TOKEN) return null;
+  try {
+    return await cachedCatalogCount();
+  } catch (error) {
+    console.warn('TMDB: catalog count skipped:', String(error));
+    return null;
+  }
 });

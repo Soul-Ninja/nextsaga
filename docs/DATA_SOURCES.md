@@ -54,6 +54,10 @@ Store source links and verification times per claim. Prefer official studio, pro
 - A changed/retracted date invalidates previous countdown and generates an audit record.
 
 ## 5. Images, trailers, typography
+- Title-page extras (owner-approved 2026-12-06, in chat): TMDB backdrops (banner art) and cast profile photos on the same terms as poster art (hotlinked from `image.tmdb.org` in TMDB's own sizes, TMDB credit, non-commercial, never rehosted or transformed; `lib/poster.ts`). Voice cast, key crew, keywords and recommendations are TMDB data under the existing approval. Character artwork is **not** used: TMDB has none, and AniList (which has it) is still pending.
+- Trailers (owner decision 2026-12-06): a link to the official YouTube video from TMDB's video list (`site: YouTube`, 11-character key checked), opened on youtube.com. No embedded player, so no YouTube scripts or cookies load on Nextsaga and the privacy section stays true. Embedding would need a privacy update first.
+- TMDB weekly trending (owner-approved 2026-12-06): `/trending/all/week`, filtered to anime, used for the home "Trending this week" rail and a title's "#N in trending anime this week". Shown as TMDB's attention ranking (explained on the About page), never as a count of viewers. Read at most every 6 hours, up to 15 pages.
+- Catalog size (2026-12-06): the search box shows TMDB's `total_results` for Japanese-language animation (TV + film), rounded down to the thousand, refreshed daily; plain "Search titles" when unavailable.
 - TMDB popularity score (2026-11-29): used only to order premieres and choose the home-page hero, labelled as TMDB's score and never shown as a count of people. It is part of the already-approved TMDB data.
 - Asset inventory: TMDB poster art (see the TMDB row above), hotlinked from `image.tmdb.org`; owner: the title's rights holders; limits: non-commercial, no rehosting or transformation. Only plain TMDB file paths are accepted (`lib/poster.ts`).
 - Maintain an inventory of assets: source, creator/owner, license or authorization, attribution, format and expiry/limits.

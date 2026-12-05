@@ -2,7 +2,8 @@ import type { Metadata, Viewport } from 'next';
 import { Barlow, Barlow_Condensed } from 'next/font/google';
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { loadSeed } from '../lib/data';
+import { catalogLabel } from '../lib/extras';
+import { loadCatalogCount, loadSeed } from '../lib/data';
 import { CORRECTIONS_URL, SITE_URL } from '../lib/site';
 import { MainNav } from './MainNav';
 import { SeedProvider } from './SeedProvider';
@@ -25,7 +26,9 @@ export const metadata: Metadata = {
 export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' };
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
-  const seed = await loadSeed();
+  const [seed, catalogCount] = await Promise.all([loadSeed(), loadCatalogCount()]);
+  // A real count of what search covers (TMDB's Japanese animation, TV and film), rounded down; plain wording without it.
+  const searchHint = catalogCount ? `Search ${catalogLabel(catalogCount)} anime` : 'Search titles';
   return (
     <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
@@ -35,7 +38,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           {/* A plain GET form, so search works before (or without) JavaScript. */}
           <form action="/search" role="search" className="site-search">
             <label htmlFor="site-q" className="sr-only">Search titles</label>
-            <input id="site-q" name="q" type="search" placeholder="Search titles" autoComplete="off" />
+            <input id="site-q" name="q" type="search" placeholder={searchHint} autoComplete="off" />
             <button type="submit" aria-label="Search">
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
             </button>

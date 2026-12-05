@@ -27,6 +27,7 @@ export default async function AboutPage() {
         <>
           <p>Release dates come from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a> (The Movie Database), a community-built film and TV database, and are refreshed every few hours. TMDB lists TV episodes by the date they air in Japan, without a time, so those show as “time not announced”.</p>
           <p>Where TMDB gives only a date, the expected time comes from the show’s weekly broadcast slot on <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a> and is marked “expected”: breaks, specials and delays can change it.</p>
+          <p>Title pages also show TMDB’s banner art, voice cast, key staff, keywords and recommended anime. Trailers are links to the official video on YouTube; nothing from YouTube loads on Nextsaga.</p>
           <p>Each title’s page lists the source of every release date and when it was last checked. A database listing is not an official announcement, and the title page says so.</p>
           <p className="meta">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB.</p>
         </>
@@ -35,6 +36,9 @@ export default async function AboutPage() {
       <h2 id="ranking">How titles are picked and ranked</h2>
       <ul>
         <li>“Most anticipated” lists upcoming series, season and film premieres (not weekly episodes), ordered by TMDB’s popularity score, then by the soonest date. The score is TMDB’s measure of recent interest, not a count of fans.</li>
+        <li>“Trending this week” is TMDB’s weekly trending list, keeping only anime, in TMDB’s order. A title page’s “#3 in trending anime this week” is its place in that same list. Like popularity, it measures attention on TMDB, not how many people are watching.</li>
+        <li>“More like this” is TMDB’s list of recommended titles, keeping only anime.</li>
+        <li>The number in the search box is how many Japanese-language animated series and films TMDB lists, rounded down: the same set search looks through.</li>
         <li>The title at the top of the home page is an editor’s pick when there is one; otherwise the most popular upcoming premiere that has art and a release date.</li>
       </ul>
 
