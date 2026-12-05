@@ -2,4 +2,4 @@
 export const SITE_URL = (process.env.NEXT_PUBLIC_SITE_URL ?? 'http://localhost:3000').replace(/\/$/, '');
 
 // Where readers report wrong dates or sources. Must be reachable by the public before launch.
-export const CORRECTIONS_URL = 'https://github.com/Soul-Ninja/nextwatch/issues/new';
+export const CORRECTIONS_URL = 'https://github.com/Soul-Ninja/nextsaga/issues/new';
