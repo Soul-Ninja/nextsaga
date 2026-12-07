@@ -41,6 +41,7 @@ export interface ReleaseEvent {
   kind: EventKind;
   episode?: number;
   season?: number;
+  seasonName?: string; // a season known by name rather than number, e.g. "Golden Land Arc"
   window: ReleaseWindow;
   expectedTime?: boolean; // EXACT time inferred from a weekly broadcast slot, not announced for this episode
   status: EventStatus;

@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
+import { withAnnouncedSeasons } from '../../../lib/anilist';
 import { loadAnimeSeed, loadAniList, loadSeed, loadTitleExtras, loadTrending } from '../../../lib/data';
 import { titleOf } from '../../../lib/universe';
 import { AnimeDetail } from './AnimeDetail';
@@ -33,7 +34,7 @@ export default async function AnimePage({ params }: Props) {
   const trendingRank = trending.find((t) => t.id === anime.id)?.rank ?? null;
   return (
     <main className="title-page">
-      <SeedProvider seed={seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} extras={extras} characters={characters} trendingRank={trendingRank} /></SeedProvider>
+      <SeedProvider seed={characters ? withAnnouncedSeasons(seed, anime.id, characters.seasons) : seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} extras={extras} characters={characters} trendingRank={trendingRank} /></SeedProvider>
     </main>
   );
 }

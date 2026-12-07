@@ -1,5 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aniSeasonFacts, episodesInSeason, fetchAniList, officialSite, partialLabel, pickCharacters, seasonName, toSeasons, walkSequels, type AniSeason } from './anilist';
+import { aniSeasonFacts, episodesInSeason, fetchAniList, officialSite, partialLabel, pickCharacters, seasonName, seasonNumberOf, toSeasons, walkSequels, withAnnouncedSeasons, type AniSeason } from './anilist';
+import type { ReleaseEvent, Seed } from './types';
+import { seedProblems } from './validate';
 
 // Hand-written payloads shaped like AniList GraphQL responses; not real AniList content.
 const pic = (n: number) => `https://s4.anilist.co/file/anilistcdn/character/medium/b${n}-abcDEF.jpg`;
@@ -141,5 +143,41 @@ describe('trailers and official sites', () => {
   it('prefers the newest season’s official site', () => {
     expect(officialSite([{ anilistId: 1, name: 'S1', officialSite: 'https://one.jp/' }, { anilistId: 2, name: 'S2', officialSite: 'https://two.jp/' }, { anilistId: 3, name: 'S3' }])).toBe('https://two.jp/');
     expect(officialSite([{ anilistId: 1, name: 'S1' }])).toBeUndefined();
+  });
+});
+
+describe('withAnnouncedSeasons', () => {
+  const NOW = '2026-12-08T00:00:00Z';
+  const ev = (over: Partial<ReleaseEvent>): ReleaseEvent => ({ id: 'x', animeId: 'tmdb-tv-1', kind: 'TV_BROADCAST', window: { precision: 'TBA' }, status: 'ANNOUNCED', evidenceIds: ['ev-tmdb-tv-1'], updatedAt: NOW, ...over });
+  const seed = (events: ReleaseEvent[]): Seed => ({
+    fictional: false, anime: [{ id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example' }, format: 'TV' }], events,
+    evidence: [{ id: 'ev-tmdb-tv-1', sourceName: 'TMDB', url: 'https://www.themoviedb.org/tv/1', claim: 'x', observedAt: NOW, confidence: 'SECONDARY', rightsStatus: 'APPROVED' }],
+  });
+  const seasons: AniSeason[] = [
+    { anilistId: 1, name: 'Season 1', status: 'FINISHED', start: { year: 2016 } },
+    { anilistId: 5, name: 'Golden Land Arc', status: 'NOT_YET_RELEASED', start: { year: 2027, month: 10 } },
+  ];
+
+  it('reads season numbers from names, and none from arc names', () => {
+    expect([seasonNumberOf('Season 5'), seasonNumberOf('5th Season'), seasonNumberOf('2nd season'), seasonNumberOf('Golden Land Arc'), seasonNumberOf('Season 2 Part 2')])
+      .toEqual([5, 5, 2, undefined, undefined]);
+  });
+  it('adds a not-yet-released season by name at AniList’s precision, replacing a dateless TMDB entry', () => {
+    const out = withAnnouncedSeasons(seed([ev({ id: 'tmdb-tv-1-announced' })]), 'tmdb-tv-1', seasons, NOW);
+    expect(out.events).toHaveLength(1);
+    expect(out.events[0]).toMatchObject({ id: 'tmdb-tv-1-al-5', seasonName: 'Golden Land Arc', episode: 1, window: { precision: 'MONTH', year: 2027, month: 10 }, status: 'ANNOUNCED', evidenceIds: ['ev-anilist-5'] });
+    expect(out.evidence.at(-1)).toMatchObject({ sourceName: 'AniList', url: 'https://anilist.co/anime/5', claim: 'Golden Land Arc listed as not yet released, starting Oct 2027' });
+    expect(seedProblems(out)).toEqual([]);
+  });
+  it('leaves a season TMDB or MyAnimeList already announces, and skips stale dates', () => {
+    const numbered: AniSeason[] = [{ anilistId: 6, name: '5th Season', status: 'NOT_YET_RELEASED' }];
+    const mal = seed([ev({ id: 'tmdb-tv-1-s5-mal', season: 5, episode: 1, window: { precision: 'YEAR', year: 2027 } })]);
+    expect(withAnnouncedSeasons(mal, 'tmdb-tv-1', numbered, NOW)).toBe(mal);
+    const premiere = seed([ev({ id: 'tmdb-tv-1-s2-premiere', season: 2, episode: 1, window: { precision: 'DAY', localDate: '2027-04-05', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' })]);
+    expect(withAnnouncedSeasons(premiere, 'tmdb-tv-1', seasons, NOW)).toBe(premiere);
+    const stale: AniSeason[] = [{ anilistId: 7, name: 'Season 2', status: 'NOT_YET_RELEASED', start: { year: 2026, month: 10 } }];
+    expect(withAnnouncedSeasons(seed([]), 'tmdb-tv-1', stale, NOW).events).toEqual([]);
+    const tba = withAnnouncedSeasons(seed([]), 'tmdb-tv-1', numbered, NOW).events[0];
+    expect(tba).toMatchObject({ season: 5, window: { precision: 'TBA' } });
   });
 });

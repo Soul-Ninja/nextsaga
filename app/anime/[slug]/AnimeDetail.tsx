@@ -107,7 +107,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
                   <li key={e.id} className="card">
                     <h3>
                       {whenLabel(e, view.zone)}
-                      {e.season !== undefined && ` · Season ${e.season}`}
+                      {e.season !== undefined ? ` · Season ${e.season}` : e.seasonName && ` · ${e.seasonName}`}
                       {e.episode !== undefined && ` · Episode ${e.episode}`}
                     </h3>
                     <p>{whereLabel(e)} · {STATUS_LABEL[e.status]}</p>

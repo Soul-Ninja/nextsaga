@@ -1,4 +1,5 @@
 import { fold } from './mal';
+import type { ReleaseEvent, ReleaseWindow, Seed, SourceEvidence } from './types';
 
 // AniList (approved with limits by the owner, 2026-12-08; see docs/DATA_SOURCES.md): a title's characters, their
 // main/supporting role and picture, and its seasons (each sequel entry, with its episode count and dates), a few
@@ -225,3 +226,51 @@ export function aniSeasonFacts(s: AniSeason): string {
 
 /** The official site of the newest season that has one: a sequel's own site is the one with its news. */
 export const officialSite = (seasons: AniSeason[]) => [...seasons].reverse().find((s) => s.officialSite)?.officialSite;
+
+// ---- Announced seasons as releases on a title page.
+
+/** 5 from "Season 5" or "5th Season"; undefined for a season known only by name ("Golden Land Arc"). */
+export function seasonNumberOf(name: string): number | undefined {
+  const m = /^(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season)$/i.exec(name.trim());
+  return m ? Number(m[1] ?? m[2]) : undefined;
+}
+
+function windowOf(d: PartialDate | undefined): ReleaseWindow {
+  if (!d) return { precision: 'TBA' };
+  if (d.day) return { precision: 'DAY', localDate: earliestDay(d), timezone: 'Asia/Tokyo' };
+  if (d.month) return { precision: 'MONTH', year: d.year, month: d.month };
+  return { precision: 'YEAR', year: d.year };
+}
+// The last day a start date could still be; a "not yet released" season whose date has passed is stale, not upcoming.
+const lastDay = (d: PartialDate) => d.day ? earliestDay(d) : `${d.year}-${String(d.month ?? 12).padStart(2, '0')}-31`;
+
+/**
+ * Adds the seasons AniList lists as not yet released to this title's releases, at AniList's own precision. A season
+ * TMDB or MyAnimeList already announces is left to them: one with that season number or later, or, for a season
+ * known only by name, any other new-season premiere. A dateless TMDB "announced" entry is replaced.
+ */
+export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSeason[], now = new Date().toISOString()): Seed {
+  const own = seed.events.filter((e) => e.animeId === animeId);
+  const premieres = own.filter((e) => e.episode === 1 && (e.season ?? 1) > 1);
+  const added: ReleaseEvent[] = [];
+  const evidence: SourceEvidence[] = [];
+  for (const s of seasons) {
+    if (s.status !== 'NOT_YET_RELEASED' || (s.start && lastDay(s.start) < now.slice(0, 10))) continue;
+    const n = seasonNumberOf(s.name);
+    if (n !== undefined ? own.some((e) => (e.season ?? 0) >= n) : premieres.length > 0) continue;
+    const evidenceId = `ev-anilist-${s.anilistId}`;
+    evidence.push({
+      id: evidenceId, sourceName: 'AniList', url: `https://anilist.co/anime/${s.anilistId}`,
+      claim: `${s.name} listed as not yet released${s.start ? `, starting ${partialLabel(s.start)}` : ''}`,
+      observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
+    });
+    added.push({
+      id: `${animeId}-al-${s.anilistId}`, animeId, kind: 'TV_BROADCAST', region: 'JP', episode: 1,
+      ...(n !== undefined ? { season: n } : { seasonName: s.name }),
+      window: windowOf(s.start), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+    });
+  }
+  if (added.length === 0) return seed;
+  const dateless = (e: ReleaseEvent) => e.animeId === animeId && e.window.precision === 'TBA' && e.season === undefined && !e.id.includes('-al-');
+  return { ...seed, events: [...seed.events.filter((e) => !dateless(e)), ...added], evidence: [...seed.evidence, ...evidence] };
+}
