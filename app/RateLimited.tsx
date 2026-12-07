@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
 
 // Fixed pseudo-random numbers, rounded, so the server and the browser draw exactly the same bars.
 const rand = (i: number, salt: number) => {
@@ -19,6 +19,11 @@ const SKY = Array.from({ length: BARS }, (_, i) => ({
 // What spills over the limit: red bars hanging under the line, only where the pile is high.
 const SPILL = SKY.map((bar, i) => (bar.h > 0.42 && rand(i, 5) > 0.22 ? Math.round(bar.h * (0.5 + 0.5 * rand(i, 6)) * 100) / 100 : 0));
 
+// The address the visitor asked for. When the proxy shows this page in place of another, the address bar keeps the
+// original URL, so retrying means reloading it. The server cannot see that, so it links home until the page loads.
+const noSubscription = () => () => {};
+const useHere = () => useSyncExternalStore(noSubscription, () => location.pathname + location.search, () => null);
+
 const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
 
 /**
@@ -26,7 +31,9 @@ const clock = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2,
  * The picture is decorative (aria-hidden); the message, the wait and the ways out are plain text and links.
  * With `retryAfter` (seconds, from the limiter) it counts down and then offers the retry; without it, it says to wait a minute.
  */
-export function RateLimited({ retryAfter, retryHref, retryLabel }: { retryAfter?: number; retryHref: string; retryLabel: string }) {
+export function RateLimited({ retryAfter, retryHref, retryLabel }: { retryAfter?: number; retryHref?: string; retryLabel: string }) {
+  const here = useHere();
+  const href = retryHref ?? (here && here !== '/rate-limited' ? here : '/');
   const [left, setLeft] = useState(retryAfter ?? 0);
   const art = useRef<HTMLDivElement>(null);
 
@@ -80,7 +87,7 @@ export function RateLimited({ retryAfter, retryHref, retryLabel }: { retryAfter?
       <p className="sr-only" aria-live="polite">{retryAfter !== undefined && !waiting ? 'You can try again now.' : ''}</p>
       <div className="signal-actions">
         {/* Always a real link, so it works without JavaScript; it only looks primary once the wait is over. */}
-        <a className={waiting ? 'btn' : 'btn follow-primary'} href={retryHref}>{retryLabel}</a>
+        <a className={waiting ? 'btn' : 'btn follow-primary'} href={href}>{retryLabel}</a>
         <Link className="btn" href="/">Go to the Radar</Link>
       </div>
     </main>

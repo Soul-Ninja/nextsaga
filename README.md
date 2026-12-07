@@ -22,3 +22,14 @@ Nextsaga is an event-driven anime discovery and upcoming-release experience: **A
 - Follows still store IDs locally, with public title labels in a separate localStorage key so out-of-feed titles remain visible after reload. No episode facts are cached in browser storage; open the title to load its release details.
 - The weekly feed is still a limited discovery selection and reads only the next episode per series. Exact airing times, full weekly coverage and date-change retention need further work. No database or deployment is included.
 - First milestone: **NW-001** (data rights and coverage), in parallel with mock-only prototype work.
+
+## Rate limiting on Vercel
+
+Search and title pages are rate-limited by the Vercel Firewall, counted per visitor IP. `proxy.ts` asks the firewall on each request and, over the limit, shows Nextsaga's own "Too many requests" page (`/rate-limited`, status 429) instead of Vercel's. One dashboard rule drives it:
+
+1. Vercel dashboard → the project → **Firewall** → **Rules** → **+ New Rule**.
+2. **If** `@vercel/firewall` · Rate limit ID `pages` (must match `RATE_LIMIT_ID` in `lib/firewallLimit.ts`).
+3. **Then** Rate Limit: fixed window, for example 60 seconds and 100 requests, keyed by IP. Keep the follow-up action as the default 429.
+4. Save, then **Publish**.
+
+Hobby allows one rate-limit rule per project, so this replaces a path-based rule (for example one on `/search` and `/anime/*`). Delete or disable the old rule, or it will keep answering with Vercel's own 429 page first. If the rule is missing or the check fails or takes over 400 ms, the page loads normally. Link prefetches are not counted. Search also keeps its own in-app limit (20 per minute) with a countdown.
