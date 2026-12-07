@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { useState, useSyncExternalStore } from 'react';
 import { horizonGroups } from '../lib/horizon';
 import { anticipated, genreCounts, heroSlides, releaseType, upcomingHighlights, type Highlight, type ReleaseType } from '../lib/showcase';
 import type { Seed } from '../lib/types';
@@ -9,6 +10,10 @@ import { useSeed } from './SeedProvider';
 import { useViewer } from './useViewer';
 
 const RAIL_SIZE = 12;
+const GENRE_PREVIEW = 16; // about as tall as the season list; the rest behind a button
+// True only once the page runs in a browser, so the genre list is never shortened in HTML that may not get JavaScript.
+const noSubscription = () => () => {};
+const useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
 
 // Ranked premieres, minus the titles in the hero slideshow. Shared by both home-page halves so they never repeat a title.
 function lists(seed: Seed, now: string) {
@@ -48,6 +53,8 @@ export function Explore({ builtAt }: { builtAt: string }) {
   const items = upcomingHighlights(seed, view.now);
   const groups = horizonGroups(items, view.now).filter((g) => g.items.length > 0);
   const genres = genreCounts(items); // every genre with at least one upcoming title, and only those
+  const [allGenres, setAllGenres] = useState(false);
+  const collapsed = useHydrated() && !allGenres && genres.length > GENRE_PREVIEW + 2;
   if (groups.length === 0) return null;
   return (
     <section className="explore" aria-labelledby="explore-heading">
@@ -64,12 +71,19 @@ export function Explore({ builtAt }: { builtAt: string }) {
       {genres.length > 0 && (
         <>
           <h3>By genre</h3>
-          <ul className="chips">
-            {genres.map(({ genre, count }) => (
+          <ul className="chips" id="explore-genres">
+            {(collapsed ? genres.slice(0, GENRE_PREVIEW) : genres).map(({ genre, count }) => (
               <li key={genre}>
                 <Link href={`/horizon?${new URLSearchParams({ genre })}`}>{genre}<span className="sr-only">: </span><span className="count">{count}</span><span className="sr-only"> upcoming</span></Link>
               </li>
             ))}
+            {collapsed && (
+              <li>
+                <button type="button" className="chip-more" aria-controls="explore-genres" aria-expanded="false" onClick={() => setAllGenres(true)}>
+                  +{genres.length - GENRE_PREVIEW} more genres
+                </button>
+              </li>
+            )}
           </ul>
         </>
       )}

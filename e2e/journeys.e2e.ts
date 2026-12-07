@@ -109,7 +109,8 @@ test.describe('with a fixed timezone', () => {
   });
 
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
-    await at(page, new Date('2026-11-20T15:14:57Z'));
+    await at(page, new Date('2026-11-20T15:14:50Z'));
+    await page.clock.pauseAt(new Date('2026-11-20T15:14:57Z')); // a slow page load must not run the clock out first
     await page.goto('/');
     await expect(page.getByRole('timer')).toHaveAccessibleName('0 days, 0 hours and 0 minutes to go');
     await page.clock.runFor(5000);

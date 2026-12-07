@@ -44,7 +44,7 @@ h3 { font-size: 1.05rem; font-weight: 600; }
 main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable line length */
 .site-header { position: relative; }
 .site-header::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--dusk); opacity: 0.75; }
-.site { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
+.site { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text); text-decoration: none; }
 .wordmark { display: block; height: 1.35rem; width: auto; fill: currentColor; }
 .mark { display: block; height: 2rem; width: auto; fill: currentColor; }
@@ -59,9 +59,19 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
 .site-search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 0 8px 8px 0; background: var(--surface); color: var(--text); cursor: pointer; }
 .site-search button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .site-search button:hover { background: var(--raised); }
+/* GitHub star: the same height and border as the search box beside it. */
+.header-star { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-weight: 600; text-decoration: none; transition: background-color 0.15s, border-color 0.15s; }
+.header-star:hover { border-color: var(--muted); background: var(--raised); }
+.header-star:focus-visible { outline-color: var(--text); }
+.header-star .gh-mark { fill: currentColor; }
+.header-star .star { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; transition: fill 0.15s, stroke 0.15s; }
+.header-star:hover .star { fill: var(--text); stroke: var(--text); }
 @media (max-width: 40rem) {
   .site { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; }
-  .site > nav { grid-column: 1 / -1; order: 3; margin-inline: -0.75rem; }
+  .site > nav { grid-column: 1 / -1; grid-row: 2; margin-inline: -0.75rem; }
+  /* Phones: the star sits at the right end of the nav row, as an icon. */
+  .header-star { grid-column: 2; grid-row: 2; justify-self: end; width: 44px; justify-content: center; padding: 0; }
+  .header-star .gh-label, .header-star .star { display: none; }
   .site-search { width: 100%; }
   .site-search input { padding-inline: 0.6rem; }
   .site-search input::placeholder { font-size: 0.875rem; } /* "Search 11,000+ anime" fits a 375px phone */
@@ -115,6 +125,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .days a[aria-current] { border-color: var(--text); background: var(--text); color: #000; }
 .days a[aria-current] .count { color: #44444c; }
 .count { color: var(--muted); margin-left: 0.4rem; }
+.chip-more { display: flex; align-items: center; min-height: 44px; padding: 0 0.95rem; border: 1px dashed var(--line); border-radius: 999px; background: none; color: var(--radar); font: inherit; font-weight: 600; cursor: pointer; }
+.chip-more:hover { border-color: var(--radar); }
 .week-nav { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.75rem; }
 /* The week as a one-line calendar strip at every width: weekday, date, number of releases. */
 .day-strip { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: clamp(0.25rem, 1vw, 0.5rem); margin-bottom: 1.25rem; }
@@ -172,14 +184,19 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-actions .follow { margin-top: 0; }
 /* Slideshow controls: square buttons in the same line and border as the other buttons, the position in display digits. */
 .hero-controls { grid-column: 1; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem 1.25rem; }
-.hero-nav { display: flex; align-items: center; gap: 0.5rem; }
-.hero-arrow { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--text); cursor: pointer;
-  transition: background-color 0.15s, border-color 0.15s; }
-.hero-arrow:hover { border-color: var(--muted); background: var(--raised); }
+.hero-nav { display: flex; align-items: center; gap: 0.25rem; }
+/* Quiet controls: bare chevrons and dots, each still a 44px target. */
+.hero-arrow { display: grid; place-items: center; width: 44px; height: 44px; padding: 0; border: 0; border-radius: 999px; background: transparent; color: var(--muted); cursor: pointer;
+  transition: color 0.15s, background-color 0.15s; }
+.hero-arrow:hover { color: var(--text); background: var(--raised); }
 .hero-arrow:focus-visible { outline-color: var(--text); }
 .hero-controls .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-.hero-position { min-width: 5ch; text-align: center; font-family: var(--display); font-size: 1.3rem; font-weight: 700; font-variant-numeric: tabular-nums; }
-.hero-of { color: var(--muted); }
+.hero-dots { display: flex; list-style: none; margin: 0; padding: 0; }
+.hero-dots button { display: grid; place-items: center; width: 28px; height: 44px; padding: 0; border: 0; background: none; cursor: pointer; }
+.hero-dots button::before { content: ''; width: 7px; height: 7px; border-radius: 999px; background: #4a4a56; transition: width 0.3s var(--ease-out), background-color 0.15s; }
+.hero-dots button:hover::before { background: var(--muted); }
+.hero-dots button[aria-current]::before { width: 20px; background: var(--text); }
+.hero-dots button:focus-visible { outline-offset: -6px; border-radius: 999px; }
 .hero-pin { gap: 0.45rem; }
 .hero-controls .btn .icon, .pin-toggle .icon { margin-left: 0; }
 .pin-toggle { gap: 0.45rem; }
@@ -467,7 +484,7 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .cd::after, .cd-digits, .hero-enter { animation: none; }
-  .tile-link .poster, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .github-star .star { transition: none; }
+  .tile-link .poster, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .hero-dots button::before, .github-star .star, .header-star, .header-star .star { transition: none; }
   .tile-link:hover .poster { transform: none; }
 }
 

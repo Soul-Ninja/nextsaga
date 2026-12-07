@@ -32,8 +32,6 @@ const subscribeReduce = (onChange: () => void) => {
 };
 const useReducedMotion = () => useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => true);
 
-const pad = (n: number) => String(n).padStart(2, '0');
-
 function Icon({ name }: { name: 'prev' | 'next' | 'pause' | 'play' | 'pin' }) {
   const paths = {
     prev: <path d="m15 5-7 7 7 7" />,
@@ -137,7 +135,13 @@ export function Apex({ builtAt }: { builtAt: string }) {
             {count > 1 && (
               <div className="hero-nav">
                 <button type="button" className="hero-arrow" aria-label="Previous title" onClick={() => go(i - 1)}><Icon name="prev" /></button>
-                <span className="hero-position" aria-hidden="true">{pad(i + 1)}<span className="hero-of"> / {pad(count)}</span></span>
+                <ul className="hero-dots">
+                  {slides.map((s, n) => (
+                    <li key={s.anime.id}>
+                      <button type="button" aria-label={`Show ${n + 1} of ${count}: ${titleOf(s.anime)}`} aria-current={n === i ? 'true' : undefined} onClick={() => go(n)} />
+                    </li>
+                  ))}
+                </ul>
                 <button type="button" className="hero-arrow" aria-label="Next title" onClick={() => go(i + 1)}><Icon name="next" /></button>
                 {!reduced && (
                   <button type="button" className="hero-arrow" aria-label={stopped ? 'Play the slideshow' : 'Pause the slideshow'} onClick={() => setStopped(!stopped)}>
