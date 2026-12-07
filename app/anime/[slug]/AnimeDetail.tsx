@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import type { TitleExtras } from '../../../lib/extras';
+import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
 import { span, STATUS_LABEL, titleOf, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
@@ -41,6 +42,8 @@ export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeI
   const title = titleOf(anime);
   const facts = [anime.format === 'MOVIE' ? 'Movie' : anime.format === 'TV' ? 'TV series' : anime.format, ...(anime.studios ?? []).slice(0, 2)].filter(Boolean).join(' · ');
   const staff = extras?.crew ?? [];
+  const tags = tagsOf(anime);
+  const otherKeywords = (extras?.keywords ?? []).filter((k) => !tags.some((t) => t.toLowerCase() === k)); // no repeats of a genre chip
 
   // Both directions, so a prequel's page also points at its sequel.
   const relations = [
@@ -149,18 +152,18 @@ export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeI
               {anime.studios && anime.studios.length > 0 && <div><dt>{anime.studios.length > 1 ? 'Studios' : 'Studio'}</dt><dd>{anime.studios.join(', ')}</dd></div>}
             </dl>
           )}
-          {anime.genres && anime.genres.length > 0 && (
+          {tags.length > 0 && (
             <div className="facts-group">
               <h2 className="facts-heading">Genres</h2>
               <ul className="chips">
-                {anime.genres.map((g) => <li key={g}><Link href={`/horizon?${new URLSearchParams({ genre: g })}`}>{g}</Link></li>)}
+                {tags.map((g) => <li key={g}><Link href={`/horizon?${new URLSearchParams({ genre: g })}`}>{g}</Link></li>)}
               </ul>
             </div>
           )}
-          {extras && extras.keywords.length > 0 && (
+          {otherKeywords.length > 0 && (
             <div className="facts-group">
               <h2 className="facts-heading">Tags</h2>
-              <ul className="tags">{extras.keywords.map((k) => <li key={k}>{k}</li>)}</ul>
+              <ul className="tags">{otherKeywords.map((k) => <li key={k}>{k}</li>)}</ul>
             </div>
           )}
           {relations.length > 0 && (

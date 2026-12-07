@@ -6,7 +6,7 @@ import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, withBroadcastTimes } from './mal';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
-import { fetchCatalogCount, fetchTitleExtras, fetchTrending, type TitleExtras, type TrendingTitle } from './extras';
+import { fetchAllTime, fetchCatalogCount, fetchTitleExtras, fetchTrending, type TitleExtras, type TrendingTitle } from './extras';
 import type { Seed } from './types';
 
 /**
@@ -47,7 +47,7 @@ const storedHistory = unstable_cache(async () => {
 const liveSeed = unstable_cache(
   async () => withHistory(await withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)), await storedHistory()),
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v3'],
+  ['live-seed-v4'], // v4: anime.tags
   { revalidate: 6 * 3600 },
 );
 
@@ -100,15 +100,16 @@ export async function loadTitleExtras(animeId: string): Promise<TitleExtras | nu
 }
 
 const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });
-const cachedTrendingToday = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!, fetch, 'day'), ['trending-day-v1'], { revalidate: 3 * 3600 });
+// All-time standings move slowly, so they are read once a day.
+const cachedAllTime = unstable_cache(async () => fetchAllTime(process.env.TMDB_TOKEN!), ['all-time-v1'], { revalidate: 24 * 3600 });
 
-/** TMDB's daily trending list (anime only), for the Top 10's "Today" view; empty when unavailable. */
-export const loadTrendingToday = cache(async (): Promise<TrendingTitle[]> => {
+/** The ten anime with the most ratings on TMDB, for the Top 10's "All time" view; empty when unavailable. */
+export const loadAllTime = cache(async (): Promise<TrendingTitle[]> => {
   if (!process.env.TMDB_TOKEN) return [];
   try {
-    return await cachedTrendingToday();
+    return await cachedAllTime();
   } catch (error) {
-    console.warn('TMDB: daily trending skipped:', String(error));
+    console.warn('TMDB: all-time list skipped:', String(error));
     return [];
   }
 });

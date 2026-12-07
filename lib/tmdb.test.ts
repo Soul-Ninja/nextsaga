@@ -214,7 +214,8 @@ describe('fetchTmdbSeed', () => {
         path === '/3/discover/tv' ? { results: [{ id: 101 }, { id: 102 }] }
         : path === '/3/discover/movie' ? { results: [{ id: 7, title: 'Example Film', original_title: 'Example Film' }] }
         : path === '/3/tv/101' ? tv()
-        : path === '/3/movie/7/release_dates' ? { results: [{ iso_3166_1: 'JP', release_dates: [{ release_date: '2027-03-12T00:00:00.000Z', type: 3 }] }] }
+        : path === '/3/movie/7' ? { id: 7, genres: [{ id: 16, name: 'Animation' }, { id: 878, name: 'Science Fiction' }], keywords: { keywords: [{ id: 1, name: 'Mecha' }, { id: 2, name: 'anime' }] },
+          release_dates: { results: [{ iso_3166_1: 'JP', release_dates: [{ release_date: '2027-03-12T00:00:00.000Z', type: 3 }] }] } }
         : null;
       return body ? new Response(JSON.stringify(body)) : new Response('{}', { status: 404 });
     });
@@ -224,6 +225,10 @@ describe('fetchTmdbSeed', () => {
     expect(seed.fictional).toBe(false);
     expect(seed.anime.map((a) => a.id)).toEqual(['tmdb-tv-101', 'tmdb-movie-7']);
     expect(seedProblems(seed)).toEqual([]);
+    // Film genres and keywords come from the one details request, which also carries the release dates.
+    expect(seed.anime.find((a) => a.id === 'tmdb-movie-7')?.tags).toEqual(['Sci-Fi', 'Mecha']);
+    expect(seed.events.some((e) => e.animeId === 'tmdb-movie-7' && e.region === 'JP')).toBe(true);
+    expect(fetchImpl.mock.calls.map(([u]) => String(u)).some((u) => u.includes('/movie/7?') && u.includes('append_to_response=release_dates,keywords'))).toBe(true);
   });
   it('follows every discover page, not just the first two', async () => {
     const requested: string[] = [];

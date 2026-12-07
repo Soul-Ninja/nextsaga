@@ -27,7 +27,8 @@ export interface Anime {
   titles: Record<string, string>; // language tag -> title, e.g. { en: '...', ja: '...' }
   format?: 'TV' | 'MOVIE' | 'OVA' | 'ONA' | 'SPECIAL';
   studios?: string[];
-  genres?: string[];
+  genres?: string[]; // TMDB's own genre names, up to three, for display
+  tags?: string[]; // canonical genres and tags from TMDB genres + keywords (lib/genres.ts); absent when unknown
   posterPath?: string; // TMDB image file path, e.g. "/abc.jpg"; see lib/poster.ts
   overview?: string; // short synopsis from the source, at most ~300 characters
   popularity?: number; // TMDB's own popularity score (a relative trend signal, not a count of people)

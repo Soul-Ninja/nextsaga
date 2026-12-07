@@ -1,3 +1,4 @@
+import { tagsOf } from './genres';
 import { localDate } from './radar';
 import type { ReleaseEvent, Seed } from './types';
 import { span, upcomingFor, windowLabel, type UniverseItem } from './universe';
@@ -67,10 +68,10 @@ export function daysUntil(event: ReleaseEvent, now: string, viewerZone: string):
   return null;
 }
 
-/** Genres across upcoming titles, most common first. */
-export function genreCounts(items: Highlight[]): Array<{ genre: string; count: number }> {
+/** Genres and tags across upcoming titles (lib/genres.ts), most common first; a genre with no title never appears. */
+export function genreCounts(items: Array<Pick<Highlight, 'anime'>>): Array<{ genre: string; count: number }> {
   const counts = new Map<string, number>();
-  for (const { anime } of items) for (const g of anime.genres ?? []) counts.set(g, (counts.get(g) ?? 0) + 1);
+  for (const { anime } of items) for (const g of tagsOf(anime)) counts.set(g, (counts.get(g) ?? 0) + 1);
   return [...counts].map(([genre, count]) => ({ genre, count })).sort((a, b) => b.count - a.count || a.genre.localeCompare(b.genre));
 }
 

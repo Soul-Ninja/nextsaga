@@ -5,8 +5,8 @@ import { useState, useSyncExternalStore } from 'react';
 import type { TrendingTitle } from '../lib/extras';
 import { Poster } from './Poster';
 
-type Period = 'week' | 'day';
-const LABEL: Record<Period, string> = { week: 'This week', day: 'Today' };
+type Period = 'week' | 'all';
+const LABEL: Record<Period, string> = { week: 'This week', all: 'All time' };
 const SIZE = 10;
 const PHONE_PREVIEW = 7; // phones show seven, then a button for the rest (CSS decides when this applies)
 // True only once the page runs in a browser, so the list is never shortened in HTML that may not get JavaScript.
@@ -14,32 +14,32 @@ const noSubscription = () => () => {};
 const useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
 
 /**
- * The ten most-trending anime on TMDB right now, airing or not: a different question from "Most anticipated" (which
- * is upcoming premieres only). Week and day are TMDB's own lists, filtered to anime; no ranking is made up here.
- * Without JavaScript the weekly list shows and the switch is inert.
+ * Ten anime fans care about, airing or not: a different question from "Most anticipated" (upcoming premieres only).
+ * "This week" is TMDB's weekly trending list; "All time" is the anime with the most ratings on TMDB. Both are TMDB's
+ * own data, filtered to anime; no ranking is made up here. Without JavaScript the weekly list shows.
  */
-export function Top10({ week, day }: { week: TrendingTitle[]; day: TrendingTitle[] }) {
+export function Top10({ week, allTime }: { week: TrendingTitle[]; allTime: TrendingTitle[] }) {
   const [period, setPeriod] = useState<Period>('week');
   const [expanded, setExpanded] = useState(false);
   const collapsible = useHydrated() && !expanded;
-  const lists: Record<Period, TrendingTitle[]> = { week: week.slice(0, SIZE), day: day.slice(0, SIZE) };
-  const periods = (['week', 'day'] as const).filter((p) => lists[p].length > 0);
+  const lists: Record<Period, TrendingTitle[]> = { week: week.slice(0, SIZE), all: allTime.slice(0, SIZE) };
+  const periods = (['week', 'all'] as const).filter((p) => lists[p].length > 0);
   const shown = lists[period].length > 0 ? period : periods[0];
   if (!shown) return null;
 
   return (
     <section className="top10" aria-labelledby="top10-heading" id="trending">
       <div className="top10-head">
-        <h2 id="top10-heading">Top 10 trending</h2>
+        <h2 id="top10-heading">Top 10 anime</h2>
         {periods.length > 1 && (
-          <div className="segmented" role="group" aria-label="Trending period">
+          <div className="segmented" role="group" aria-label="Ranking">
             {periods.map((p) => (
               <button key={p} type="button" aria-pressed={p === shown} onClick={() => setPeriod(p)}>{LABEL[p]}</button>
             ))}
           </div>
         )}
       </div>
-      <ol id="top10-list" className={collapsible ? 'top10-list top10-collapsible' : 'top10-list'} aria-label={`Top 10 trending anime, ${LABEL[shown].toLowerCase()}`}>
+      <ol id="top10-list" className={collapsible ? 'top10-list top10-collapsible' : 'top10-list'} aria-label={shown === 'week' ? 'Top 10 trending anime this week' : 'Top 10 anime of all time, by ratings on TMDB'}>
         {lists[shown].map((t) => (
           <li key={t.id} className={t.rank <= 3 ? 'top10-item top10-lead' : 'top10-item'}>
             <Link href={`/anime/${t.id}`} className="top10-link">

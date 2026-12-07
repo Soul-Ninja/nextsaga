@@ -9,7 +9,7 @@ type Props = { searchParams: Promise<{ format?: string | string[]; genre?: strin
 export default async function HorizonPage({ searchParams }: Props) {
   const { format, genre } = await searchParams;
   return (
-    <main>
+    <main className="wide">
       <Horizon format={Array.isArray(format) ? format[0] : format} genre={Array.isArray(genre) ? genre[0] : genre} builtAt={new Date().toISOString()} />
     </main>
   );

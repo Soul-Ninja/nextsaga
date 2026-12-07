@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { localDate, radarWeek, type RadarItem } from '../lib/radar';
+import { tagsOf } from '../lib/genres';
 import { regionName } from '../lib/showcase';
 import { episodeLabel, shortWhere, STATUS_LABEL, titleOf } from '../lib/universe';
 import { FollowButton } from './FollowButton';
@@ -45,7 +46,7 @@ const DAY_PREVIEW = 8; // rows are one compact line each, so a full evening fits
 function Row({ item, zone }: { item: RadarItem; zone: string }) {
   const { event, anime } = item;
   const title = titleOf(anime);
-  const what = [episodeLabel(event), anime.genres?.slice(0, 2).join(', ')].filter(Boolean).join(' · ');
+  const what = [episodeLabel(event), tagsOf(anime).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   return (
     <li className="row release-row">
       <p className="time">

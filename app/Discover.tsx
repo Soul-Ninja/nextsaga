@@ -47,7 +47,7 @@ export function Explore({ builtAt }: { builtAt: string }) {
   const view = useViewer(builtAt);
   const items = upcomingHighlights(seed, view.now);
   const groups = horizonGroups(items, view.now).filter((g) => g.items.length > 0);
-  const genres = genreCounts(items).slice(0, 12);
+  const genres = genreCounts(items); // every genre with at least one upcoming title, and only those
   if (groups.length === 0) return null;
   return (
     <section className="explore" aria-labelledby="explore-heading">

@@ -1,4 +1,4 @@
-import { loadTrending, loadTrendingToday } from '../lib/data';
+import { loadAllTime, loadTrending } from '../lib/data';
 import { Apex } from './Apex';
 import { HomeSplit } from './HomeSplit';
 import { AnticipatedRail, Explore, MoreRails } from './Discover';
@@ -13,7 +13,7 @@ import { UniversePreview } from './UniversePreview';
 export default async function Home() {
   const builtAt = new Date().toISOString();
   // Both are empty with fictional data or if TMDB is down: the Top 10 then does not render.
-  const [week, day] = await Promise.all([loadTrending(), loadTrendingToday()]);
+  const [week, allTime] = await Promise.all([loadTrending(), loadAllTime()]);
   return (
     <main className="home">
       <h1 className="sr-only">Nextsaga: upcoming anime and releases in your local time</h1>
@@ -21,9 +21,9 @@ export default async function Home() {
       <AnticipatedRail builtAt={builtAt} />
       <HomeSplit
         radar={<Radar builtAt={builtAt} />}
-        top10={<Top10 week={week} day={day} />}
+        top10={<Top10 week={week} allTime={allTime} />}
         universe={<UniversePreview builtAt={builtAt} />}
-        hasTop10={week.length > 0 || day.length > 0}
+        hasTop10={week.length > 0 || allTime.length > 0}
       />
       <Explore builtAt={builtAt} />
       <MoreRails builtAt={builtAt} />

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { catalogLabel, fetchCatalogCount, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras } from './extras';
+import { catalogLabel, fetchAllTime, fetchCatalogCount, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras } from './extras';
 
 const anime = (id: number, extra: Record<string, unknown> = {}) => ({ id, name: `Show ${id}`, original_language: 'ja', genre_ids: [16], poster_path: `/p${id}.jpg`, ...extra });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -126,18 +126,28 @@ describe('catalog count', () => {
   });
 });
 
-describe('daily trending', () => {
-  it('reads the daily list and stops at ten anime', async () => {
+describe('fetchAllTime', () => {
+  it('merges series and films by rating count, keeps anime only, and ranks the top ten without exposing counts', async () => {
+    const tv = Array.from({ length: 8 }, (_, i) => ({ ...anime(100 + i), vote_count: 9000 - i * 1000 }));
+    const films = [
+      { id: 1, title: 'Spirited Away', original_language: 'ja', genre_ids: [16], vote_count: 19000 },
+      { id: 2, title: 'Not anime', original_language: 'en', genre_ids: [16], vote_count: 50000 },
+      { id: 3, title: 'Bad count', original_language: 'ja', genre_ids: [16], vote_count: 'lots' },
+      { id: 4, title: 'Your Name.', original_language: 'ja', genre_ids: [16], vote_count: 13000 },
+      { id: 5, title: 'Small film', original_language: 'ja', genre_ids: [16], vote_count: 10 },
+    ];
     const urls: string[] = [];
-    const fake = (async (url: string) => {
-      urls.push(url);
-      const page = Number(new URL(url).searchParams.get('page'));
-      return json({ results: Array.from({ length: 4 }, (_, i) => ({ ...anime(page * 10 + i), media_type: 'tv' })), total_pages: 50 });
-    }) as typeof fetch;
-    const list = await fetchTrending('t', fake, 'day');
+    const fake = (async (url: string) => { urls.push(url); return json({ results: url.includes('/discover/tv') ? tv : films }); }) as typeof fetch;
+    const list = await fetchAllTime('t', fake);
+    expect(urls).toHaveLength(2);
+    expect(urls.every((u) => u.includes('sort_by=vote_count.desc'))).toBe(true);
+    expect(list.map((t) => t.id).slice(0, 3)).toEqual(['tmdb-movie-1', 'tmdb-movie-4', 'tmdb-tv-100']);
     expect(list).toHaveLength(10);
     expect(list.map((t) => t.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(urls).toHaveLength(3);
-    expect(urls.every((u) => u.includes('/trending/all/day?'))).toBe(true);
+    expect(list.some((t) => t.id === 'tmdb-movie-2' || t.id === 'tmdb-movie-3')).toBe(false);
+    expect(Object.keys(list[0]!)).not.toContain('votes');
+  });
+  it('rejects a malformed response', async () => {
+    await expect(fetchAllTime('t', (async () => json({})) as typeof fetch)).rejects.toThrow('Invalid TMDB discover response');
   });
 });

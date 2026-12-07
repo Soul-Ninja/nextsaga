@@ -2,6 +2,7 @@ import type { Anime, EventStatus, ReleaseEvent, Seed, SourceEvidence } from './t
 import { getJson } from './http';
 import { seedProblems } from './validate';
 import { isPosterPath } from './poster';
+import { animeTags } from './genres';
 
 // TMDB is a general film/TV database: episode dates come without times, so events are DAY precision at best.
 const API = 'https://api.themoviedb.org/3';
@@ -11,7 +12,7 @@ export const MOVIE_REGIONS = ['JP', 'IN', 'US'];
 
 // ---- Response shapes (only the fields we read). Everything is checked at runtime: TMDB is an external source.
 // poster_path, overview and genres are unchecked here: details() validates them.
-interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown; popularity?: unknown }
+interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown; popularity?: unknown; keywords?: unknown }
 interface TvSummary extends Details { id: number; name: string; original_name: string; first_air_date?: string }
 interface TvDetails extends TvSummary {
   status?: string;
@@ -79,7 +80,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
   if (!identity) return null;
   let data: unknown;
   try {
-    data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US${identity.kind === 'movie' ? '&append_to_response=release_dates' : ''}`, token, fetchImpl);
+    data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US&append_to_response=${identity.kind === 'movie' ? 'release_dates,keywords' : 'keywords'}`, token, fetchImpl);
   } catch (error) {
     if (error instanceof Error && error.message.endsWith('HTTP 404')) return null;
     throw error;
@@ -89,7 +90,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
   if (!nonEmpty(identity.kind === 'tv' ? data.name : data.title)) throw new Error('Invalid TMDB title name');
   // Normalize optional fields before the existing typed mapper; malformed nested rows cannot crash it.
   const mapped = identity.kind === 'tv'
-    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
+    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
       first_air_date: isDate(data.first_air_date) ? data.first_air_date : undefined,
       status: typeof data.status === 'string' ? data.status : undefined,
       production_companies: Array.isArray(data.production_companies) ? data.production_companies.filter((c: unknown) => record(c) && nonEmpty(c.name)) as Array<{ name: string }> : [],
@@ -100,7 +101,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
         episode_number: positiveId(data.next_episode_to_air.episode_number) ? data.next_episode_to_air.episode_number : undefined,
         season_number: positiveId(data.next_episode_to_air.season_number) ? data.next_episode_to_air.season_number : undefined,
       } : null }, now)
-    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
+    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
       status: typeof data.status === 'string' ? data.status : undefined }, normalizeReleaseDates(data.release_dates), now);
   if (!mapped) return null;
   mapped.anime.slug = animeId;
@@ -126,7 +127,11 @@ function titles(name: string, original: string): Record<string, string> {
 
 // Synopses ship to every browser with the schedule, so they are kept short and cut at a word.
 const OVERVIEW_MAX = 300;
-function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity'> {
+// Genre and keyword names from TMDB's shapes ({ genres: [{ name }] }, keywords as { results } for TV or { keywords } for films).
+const names = (list: unknown): string[] => (Array.isArray(list) ? list.flatMap((x: unknown) => (record(x) && nonEmpty(x.name) ? [x.name] : [])) : []);
+const keywordNames = (k: unknown): string[] => (record(k) ? names(k.results ?? k.keywords) : []);
+
+function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity' | 'tags'> {
   const text = nonEmpty(d.overview) ? d.overview.trim().replace(/\s+/g, ' ') : '';
   const overview = text.length > OVERVIEW_MAX ? `${text.slice(0, OVERVIEW_MAX + 1).replace(/\s+\S*$/, '')}…` : text;
   const genres = Array.isArray(d.genres)
@@ -136,6 +141,8 @@ function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' |
     ...(overview && { overview }),
     ...(genres.length > 0 && { genres }),
     ...(typeof d.popularity === 'number' && Number.isFinite(d.popularity) && d.popularity >= 0 && { popularity: d.popularity }),
+    // Only with real genre names or keywords: a list row with genre IDs alone gets no tags rather than wrong ones.
+    ...((Array.isArray(d.genres) || record(d.keywords)) && { tags: animeTags(names(d.genres), keywordNames(d.keywords)) }),
   };
 }
 
@@ -262,13 +269,15 @@ export async function fetchTmdbSeed(token: string, now = new Date().toISOString(
   ]);
 
   const tvIds = [...new Set([...airing, ...premieres].map((t) => t.id).filter(Number.isInteger))];
-  const tvDetails = await inBatches(tvIds, 8, (id) => get<TvDetails>(`/tv/${id}?language=en-US`));
+  // Keywords ride along on the same detail request (append_to_response), so tags cost no extra calls.
+  const tvDetails = await inBatches(tvIds, 8, (id) => get<TvDetails>(`/tv/${id}?language=en-US&append_to_response=keywords`));
   const movieList = movies.filter((m) => Number.isInteger(m.id));
-  const movieDates = await inBatches(movieList, 8, (m) => get<ReleaseDates>(`/movie/${m.id}/release_dates`));
+  const movieDetails = await inBatches(movieList, 8, (m) => get<MovieSummary & { release_dates?: unknown }>(`/movie/${m.id}?language=en-US&append_to_response=release_dates,keywords`));
 
   const mapped = [
     ...tvDetails.map((tv) => (tv ? mapTv(tv, now) : null)),
-    ...movieList.map((m, i) => (movieDates[i] ? mapMovie(m, movieDates[i]!, now) : null)),
+    // Details carry genre names (the discover list has only IDs), keywords and per-country dates in one response.
+    ...movieList.map((m, i) => { const d = movieDetails[i]; return d ? mapMovie({ ...m, genres: d.genres, keywords: d.keywords }, normalizeReleaseDates(d.release_dates), now) : null; }),
   ].filter((m) => m !== null);
 
   const seed: Seed = {

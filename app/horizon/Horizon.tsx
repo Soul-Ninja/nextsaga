@@ -1,9 +1,13 @@
 'use client';
 
 import Link from 'next/link';
-import { horizonGroups } from '../../lib/horizon';
+import { useEffect } from 'react';
+import { tagsOf } from '../../lib/genres';
+import { horizonGroups, type Bucket } from '../../lib/horizon';
+import { genreCounts, releaseType, type Highlight, type ReleaseType } from '../../lib/showcase';
 import type { Anime } from '../../lib/types';
 import { upcomingFor } from '../../lib/universe';
+import { ReleaseTile } from '../Rail';
 import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
 import { useViewer } from '../useViewer';
@@ -11,7 +15,25 @@ import { useViewer } from '../useViewer';
 const FORMAT_LABELS: Record<NonNullable<Anime['format']>, string> = {
   TV: 'TV', MOVIE: 'Movies', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Specials',
 };
+const BUCKET_LABEL: Record<Bucket, string> = { THIS_SEASON: 'This season', NEXT_SEASON: 'Next season', LATER: 'Later', TBA: 'Date not announced' };
 
+// Inside a season: premieres first, as posters (the part fans browse for), then ongoing weekly episodes as a short list.
+const KINDS: Array<{ key: ReleaseType | 'EPISODE'; label: string }> = [
+  { key: 'NEW_SERIES', label: 'New series' },
+  { key: 'NEW_SEASON', label: 'New seasons' },
+  { key: 'MOVIE', label: 'Movies' },
+  { key: 'EPISODE', label: 'Episodes airing' },
+];
+const EPISODE_PREVIEW = 6;
+const GENRE_CHIPS = 14;
+
+const plural = (n: number) => `${n} ${n === 1 ? 'title' : 'titles'}`;
+
+/**
+ * Everything coming up, by when it can happen. A strip of seasons to jump between, filters for format and genre, then
+ * each season as its own section: new series, new seasons and films as poster grids, weekly episodes as a list.
+ * Dates stay exactly as precise as the source, and the filters are plain links, so all of it works without JavaScript.
+ */
 export function Horizon({ format: param, genre: genreParam, builtAt }: { format?: string; genre?: string; builtAt: string }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
@@ -19,45 +41,113 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
   const FORMATS = [...new Set(seed.anime.flatMap((a) => a.format ?? []))];
 
   const format = FORMATS.find((f) => f === param); // ignore unknown values instead of showing nothing
-  const genre = seed.anime.some((a) => a.genres?.includes(genreParam ?? '')) ? genreParam : undefined;
   const href = (f?: string, g?: string) => {
     const q = new URLSearchParams({ ...(f && { format: f }), ...(g && { genre: g }) }).toString();
     return q ? `/horizon?${q}` : '/horizon';
   };
-  const items = upcomingFor(seed, seed.anime.filter((a) => (!format || a.format === format) && (!genre || a.genres?.includes(genre))).map((a) => a.id), view.now)
-    .filter((i) => i.next);
+  const ofFormat = upcomingFor(seed, seed.anime.filter((a) => !format || a.format === format).map((a) => a.id), view.now)
+    .filter((i): i is Highlight => i.next !== undefined);
+  const genres = genreCounts(ofFormat);
+  const genre = genres.some((g) => g.genre === genreParam) ? genreParam : undefined;
+  const chips = genres.slice(0, GENRE_CHIPS);
+  if (genre && !chips.some((c) => c.genre === genre)) chips.push(genres.find((g) => g.genre === genre)!); // keep the chosen one visible
+
+  const items = genre ? ofFormat.filter((i) => tagsOf(i.anime).includes(genre)) : ofFormat;
+
+  // On phones the genre row scrolls sideways; bring the chosen genre into view so the active filter is visible.
+  useEffect(() => {
+    if (genre) document.querySelector('.genre-chips a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [genre]);
   const groups = horizonGroups(items, view.now).filter((g) => g.items.length > 0);
 
   return (
-    <section aria-labelledby="horizon-heading">
+    <section aria-labelledby="horizon-heading" className="horizon">
       <h1 id="horizon-heading">Horizon</h1>
       <p className="zone">
         Everything coming up, grouped by season.
         {!view.local && ' Exact times are in Japan time until the page finishes loading.'}
       </p>
 
-      <nav aria-label="Filter by format">
-        <ul className="days">
-          {[undefined, ...FORMATS].map((f) => (
-            <li key={f ?? 'all'}>
-              <Link href={href(f, genre)} aria-current={f === format ? 'true' : undefined}>
-                {f ? FORMAT_LABELS[f] : 'All'}
-              </Link>
-            </li>
-          ))}
-        </ul>
-      </nav>
-
-      {genre && <p className="filter-note">Genre: <strong>{genre}</strong> <Link href={href(format)}>Show all genres</Link></p>}
-      {groups.length === 0 && <p className="empty">No upcoming titles match this filter.</p>}
-      {groups.map((g) => (
-        <section key={g.bucket} className="day" aria-labelledby={`h-${g.bucket}`}>
-          <h2 id={`h-${g.bucket}`}>{g.heading}</h2>
-          <ul className="cards">
-            {g.items.map((item) => <ReleaseCard key={item.anime.id} item={item} zone={view.zone} />)}
+      {groups.length > 0 && (
+        <nav aria-label="Jump to a season" className="season-strip">
+          <ul>
+            {groups.map((g) => {
+              const season = g.heading.split(' · ')[1];
+              return (
+                <li key={g.bucket}>
+                  <a href={`#h-${g.bucket}`}>
+                    <span className="season-label">{BUCKET_LABEL[g.bucket]}</span>
+                    <span className="season-name">{season ?? (g.bucket === 'TBA' ? 'TBA' : 'Further out')}</span>
+                    <span className="season-count">{plural(g.items.length)}</span>
+                  </a>
+                </li>
+              );
+            })}
           </ul>
-        </section>
-      ))}
+        </nav>
+      )}
+
+      <div className="horizon-filters">
+        <nav aria-label="Filter by format">
+          <ul className="days">
+            {[undefined, ...FORMATS].map((f) => (
+              <li key={f ?? 'all'}>
+                <Link href={href(f, genre)} aria-current={f === format ? 'true' : undefined}>{f ? FORMAT_LABELS[f] : 'All'}</Link>
+              </li>
+            ))}
+          </ul>
+        </nav>
+        {chips.length > 0 && (
+          <nav aria-label="Filter by genre">
+            <ul className="chips genre-chips">
+              <li><Link href={href(format)} aria-current={!genre ? 'true' : undefined}>All genres</Link></li>
+              {chips.map(({ genre: g, count }) => (
+                <li key={g}>
+                  <Link href={href(format, g)} aria-current={g === genre ? 'true' : undefined}>
+                    {g}<span className="sr-only">: </span><span className="count">{count}</span>
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </nav>
+        )}
+      </div>
+
+      {groups.length === 0 && <p className="empty">No upcoming titles match this filter.</p>}
+      {groups.map((g) => {
+        const season = g.heading.split(' · ')[1];
+        return (
+          <section key={g.bucket} id={`h-${g.bucket}`} className="horizon-bucket" aria-labelledby={`h-${g.bucket}-heading`}>
+            <div className="bucket-head">
+              <h2 id={`h-${g.bucket}-heading`}>{BUCKET_LABEL[g.bucket]}</h2>
+              <p className="bucket-sub">{[season, plural(g.items.length)].filter(Boolean).join(' · ')}</p>
+            </div>
+            {KINDS.map(({ key, label }) => {
+              const list = (g.items as Highlight[]).filter((i) => (releaseType(i) ?? 'EPISODE') === key);
+              if (list.length === 0) return null;
+              const id = `h-${g.bucket}-${key.toLowerCase()}`;
+              return (
+                <section key={key} className="horizon-group" aria-labelledby={id}>
+                  <h3 id={id}>{label} <span className="count">{list.length}</span></h3>
+                  {key === 'EPISODE' ? (
+                    <>
+                      <ul className="cards">{list.slice(0, EPISODE_PREVIEW).map((item) => <ReleaseCard key={item.anime.id} item={item} zone={view.zone} />)}</ul>
+                      {list.length > EPISODE_PREVIEW && (
+                        <details className="day-more">
+                          <summary>Show {list.length - EPISODE_PREVIEW} more {list.length - EPISODE_PREVIEW === 1 ? 'episode' : 'episodes'}</summary>
+                          <ul className="cards">{list.slice(EPISODE_PREVIEW).map((item) => <ReleaseCard key={item.anime.id} item={item} zone={view.zone} />)}</ul>
+                        </details>
+                      )}
+                    </>
+                  ) : (
+                    <ul className="poster-grid">{list.map((item) => <ReleaseTile key={item.anime.id} item={item} zone={view.zone} />)}</ul>
+                  )}
+                </section>
+              );
+            })}
+          </section>
+        );
+      })}
     </section>
   );
 }
