@@ -105,7 +105,7 @@ test.describe('with a fixed timezone', () => {
     await expect(hero.getByRole('heading', { name: 'Lantern Tide' })).toBeVisible();
     await hero.getByRole('button', { name: 'Back to the slideshow' }).click();
     await expect(page.getByRole('region', { name: 'Featured upcoming releases' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /^Pin here/ })).toBeFocused();
+    await expect(page.getByRole('button', { name: /^Pin .+ to the home page$/ })).toBeFocused();
   });
 
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {

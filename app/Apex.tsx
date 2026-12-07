@@ -57,11 +57,11 @@ export function Apex({ builtAt }: { builtAt: string }) {
   const [focused, setFocused] = useState(false);
   const [moved, setMoved] = useState(false); // only animate slides the visitor (or the timer) moved to, not the first one
   const [status, setStatus] = useState(''); // what a screen reader hears after a manual move
-  const controls = useRef<HTMLDivElement>(null);
+  const hero = useRef<HTMLElement>(null);
   // Pinning swaps the button that was pressed for another; keep keyboard focus on the control that replaces it.
   const pinTo = (animeId: string | null, focus: string) => {
     setPin(animeId);
-    requestAnimationFrame(() => controls.current?.querySelector<HTMLElement>(focus)?.focus());
+    requestAnimationFrame(() => hero.current?.querySelector<HTMLElement>(focus)?.focus());
   };
 
   const slides = heroSlides(seed, view.now);
@@ -99,7 +99,7 @@ export function Apex({ builtAt }: { builtAt: string }) {
 
   return (
     <section
-      className="hero" aria-roledescription="carousel" aria-label={pinned ? 'Your pinned title' : 'Featured upcoming releases'}
+      ref={hero} className="hero" aria-roledescription="carousel" aria-label={pinned ? 'Your pinned title' : 'Featured upcoming releases'}
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
     >
@@ -115,10 +115,18 @@ export function Apex({ builtAt }: { builtAt: string }) {
         <div className="hero-actions">
           <FollowButton animeId={anime.id} title={title} primary />
           <Link className="btn" href={`/anime/${anime.slug}`}>Release details</Link>
+          {!pinned && (
+            <button
+              type="button" className="btn hero-pin" disabled={!ready} title="Pin to the home page"
+              aria-label={`Pin ${title} to the home page`} onClick={() => pinTo(anime.id, '.hero-controls .btn')}
+            >
+              <Icon name="pin" />
+            </button>
+          )}
         </div>
       </div>
 
-      <div className="hero-controls" ref={controls}>
+      <div className="hero-controls">
         {pinned || pinGone ? (
           <>
             <p className="hero-pin-note">
@@ -128,8 +136,7 @@ export function Apex({ builtAt }: { builtAt: string }) {
             <button type="button" className="btn" onClick={() => { setIndex(0); pinTo(null, '.hero-pin'); }}>Back to the slideshow</button>
           </>
         ) : (
-          <>
-            {count > 1 && (
+          count > 1 && (
               <div className="hero-nav">
                 <button type="button" className="hero-arrow" aria-label="Previous title" onClick={() => go(i - 1)}><Icon name="prev" /></button>
                 <ul className="hero-dots">
@@ -141,11 +148,7 @@ export function Apex({ builtAt }: { builtAt: string }) {
                 </ul>
                 <button type="button" className="hero-arrow" aria-label="Next title" onClick={() => go(i + 1)}><Icon name="next" /></button>
               </div>
-            )}
-            <button type="button" className="btn hero-pin" disabled={!ready} onClick={() => pinTo(anime.id, 'button')}>
-              <Icon name="pin" /><span className="hero-pin-text">Pin here</span><span className="sr-only">: keep {title} at the top of the home page</span>
-            </button>
-          </>
+          )
         )}
         <p className="sr-only" aria-live="polite">{status}</p>
       </div>
