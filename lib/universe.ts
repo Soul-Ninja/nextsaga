@@ -50,6 +50,19 @@ export function upcomingFor(seed: Seed, animeIds: string[], now: string): Univer
 }
 
 /** A release date at exactly the precision the source gave, never more. */
+/** A date with no time (e.g. a Japan TV date from TMDB) as "Jul 3, 2024", never shifted into another zone. */
+export const calendarDate = (date: string) =>
+  new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00Z`));
+
+/** "12 episodes · Japan TV from Jul 3, 2024", or "starts" for a season that has not begun. */
+export function seasonFacts(s: { episodeCount: number; airDate?: string }, now: string): string {
+  const started = s.airDate && s.airDate <= now.slice(0, 10);
+  return [
+    s.episodeCount > 0 && `${s.episodeCount} ${s.episodeCount === 1 ? 'episode' : 'episodes'}`,
+    s.airDate && `${started ? 'Japan TV from' : 'Starts on Japan TV'} ${calendarDate(s.airDate)}`,
+  ].filter(Boolean).join(' · ');
+}
+
 export function windowLabel(w: ReleaseWindow, timeZone: string): string {
   const utc = (date: string, options: Intl.DateTimeFormatOptions) =>
     new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));

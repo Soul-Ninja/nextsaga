@@ -13,6 +13,18 @@ export interface TitleExtras {
   cast: Array<{ name: string; character: string; profilePath?: string }>;
   keywords: string[];
   recommendations: LinkedTitle[];
+  seasons: SeasonSummary[]; // TV only, in order, specials (season 0) last
+}
+
+/** One season as TMDB lists it on the series. `airDate` is the Japan TV date of its first episode, a date with no time. */
+export interface SeasonSummary { number: number; name: string; episodeCount: number; airDate?: string }
+
+/** One season's episodes, from TMDB's season endpoint. */
+export interface SeasonDetail {
+  number: number;
+  name: string;
+  overview?: string;
+  episodes: Array<{ number: number; name: string; airDate?: string; overview?: string; runtime?: number }>;
 }
 
 /** Enough to show and link a title that may not be in the upcoming schedule. */
@@ -40,6 +52,8 @@ const ROLES: Array<[label: string, jobs: string[]]> = [
 const CAST_MAX = 12;
 const KEYWORDS_MAX = 12;
 const LIST_MAX = 12;
+const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
+const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const GENERIC_KEYWORDS = new Set(['anime', 'based on manga', 'japanese animation']);
 
 /** A title from a TMDB list row, or null when it is not anime (the same scope as the rest of the site). */
@@ -87,6 +101,52 @@ function pickKeywords(keywords: unknown): string[] {
     .filter((k) => !GENERIC_KEYWORDS.has(k)).slice(0, KEYWORDS_MAX);
 }
 
+/** The series' seasons in order, specials last; a season with no name gets "Season N". */
+export function parseSeasons(seasons: unknown): SeasonSummary[] {
+  const list = rows(seasons).flatMap((x) => {
+    if (!count(x.season_number) || x.season_number > 500) return [];
+    const number = x.season_number;
+    return [{
+      number, name: text(x.name) ? x.name.trim() : number === 0 ? 'Specials' : `Season ${number}`,
+      episodeCount: count(x.episode_count) ? x.episode_count : 0, ...(isDate(x.air_date) && { airDate: x.air_date }),
+    }];
+  });
+  const unique = [...new Map(list.map((x) => [x.number, x])).values()];
+  return unique.sort((a, b) => (a.number === 0 ? 1 : b.number === 0 ? -1 : a.number - b.number));
+}
+
+/** A TMDB season response -> its episodes in order, or null when it is not a usable season. */
+export function parseSeason(data: unknown): SeasonDetail | null {
+  if (!row(data) || !count(data.season_number)) return null;
+  const number = data.season_number;
+  const episodes = rows(data.episodes).flatMap((e) => {
+    if (!count(e.episode_number) || e.episode_number === 0) return [];
+    return [{
+      number: e.episode_number, name: text(e.name) ? e.name.trim() : `Episode ${e.episode_number}`,
+      ...(isDate(e.air_date) && { airDate: e.air_date }),
+      ...(text(e.overview) && { overview: e.overview.trim() }),
+      ...(count(e.runtime) && e.runtime > 0 && { runtime: e.runtime }),
+    }];
+  });
+  return {
+    number, name: text(data.name) ? data.name.trim() : number === 0 ? 'Specials' : `Season ${number}`,
+    ...(text(data.overview) && { overview: data.overview.trim() }),
+    episodes: [...new Map(episodes.map((e) => [e.number, e])).values()].sort((a, b) => a.number - b.number),
+  };
+}
+
+/** One request per season. Null when the ID is not a TMDB series or TMDB has no such season. */
+export async function fetchSeason(token: string, animeId: string, season: number, fetchImpl: Fetch = fetch): Promise<SeasonDetail | null> {
+  const identity = tmdbIdentity(animeId);
+  if (!identity || identity.kind !== 'tv' || !count(season) || season > 500) return null;
+  try {
+    return parseSeason(await tmdbGet<unknown>(`/tv/${identity.id}/season/${season}?language=en-US`, token, fetchImpl));
+  } catch (error) {
+    if (error instanceof Error && error.message.endsWith('HTTP 404')) return null;
+    throw error;
+  }
+}
+
 /** Parses a TMDB title response fetched with append_to_response=videos,credits|aggregate_credits,keywords,recommendations. */
 export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
   const d = row(data) ? data : {};
@@ -98,6 +158,7 @@ export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
     keywords: pickKeywords(d.keywords),
     recommendations: rows(row(d.recommendations) ? d.recommendations.results : undefined)
       .flatMap((r) => linkedTitle(r, kind) ?? []).slice(0, LIST_MAX),
+    seasons: kind === 'tv' ? parseSeasons(d.seasons) : [],
   };
 }
 

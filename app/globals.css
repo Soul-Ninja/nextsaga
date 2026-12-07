@@ -474,6 +474,31 @@ main.title-page > * { max-width: none; }
 .cast-text { display: grid; gap: 0.1rem; min-width: 0; }
 .cast-character { font-weight: 600; line-height: 1.3; }
 .cast-actor { color: var(--muted); font-size: 0.9rem; }
+/* Seasons on a title page: one line each, name as the link, facts beside it. */
+.seasons { list-style: none; padding: 0; margin: 0.5rem 0 0; }
+.seasons li { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.15rem 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }
+.seasons a { font-weight: 700; color: var(--text); text-underline-offset: 3px; }
+.season-facts { color: var(--muted); font-size: 0.95rem; font-variant-numeric: tabular-nums; }
+
+/* A season page: the episode list, numbers in a quiet column so titles line up. */
+main.season-page > * { max-width: 50rem; }
+.season-page h1 { margin: 0.25rem 0 0.25rem; }
+.season-page nav { margin: 1rem 0 0.5rem; }
+.back-link { margin: 1rem 0 0; }
+.back-link a { display: inline-flex; align-items: center; gap: 0.3rem; min-height: 44px; color: var(--muted); font-weight: 600; text-decoration: none; }
+.back-link a:hover { color: var(--text); }
+.back-link .icon { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.episodes { list-style: none; padding: 0; margin: 1.5rem 0 0; border-top: 1px solid var(--line); }
+.episodes li { display: grid; grid-template-columns: 3rem minmax(0, 1fr); gap: 1rem; padding: 1rem 0; border-bottom: 1px solid var(--line); }
+.ep-number { font-family: var(--display); font-size: 1.6rem; font-weight: 700; line-height: 1.1; color: var(--muted); font-variant-numeric: tabular-nums; text-align: right; }
+.ep-body { display: grid; gap: 0.2rem; min-width: 0; }
+.ep-name { margin: 0; font-family: inherit; font-size: 1.05rem; font-weight: 700; letter-spacing: 0; text-transform: none; line-height: 1.35; }
+.ep-facts { margin: 0; color: var(--muted); font-size: 0.92rem; font-variant-numeric: tabular-nums; }
+.ep-overview { margin: 0.25rem 0 0; color: var(--muted); max-width: 68ch; }
+@media (max-width: 40rem) {
+  .episodes li { grid-template-columns: 2.25rem minmax(0, 1fr); gap: 0.75rem; }
+  .ep-number { font-size: 1.3rem; }
+}
 
 .title-aside { display: grid; gap: 1.75rem; align-content: start; }
 .facts { margin: 0; display: grid; gap: 1rem; }

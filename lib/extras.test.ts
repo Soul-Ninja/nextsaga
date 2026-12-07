@@ -1,5 +1,5 @@
-import { describe, expect, it } from 'vitest';
-import { catalogLabel, fetchAllTime, fetchCatalogCount, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras } from './extras';
+import { describe, expect, it, vi } from 'vitest';
+import { catalogLabel, fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras, parseSeason, parseSeasons } from './extras';
 
 const anime = (id: number, extra: Record<string, unknown> = {}) => ({ id, name: `Show ${id}`, original_language: 'ja', genre_ids: [16], poster_path: `/p${id}.jpg`, ...extra });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -61,8 +61,8 @@ describe('parseExtras', () => {
     expect(extras.backdropPath).toBe('/wide.jpg');
   });
   it('survives a malformed payload with empty sections instead of throwing', () => {
-    for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc' }]) {
-      expect(parseExtras(bad, 'tv')).toEqual({ crew: [], cast: [], keywords: [], recommendations: [] });
+    for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc', seasons: 'x' }]) {
+      expect(parseExtras(bad, 'tv')).toEqual({ crew: [], cast: [], keywords: [], recommendations: [], seasons: [] });
     }
   });
 });
@@ -149,5 +149,51 @@ describe('fetchAllTime', () => {
   });
   it('rejects a malformed response', async () => {
     await expect(fetchAllTime('t', (async () => json({})) as typeof fetch)).rejects.toThrow('Invalid TMDB discover response');
+  });
+});
+
+// Hand-written payloads shaped like TMDB season data; not real TMDB content.
+describe('parseSeasons', () => {
+  it('orders seasons, names unnamed ones, puts specials last and drops junk', () => {
+    expect(parseSeasons([
+      { season_number: 0, name: 'Specials', episode_count: 2 },
+      { season_number: 2, name: '', episode_count: 0 },
+      { season_number: 1, name: 'Season 1', episode_count: 12, air_date: '2024-07-02' },
+      { season_number: 1, name: 'Duplicate', episode_count: 3 },
+      { season_number: -1 }, 'nonsense',
+    ])).toEqual([
+      { number: 1, name: 'Duplicate', episodeCount: 3 },
+      { number: 2, name: 'Season 2', episodeCount: 0 },
+      { number: 0, name: 'Specials', episodeCount: 2 },
+    ]);
+  });
+});
+
+describe('parseSeason', () => {
+  it('keeps episodes in order with only the facts TMDB gives', () => {
+    expect(parseSeason({ season_number: 1, name: 'Season 1', overview: ' ', episodes: [
+      { episode_number: 2, name: 'Second', air_date: '2024-07-10', runtime: 24, overview: 'Two.' },
+      { episode_number: 1, name: '', air_date: 'soon' },
+      { episode_number: 0, name: 'Zero' },
+    ] })).toEqual({ number: 1, name: 'Season 1', episodes: [
+      { number: 1, name: 'Episode 1' },
+      { number: 2, name: 'Second', airDate: '2024-07-10', runtime: 24, overview: 'Two.' },
+    ] });
+  });
+  it('rejects a response that is not a season', () => {
+    expect(parseSeason({ episodes: [] })).toBeNull();
+    expect(parseSeason(null)).toBeNull();
+  });
+});
+
+describe('fetchSeason', () => {
+  it('asks TMDB for one season of a series only, and treats 404 as no such season', async () => {
+    const notFound = vi.fn(async () => new Response('{}', { status: 404 }));
+    expect(await fetchSeason('t', 'tmdb-tv-5', 9, notFound as unknown as typeof fetch)).toBeNull();
+    expect(String((notFound.mock.calls[0] as unknown[])[0])).toContain('/tv/5/season/9?');
+    const never = vi.fn();
+    expect(await fetchSeason('t', 'tmdb-movie-5', 1, never as unknown as typeof fetch)).toBeNull();
+    expect(await fetchSeason('t', 'tmdb-tv-5', -1, never as unknown as typeof fetch)).toBeNull();
+    expect(never).not.toHaveBeenCalled();
   });
 });

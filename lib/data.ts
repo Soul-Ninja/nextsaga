@@ -6,7 +6,7 @@ import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcomingSeasons } from './mal';
 import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
-import { fetchAllTime, fetchCatalogCount, fetchTitleExtras, fetchTrending, type TitleExtras, type TrendingTitle } from './extras';
+import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
 import type { Seed } from './types';
 
 /**
@@ -107,7 +107,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
 // ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
 // Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
 
-const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v1'], { revalidate: 6 * 3600 });
+const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v2'], { revalidate: 6 * 3600 }); // v2: seasons
 
 export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
   if (!process.env.TMDB_TOKEN) return null;
@@ -117,6 +117,18 @@ export async function loadTitleExtras(animeId: string): Promise<TitleExtras | nu
     console.warn('TMDB: title extras skipped:', animeId, String(error));
     return null;
   }
+}
+
+const cachedSeason = unstable_cache(
+  async (animeId: string, season: number) => ({ season: await fetchSeason(process.env.TMDB_TOKEN!, animeId, season), checkedAt: new Date().toISOString() }),
+  ['season-v1'], { revalidate: 6 * 3600 },
+);
+
+/** One season's episodes and when they were fetched; null with fictional data or no such season. Throws if TMDB fails. */
+export async function loadSeason(animeId: string, season: number): Promise<{ season: SeasonDetail; checkedAt: string } | null> {
+  if (!process.env.TMDB_TOKEN) return null;
+  const result = await cachedSeason(animeId, season);
+  return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
 const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });

@@ -5,7 +5,7 @@ import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
-import { span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
+import { seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
 import { HeroPinButton } from '../../HeroPinButton';
 import { Poster } from '../../Poster';
@@ -124,6 +124,20 @@ export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeI
               </ul>
             )}
           </section>
+
+          {extras && extras.seasons.length > 0 && (
+            <section aria-labelledby="seasons-heading" className="title-section">
+              <h2 id="seasons-heading">Seasons</h2>
+              <ul className="seasons">
+                {extras.seasons.map((s) => (
+                  <li key={s.number}>
+                    <Link href={`/anime/${anime.slug}/season/${s.number}`}>{s.name}</Link>
+                    <span className="season-facts">{seasonFacts(s, view.now)}</span>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
 
           {extras && extras.cast.length > 0 && (
             <section aria-labelledby="cast-heading" className="title-section">

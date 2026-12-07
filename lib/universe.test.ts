@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
 import type { ReleaseEvent, Seed } from './types';
-import { episodeLabel, shortWhere, upcomingFor, windowLabel } from './universe';
+import { episodeLabel, seasonFacts, shortWhere, upcomingFor, windowLabel } from './universe';
 
 const NOW = '2026-11-16T03:00:00Z';
 const nextId = (s: Seed, animeId: string, now = NOW) => upcomingFor(s, [animeId], now)[0]?.next?.id;
@@ -84,5 +84,13 @@ describe('compact list labels', () => {
     expect(episodeLabel({ season: 3 })).toBe('Season 3');
     expect(episodeLabel({ season: 1 })).toBe('Season 1');
     expect(episodeLabel({})).toBe('');
+  });
+});
+
+describe('seasonFacts', () => {
+  it('says how many episodes and when the season started or starts on Japan TV, without shifting the date', () => {
+    expect(seasonFacts({ episodeCount: 12, airDate: '2024-07-02' }, '2026-12-07T23:00:00Z')).toBe('12 episodes · Japan TV from Jul 2, 2024');
+    expect(seasonFacts({ episodeCount: 1, airDate: '2027-04-05' }, '2026-12-07T23:00:00Z')).toBe('1 episode · Starts on Japan TV Apr 5, 2027');
+    expect(seasonFacts({ episodeCount: 0 }, '2026-12-07T23:00:00Z')).toBe('');
   });
 });
