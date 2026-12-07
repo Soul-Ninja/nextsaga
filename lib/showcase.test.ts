@@ -74,6 +74,7 @@ describe('releaseType', () => {
     expect(releaseType(h(event({ precision: 'TBA' }), 'MOVIE'))).toBe('MOVIE');
     expect(releaseType(h(event({ precision: 'TBA' }, { season: 3, episode: 1 })))).toBe('NEW_SEASON');
     expect(releaseType(h(event({ precision: 'TBA' }, { episode: 1 })))).toBe('NEW_SERIES');
+    expect(releaseType(h(event({ precision: 'TBA' }, { seasonName: 'Golden Land Arc', episode: 1 })))).toBe('NEW_SEASON'); // a season known by name
     expect(releaseType(h(event({ precision: 'TBA' }, { episode: 7 })))).toBeNull();
   });
 });

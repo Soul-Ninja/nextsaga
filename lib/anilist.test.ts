@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aniSeasonFacts, episodesInSeason, fetchAniList, officialSite, partialLabel, pickCharacters, seasonName, seasonNumberOf, toSeasons, walkSequels, withAnnouncedSeasons, type AniSeason } from './anilist';
+import { aniSeasonFacts, episodesInSeason, fetchAniList, fetchAniListUpcoming, officialSite, parseUpcoming, partialLabel, pickCharacters, seasonName, seasonNumberOf, sequelName, splitSeasonSuffix, toSeasons, walkSequels, withAnnouncedSeasons, withUpcomingSequels, type AniSeason } from './anilist';
 import type { ReleaseEvent, Seed } from './types';
 import { seedProblems } from './validate';
 
@@ -161,6 +161,7 @@ describe('withAnnouncedSeasons', () => {
   it('reads season numbers from names, and none from arc names', () => {
     expect([seasonNumberOf('Season 5'), seasonNumberOf('5th Season'), seasonNumberOf('2nd season'), seasonNumberOf('Golden Land Arc'), seasonNumberOf('Season 2 Part 2')])
       .toEqual([5, 5, 2, undefined, undefined]);
+    expect(seasonNumberOf('第3期')).toBe(3);
   });
   it('adds a not-yet-released season by name at AniList’s precision, replacing a dateless TMDB entry', () => {
     const out = withAnnouncedSeasons(seed([ev({ id: 'tmdb-tv-1-announced' })]), 'tmdb-tv-1', seasons, NOW);
@@ -179,5 +180,72 @@ describe('withAnnouncedSeasons', () => {
     expect(withAnnouncedSeasons(seed([]), 'tmdb-tv-1', stale, NOW).events).toEqual([]);
     const tba = withAnnouncedSeasons(seed([]), 'tmdb-tv-1', numbered, NOW).events[0];
     expect(tba).toMatchObject({ season: 5, window: { precision: 'TBA' } });
+  });
+});
+
+// ---- AniList's upcoming list. Hand-written entries shaped like AniList media; not real AniList content.
+const upcomingEntry = (over: object = {}) => ({
+  id: 50, season: 'FALL', seasonYear: 2027, startDate: { year: 2027, month: null, day: null },
+  title: { english: 'Example Warriors Season 3', romaji: 'Reigai Senshi 3rd Season', native: null },
+  relations: { edges: [
+    { relationType: 'SPIN_OFF', node: { format: 'ONA', title: { english: 'Example Shorts' } } },
+    { relationType: 'PREQUEL', node: { format: 'TV', title: { english: 'Example Warriors Season 2', romaji: 'Reigai Senshi 2nd Season' },
+      relations: { edges: [{ relationType: 'PREQUEL', node: { format: 'TV', title: { english: 'Example Warriors', romaji: 'Reigai Senshi' } } }] } } },
+  ] },
+  ...over,
+});
+
+describe('upcoming sequels', () => {
+  it('splits season suffixes, up to two', () => {
+    expect(splitSeasonSuffix('Example Season 2 Part 2')).toEqual({ base: 'Example', suffix: 'Season 2 Part 2' });
+    expect(splitSeasonSuffix('[Example] Final Season')).toEqual({ base: '[Example]', suffix: 'Final Season' });
+    expect(splitSeasonSuffix('Example: Golden Arc')).toEqual({ base: 'Example: Golden Arc', suffix: '' });
+    expect(splitSeasonSuffix('Season 2')).toEqual({ base: 'Season 2', suffix: '' });
+  });
+  it('keeps sequels with their series titles and AniList’s broadcast season; drops new series', () => {
+    const u = parseUpcoming(upcomingEntry());
+    expect(u?.seriesTitles).toEqual(['Example Warriors', 'Reigai Senshi']); // the earliest season's titles first
+    expect(u?.season).toEqual({ anilistId: 50, name: '', status: 'NOT_YET_RELEASED', start: { year: 2027 }, quarter: { year: 2027, season: 'FALL' } });
+    expect(parseUpcoming(upcomingEntry({ relations: { edges: [] } }))).toBeNull();
+    expect(parseUpcoming(upcomingEntry({ id: -1 }))).toBeNull();
+  });
+  it('names the sequel by what follows the series title, else by its suffix', () => {
+    const u = parseUpcoming(upcomingEntry())!;
+    expect(sequelName(u, ['Example Warriors'])).toBe('Season 3');
+    expect(sequelName(u, ['EXAMPLE-WARRIORS'])).toBe('Season 3'); // no shared prefix: the suffix
+  });
+  it('adds the sequel to its one matching TV series at the most precise window AniList gives', () => {
+    const NOW = '2026-12-08T00:00:00Z';
+    const seed: Seed = { fictional: false, events: [], evidence: [], anime: [
+      { id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example Warriors' }, format: 'TV' },
+      { id: 'tmdb-movie-2', slug: 'tmdb-movie-2', titles: { en: 'Example Warriors' }, format: 'MOVIE' },
+    ] };
+    const out = withUpcomingSequels(seed, [parseUpcoming(upcomingEntry())!], NOW);
+    expect(out.events).toEqual([expect.objectContaining({ animeId: 'tmdb-tv-1', season: 3, window: { precision: 'SEASON', year: 2027, season: 'FALL' } })]);
+    expect(seedProblems(out)).toEqual([]);
+    const twoSeries: Seed = { ...seed, anime: [...seed.anime, { id: 'tmdb-tv-3', slug: 'tmdb-tv-3', titles: { en: 'Reigai Senshi' }, format: 'TV' }] };
+    expect(withUpcomingSequels(twoSeries, [parseUpcoming(upcomingEntry())!], NOW)).toBe(twoSeries); // ambiguous: left out
+  });
+  it('reads two pages of the upcoming list', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [upcomingEntry()] } } })));
+    expect((await fetchAniListUpcoming(fetchImpl as unknown as typeof fetch)).map((u) => u.season.anilistId)).toEqual([50]);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+});
+
+describe('announced-season fixes', () => {
+  const NOW = '2026-12-08T00:00:00Z';
+  it('skips a named season TMDB already lists releases for from its start on', () => {
+    const seed: Seed = { fictional: false, anime: [{ id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example' }, format: 'TV' }], evidence: [], events: [
+      { id: 'tmdb-tv-1-s1e25', animeId: 'tmdb-tv-1', kind: 'TV_BROADCAST', episode: 25, window: { precision: 'DAY', localDate: '2027-01-10', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED', evidenceIds: [], updatedAt: NOW },
+    ] };
+    const arc: AniSeason = { anilistId: 9, name: 'Final Exam Arc', status: 'NOT_YET_RELEASED', start: { year: 2027, month: 1, day: 10 } };
+    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [arc], NOW)).toBe(seed);
+    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [{ ...arc, start: { year: 2027, month: 10 } }], NOW).events).toHaveLength(2); // later: added
+  });
+  it('names a sequel from English or romaji, never the Japanese title', () => {
+    const u = parseUpcoming(upcomingEntry({ title: { english: null, romaji: 'Reigai Senshi 3rd Season', native: '例外戦士 第3期' } }))!;
+    expect(sequelName(u, ['Example Warriors', '例外戦士'])).toBe('3rd Season');
+    expect(u.seriesTitles).toContain('例外戦士 第3期'); // still used for matching
   });
 });

@@ -12,7 +12,7 @@ export type ReleaseType = 'MOVIE' | 'NEW_SEASON' | 'NEW_SERIES';
 export function releaseType({ anime, next }: Highlight): ReleaseType | null {
   if (anime.format === 'MOVIE' || next.kind === 'THEATRICAL_RELEASE') return 'MOVIE';
   if (next.episode !== undefined && next.episode !== 1) return null;
-  return next.season !== undefined && next.season > 1 ? 'NEW_SEASON' : 'NEW_SERIES';
+  return (next.season !== undefined && next.season > 1) || next.seasonName ? 'NEW_SEASON' : 'NEW_SERIES';
 }
 
 export const RELEASE_TYPE_LABEL: Record<ReleaseType, string> = { MOVIE: 'Movie', NEW_SEASON: 'New season', NEW_SERIES: 'New series' };

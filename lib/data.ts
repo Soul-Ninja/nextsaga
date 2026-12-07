@@ -7,7 +7,7 @@ import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcoming
 import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
-import { fetchAniList, type AniListTitle } from './anilist';
+import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
 import type { Anime, Seed } from './types';
 
 /**
@@ -29,15 +29,20 @@ const withMal = async (seed: Seed): Promise<Seed> => {
   return mal ? withUpcomingSeasons(withBroadcastTimes(seed, mal.shows), mal.upcoming) : seed;
 };
 
-// shortcut: only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
+// AniList's 100 most popular announced sequels (owner-approved 2026-12-08); none if AniList is down.
+const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
+  fetchAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
+
+// shortcut: per source, only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
 const SEQUEL_LOOKUPS = 40;
-/** Brings in series whose next season MAL lists but TMDB's upcoming feed misses (no date on TMDB yet). */
-async function withMalSequels(seed: Seed, token: string): Promise<Seed> {
-  const mal = await malData();
-  if (!mal?.upcoming.length) return seed;
+/** Brings in series whose next season MAL or AniList lists but TMDB's upcoming feed misses (no date on TMDB yet). */
+async function withSequelSeries(seed: Seed, token: string): Promise<Seed> {
   const known = new Set(seed.anime.flatMap((a) => Object.values(a.titles).map(fold)));
-  const missing = mal.upcoming.filter((u) => !u.titles.some((t) => known.has(fold(t)))).slice(0, SEQUEL_LOOKUPS);
-  const found = (await inBatches(missing, 4, (u) => findTmdbSeries(token, u.titles))).filter((s): s is Seed => s !== null);
+  const missing = (sets: string[][]) => sets.filter((titles) => !titles.some((t) => known.has(fold(t)))).slice(0, SEQUEL_LOOKUPS);
+  const [mal, anilist] = await Promise.all([malData(), aniListUpcoming()]);
+  const lookups = [...missing((mal?.upcoming ?? []).map((u) => u.titles)), ...missing(anilist.map((u) => u.seriesTitles))];
+  if (lookups.length === 0) return seed;
+  const found = (await inBatches(lookups, 4, (titles) => findTmdbSeries(token, titles))).filter((s): s is Seed => s !== null);
   const ids = new Set(seed.anime.map((a) => a.id));
   const anime = found.flatMap((s) => s.anime).filter((a) => !ids.has(a.id) && ids.add(a.id));
   const added = new Set(anime.map((a) => a.id));
@@ -66,9 +71,13 @@ const storedHistory = unstable_cache(async () => {
 // ("the last successfully generated data will continue to be served"), so an outage never blanks the site.
 // The token is read inside, not passed in: arguments become part of the stored cache key.
 const liveSeed = unstable_cache(
-  async () => withHistory(await withMal(await withMalSequels(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!)), await storedHistory()),
+  async () => {
+    const tmdb = await withSequelSeries(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!);
+    // MAL first, so AniList adds only the sequels TMDB and MAL do not already announce.
+    return withHistory(withUpcomingSequels(await withMal(tmdb), await aniListUpcoming()), await storedHistory());
+  },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v5'], // v5: MAL announced sequels
+  ['live-seed-v8'], // v8: AniList announced sequels
   { revalidate: 6 * 3600 },
 );
 
@@ -132,7 +141,7 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
   return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
-const cachedAniList = unstable_cache(fetchAniList, ['anilist-v2'], { revalidate: 6 * 3600 }); // v2: trailers and official sites
+const cachedAniList = unstable_cache(fetchAniList, ['anilist-v4'], { revalidate: 6 * 3600 }); // v4: broadcast season, Japanese season numbers
 
 /**
  * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build

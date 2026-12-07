@@ -1,5 +1,6 @@
 import { fold } from './mal';
-import type { ReleaseEvent, ReleaseWindow, Seed, SourceEvidence } from './types';
+import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
+import { span } from './universe';
 
 // AniList (approved with limits by the owner, 2026-12-08; see docs/DATA_SOURCES.md): a title's characters, their
 // main/supporting role and picture, and its seasons (each sequel entry, with its episode count and dates), a few
@@ -18,12 +19,13 @@ export interface AniSeason {
   anilistId: number; name: string; episodes?: number; status?: SeasonStatus; start?: PartialDate;
   trailer?: string; // YouTube video ID of the season's trailer or teaser, linked out to YouTube
   officialSite?: string; // the season's official website, as AniList lists it
+  quarter?: { year: number; season: Season }; // AniList's broadcast season, used when the start date has no month
 }
 export interface AniListTitle { anilistId: number; characters: Character[]; seasons: AniSeason[] }
 
 // AniList answers two levels of nested relations per request (the third comes back empty), so a long series is
 // followed with more requests, from the last season reached.
-const SEASON_FIELDS = 'id format episodes status startDate { year month day } title { english romaji } trailer { id site } externalLinks { site url }';
+const SEASON_FIELDS = 'id format episodes status season seasonYear startDate { year month day } title { english romaji } trailer { id site } externalLinks { site url }';
 const RELATIONS = `relations { edges { relationType node { ${SEASON_FIELDS} relations { edges { relationType node { ${SEASON_FIELDS} } } } } } }`;
 const QUERY = `query ($q: String) {
   Page(perPage: 5) {
@@ -39,6 +41,7 @@ const NEXT_QUERY = `query ($id: Int) { Media(id: $id, type: ANIME) { ${SEASON_FI
 const MAX_REQUESTS = 5;
 const SERIES_FORMATS = ['TV', 'TV_SHORT', 'ONA'];
 const STATUSES: SeasonStatus[] = ['FINISHED', 'RELEASING', 'NOT_YET_RELEASED', 'CANCELLED', 'HIATUS'];
+const SEASONS_UPPER: Season[] = ['WINTER', 'SPRING', 'SUMMER', 'FALL'];
 
 type Row = Record<string, unknown>;
 const row = (v: unknown): v is Row => v !== null && typeof v === 'object' && !Array.isArray(v);
@@ -134,6 +137,9 @@ function officialSiteOf(links: unknown): string | undefined {
   }
 }
 
+const quarterOf = (m: Row): AniSeason['quarter'] =>
+  typeof m.season === 'string' && SEASONS_UPPER.includes(m.season as Season) && Number.isInteger(m.seasonYear) ? { year: m.seasonYear as number, season: m.season as Season } : undefined;
+
 /** Entries in order -> seasons, with only the facts AniList gives. */
 export function toSeasons(entries: Row[]): AniSeason[] {
   const first = entries[0];
@@ -148,6 +154,7 @@ export function toSeasons(entries: Row[]): AniSeason[] {
       ...(start && { start }),
       ...(trailerOf(e.trailer) && { trailer: trailerOf(e.trailer) }),
       ...(officialSiteOf(e.externalLinks) && { officialSite: officialSiteOf(e.externalLinks) }),
+      ...(quarterOf(e) && { quarter: quarterOf(e) }),
     }];
   });
 }
@@ -229,17 +236,17 @@ export const officialSite = (seasons: AniSeason[]) => [...seasons].reverse().fin
 
 // ---- Announced seasons as releases on a title page.
 
-/** 5 from "Season 5" or "5th Season"; undefined for a season known only by name ("Golden Land Arc"). */
+/** 5 from "Season 5", "5th Season" or "第5期"; undefined for a season known only by name ("Golden Land Arc"). */
 export function seasonNumberOf(name: string): number | undefined {
-  const m = /^(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season)$/i.exec(name.trim());
-  return m ? Number(m[1] ?? m[2]) : undefined;
+  const m = /^(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season|第\s*(\d{1,2})\s*期)$/i.exec(name.trim());
+  return m ? Number(m[1] ?? m[2] ?? m[3]) : undefined;
 }
 
-function windowOf(d: PartialDate | undefined): ReleaseWindow {
-  if (!d) return { precision: 'TBA' };
-  if (d.day) return { precision: 'DAY', localDate: earliestDay(d), timezone: 'Asia/Tokyo' };
-  if (d.month) return { precision: 'MONTH', year: d.year, month: d.month };
-  return { precision: 'YEAR', year: d.year };
+function windowOf(d: PartialDate | undefined, quarter?: AniSeason['quarter']): ReleaseWindow {
+  if (d?.day) return { precision: 'DAY', localDate: earliestDay(d), timezone: 'Asia/Tokyo' };
+  if (d?.month) return { precision: 'MONTH', year: d.year, month: d.month };
+  if (quarter && (!d || d.year === quarter.year)) return { precision: 'SEASON', ...quarter };
+  return d ? { precision: 'YEAR', year: d.year } : { precision: 'TBA' };
 }
 // The last day a start date could still be; a "not yet released" season whose date has passed is stale, not upcoming.
 const lastDay = (d: PartialDate) => d.day ? earliestDay(d) : `${d.year}-${String(d.month ?? 12).padStart(2, '0')}-31`;
@@ -252,12 +259,15 @@ const lastDay = (d: PartialDate) => d.day ? earliestDay(d) : `${d.year}-${String
 export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSeason[], now = new Date().toISOString()): Seed {
   const own = seed.events.filter((e) => e.animeId === animeId);
   const premieres = own.filter((e) => e.episode === 1 && (e.season ?? 1) > 1);
+  // The latest dated release TMDB or MyAnimeList already lists: a season starting before it is already tracked there.
+  const latest = own.map((e) => span(e.window)?.[0]).filter((d): d is string => !!d).sort().at(-1);
   const added: ReleaseEvent[] = [];
   const evidence: SourceEvidence[] = [];
   for (const s of seasons) {
     if (s.status !== 'NOT_YET_RELEASED' || (s.start && lastDay(s.start) < now.slice(0, 10))) continue;
     const n = seasonNumberOf(s.name);
     if (n !== undefined ? own.some((e) => (e.season ?? 0) >= n) : premieres.length > 0) continue;
+    if (s.start && latest && latest.slice(0, 10) >= earliestDay(s.start)) continue;
     const evidenceId = `ev-anilist-${s.anilistId}`;
     evidence.push({
       id: evidenceId, sourceName: 'AniList', url: `https://anilist.co/anime/${s.anilistId}`,
@@ -267,10 +277,112 @@ export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSe
     added.push({
       id: `${animeId}-al-${s.anilistId}`, animeId, kind: 'TV_BROADCAST', region: 'JP', episode: 1,
       ...(n !== undefined ? { season: n } : { seasonName: s.name }),
-      window: windowOf(s.start), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+      window: windowOf(s.start, s.quarter), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
     });
   }
   if (added.length === 0) return seed;
   const dateless = (e: ReleaseEvent) => e.animeId === animeId && e.window.precision === 'TBA' && e.season === undefined && !e.id.includes('-al-');
   return { ...seed, events: [...seed.events.filter((e) => !dateless(e)), ...added], evidence: [...seed.evidence, ...evidence] };
+}
+
+// ---- AniList's upcoming list: announced sequels for Horizon and the home page (owner-approved 2026-12-08).
+
+const T = 'title { english romaji native }';
+const UPCOMING_QUERY = `query ($page: Int) {
+  Page(page: $page, perPage: 50) {
+    media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false, format_in: [TV, TV_SHORT, ONA]) {
+      id season seasonYear startDate { year month day } ${T}
+      relations { edges { relationType node { format ${T} relations { edges { relationType node { format ${T} } } } } } }
+    }
+  }
+}`;
+// shortcut: the 100 most popular upcoming entries (2 requests per refresh); add pages if fans miss titles.
+const UPCOMING_PAGES = 2;
+// "Season 2", "3rd Season", "Part 2", "Cour 2", "Final Season", possibly two ("Season 2 Part 2").
+const SUFFIX = /\s*[:\-–]?\s*(?:season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|(?:part|cour)\s*\d{1,2}|final\s+season)\s*$/i;
+
+/** "Example" and "Season 2 Part 2" from "Example Season 2 Part 2"; the suffix is empty when there is none. */
+export function splitSeasonSuffix(title: string): { base: string; suffix: string } {
+  let base = title.trim();
+  for (let i = 0; i < 2; i++) {
+    const m = SUFFIX.exec(base);
+    if (!m || m.index === 0) break;
+    base = base.slice(0, m.index).trim();
+  }
+  return { base, suffix: title.trim().slice(base.length).replace(/^[\s:\-–]+/, '').trim() };
+}
+
+/** An announced sequel and the titles its series may go by: its own and its prequels', season suffixes removed. */
+export interface AniUpcoming { season: AniSeason; ownTitles: string[]; seriesTitles: string[] }
+const latinTitlesOf = (m: Row) => {
+  const t = row(m.title) ? m.title : {};
+  return [t.english, t.romaji].filter(text).map((x) => x.trim());
+};
+
+const titlesOf = (m: Row) => {
+  const t = row(m.title) ? m.title : {};
+  return [t.english, t.romaji, t.native].filter(text).map((x) => x.trim());
+};
+const prequelOf = (m: Row): Row | undefined =>
+  rows(row(m.relations) ? m.relations.edges : undefined)
+    .find((e) => e.relationType === 'PREQUEL' && row(e.node) && SERIES_FORMATS.includes(e.node.format as string))?.node as Row | undefined;
+
+/** One upcoming entry -> an announced sequel of a series, or null (a new series, a film, or an unusable entry). */
+export function parseUpcoming(m: unknown): AniUpcoming | null {
+  if (!row(m) || !Number.isSafeInteger(m.id) || (m.id as number) <= 0) return null;
+  const prequel = prequelOf(m);
+  if (!prequel) return null;
+  const ownTitles = latinTitlesOf(m); // names are shown in English or romaji, never as "第3期"
+  if (ownTitles.length === 0) return null;
+  const grand = prequelOf(prequel);
+  // Earliest season first: an arc-named sequel's own title is not the series' title, and a TMDB lookup searches with the first.
+  const seriesTitles = [...new Set([...(grand ? titlesOf(grand) : []), ...titlesOf(prequel), ...titlesOf(m)].map((x) => splitSeasonSuffix(x).base))];
+  const start = partialDate(m.startDate);
+  const q = quarterOf(m);
+  return {
+    ownTitles, seriesTitles,
+    season: { anilistId: m.id as number, name: '', status: 'NOT_YET_RELEASED', ...(start && { start }), ...(q && { quarter: q }) },
+  };
+}
+
+/** What to call the sequel next to its series: "Final Season" from "[Example] Final Season", else its suffix, else its title. */
+export function sequelName(u: AniUpcoming, seriesTitles: string[]): string {
+  for (const own of u.ownTitles) {
+    const base = seriesTitles.find((b) => own.toLowerCase().startsWith(b.toLowerCase()) && own.length > b.length);
+    if (base) {
+      const rest = own.slice(base.length).replace(/^[\s:\-–]+/, '').trim();
+      if (rest) return rest;
+    }
+  }
+  return u.ownTitles.map((t) => splitSeasonSuffix(t).suffix).find(Boolean) ?? u.ownTitles[0]!;
+}
+
+/** The 100 most popular announced sequels on AniList: two requests per refresh. Throws if AniList fails. */
+export async function fetchAniListUpcoming(fetchImpl: typeof fetch = fetch): Promise<AniUpcoming[]> {
+  const found = new Map<number, AniUpcoming>();
+  for (let page = 1; page <= UPCOMING_PAGES; page++) {
+    const data = await post(UPCOMING_QUERY, { page }, fetchImpl);
+    for (const m of rows(row(data) && row(data.data) && row(data.data.Page) ? data.data.Page.media : undefined)) {
+      const u = parseUpcoming(m);
+      if (u && !found.has(u.season.anilistId)) found.set(u.season.anilistId, u);
+    }
+  }
+  return [...found.values()];
+}
+
+/** The one TV title in the seed whose title matches the sequel's series, or null. */
+export function seriesFor(seed: Seed, u: AniUpcoming): Seed['anime'][number] | null {
+  const wanted = new Set(u.seriesTitles.map(fold).filter(Boolean));
+  const hits = seed.anime.filter((a) => a.format !== 'MOVIE' && Object.values(a.titles).some((t) => wanted.has(fold(t))));
+  return hits.length === 1 ? hits[0]! : null;
+}
+
+/** Adds each announced sequel to its series' releases, as on title pages (TMDB and MyAnimeList keep precedence). */
+export function withUpcomingSequels(seed: Seed, upcoming: AniUpcoming[], now = new Date().toISOString()): Seed {
+  let out = seed;
+  for (const u of upcoming) {
+    const anime = seriesFor(out, u);
+    if (anime) out = withAnnouncedSeasons(out, anime.id, [{ ...u.season, name: sequelName(u, Object.values(anime.titles)) }], now);
+  }
+  return out;
 }
