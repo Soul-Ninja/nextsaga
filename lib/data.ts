@@ -7,7 +7,7 @@ import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcoming
 import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
-import { fetchCharacters, type TitleCharacters } from './anilist';
+import { fetchAniList, type AniListTitle } from './anilist';
 import type { Anime, Seed } from './types';
 
 /**
@@ -132,18 +132,18 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
   return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
-const cachedCharacters = unstable_cache(fetchCharacters, ['characters-v1'], { revalidate: 6 * 3600 });
+const cachedAniList = unstable_cache(fetchAniList, ['anilist-v1'], { revalidate: 6 * 3600 });
 
 /**
- * A title's characters from AniList, or null. Skipped with fictional data and while building: a build renders ~200
- * title pages at once and AniList allows 30 requests a minute, so built pages get characters at their next refresh.
+ * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build
+ * renders ~200 title pages at once and AniList allows 30 requests a minute, so built pages get them at their next refresh.
  */
-export async function loadCharacters(anime: Anime): Promise<TitleCharacters | null> {
+export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   if (!process.env.TMDB_TOKEN || process.env.NEXT_PHASE === 'phase-production-build') return null;
   try {
-    return await cachedCharacters(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV');
+    return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV');
   } catch (error) {
-    console.warn('AniList: characters skipped:', anime.id, String(error));
+    console.warn('AniList: characters and seasons skipped:', anime.id, String(error));
     return null;
   }
 }

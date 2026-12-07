@@ -1,80 +1,135 @@
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
-import { loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
+import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
+import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
+import type { SeasonDetail } from '../../../../../lib/extras';
 import { tmdbIdentity } from '../../../../../lib/tmdb';
+import type { Anime } from '../../../../../lib/types';
 import { calendarDate, titleOf } from '../../../../../lib/universe';
 
 type Props = { params: Promise<{ slug: string; number: string }> };
+type Episode = SeasonDetail['episodes'][number];
 
-// Rendered on first visit, then cached like the title pages (TMDB data is refreshed every 6 hours).
+// Rendered on first visit, then cached like the title pages (provider data is refreshed every 6 hours).
 export const generateStaticParams = async () => [];
 
-const seasonNumber = (raw: string) => (/^(0|[1-9]\d{0,2})$/.test(raw) ? Number(raw) : null);
+// "2" is TMDB's season 2; "al-108632" is that AniList season, used when AniList has the series.
+const parseKey = (raw: string): { tmdb: number } | { anilist: number } | null =>
+  /^(0|[1-9]\d{0,2})$/.test(raw) ? { tmdb: Number(raw) } : /^al-[1-9]\d{0,8}$/.test(raw) ? { anilist: Number(raw.slice(3)) } : null;
+// shortcut: very long seasons (One Piece) list without summaries to keep the page light; split them if fans ask.
+const SUMMARY_LIMIT = 100;
 
-async function load(slug: string, raw: string) {
-  const n = seasonNumber(raw);
-  const seed = n === null ? null : await loadAnimeSeed(slug);
-  const anime = seed?.anime.find((a) => a.slug === slug);
-  return n === null || !anime || anime.format === 'MOVIE' ? null : { anime, n };
+interface View {
+  name: string;
+  facts: string;
+  nav: Array<{ href: string; name: string; current: boolean }>;
+  overview?: string;
+  episodes: Episode[];
+  source: React.ReactNode;
+  checkedAt: string;
+}
+
+async function anime(slug: string): Promise<Anime | null> {
+  const seed = await loadAnimeSeed(slug);
+  const a = seed?.anime.find((x) => x.slug === slug);
+  return a && a.format !== 'MOVIE' ? a : null;
+}
+
+/** One TMDB season, as TMDB files it. */
+async function tmdbView(a: Anime, n: number, back: string): Promise<View | null> {
+  const result = await loadSeason(a.id, n);
+  if (!result) return null;
+  const { season, checkedAt } = result;
+  const seasons = (await loadTitleExtras(a.id))?.seasons ?? [];
+  const today = new Date().toISOString().slice(0, 10);
+  // The same start date the title page shows; TMDB's season date and first-episode date can differ by a day.
+  const started = seasons.find((s) => s.number === n)?.airDate ?? season.episodes[0]?.airDate;
+  const tmdbId = tmdbIdentity(a.id)?.id;
+  return {
+    name: season.name,
+    facts: [`${season.episodes.length} ${season.episodes.length === 1 ? 'episode' : 'episodes'}`,
+      started && `${started > today ? 'Starts on Japan TV' : 'Japan TV from'} ${calendarDate(started)}`].filter(Boolean).join(' · '),
+    nav: seasons.length > 1 ? seasons.map((s) => ({ href: `${back}/season/${s.number}`, name: s.name, current: s.number === n })) : [],
+    ...(season.overview && { overview: season.overview }),
+    episodes: season.episodes,
+    source: <>Episode list from {tmdbId ? <a href={`https://www.themoviedb.org/tv/${tmdbId}/season/${n}`} rel="noopener noreferrer">TMDB</a> : 'TMDB'}</>,
+    checkedAt,
+  };
+}
+
+/** One AniList season, with TMDB's episodes that aired between its start and the next season's. */
+async function anilistView(a: Anime, id: number, back: string): Promise<View | null> {
+  const al = await loadAniList(a);
+  if (!al) throw new Error('AniList unavailable'); // shown as a retry message, never as a missing page
+  const index = al.seasons.findIndex((s) => s.anilistId === id);
+  const season = al.seasons[index];
+  if (!season) return null;
+  const tmdbSeasons = ((await loadTitleExtras(a.id))?.seasons ?? []).filter((s) => s.number > 0);
+  const loaded = await Promise.all(tmdbSeasons.map((s) => loadSeason(a.id, s.number)));
+  const all = loaded.flatMap((r) => r?.season.episodes ?? []).sort((x, y) => (x.airDate ?? '').localeCompare(y.airDate ?? ''));
+  // Numbered within this season, in air order: TMDB may count straight through several seasons.
+  const episodes = episodesInSeason(al.seasons, index, all).map((e, i) => ({ ...e, number: i + 1 }));
+  const checked = loaded.flatMap((r) => (r ? [r.checkedAt] : [])).sort()[0] ?? new Date().toISOString();
+  return {
+    name: season.name,
+    facts: aniSeasonFacts(season),
+    nav: al.seasons.length > 1 ? al.seasons.map((s) => ({ href: `${back}/season/al-${s.anilistId}`, name: s.name, current: s.anilistId === id })) : [],
+    episodes,
+    source: <>Season from <a href={`https://anilist.co/anime/${id}`} rel="noopener noreferrer">AniList</a>; episodes from TMDB, placed in this season by their Japan air date</>,
+    checkedAt: checked,
+  };
+}
+
+async function load(slug: string, raw: string): Promise<View | null> {
+  const key = parseKey(raw);
+  const a = key && await anime(slug);
+  if (!key || !a) return null;
+  const back = `/anime/${slug}`;
+  return 'tmdb' in key ? tmdbView(a, key.tmdb, back) : anilistView(a, key.anilist, back);
 }
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug, number } = await params;
-  const found = await load(slug, number).catch(() => null);
-  return { title: found ? `${titleOf(found.anime)}: ${found.n === 0 ? 'Specials' : `Season ${found.n}`} · Nextsaga` : 'Not found · Nextsaga' };
+  const [view, a] = await Promise.all([load(slug, number).catch(() => null), anime(slug).catch(() => null)]);
+  return { title: view && a ? `${titleOf(a)}: ${view.name} · Nextsaga` : 'Episodes · Nextsaga' };
 }
 
-/** One season's episodes: number, title, Japan TV date and TMDB's summary, with the source and when it was checked. */
+/** One season's episodes: number, title, Japan TV date and TMDB's summary, with the sources and when they were checked. */
 export default async function SeasonPage({ params }: Props) {
   const { slug, number } = await params;
-  const found = await load(slug, number).catch(() => undefined);
-  if (found === null) notFound();
   const back = `/anime/${slug}`;
-  let result;
+  let view: View | null;
+  let a: Anime | null;
   try {
-    if (!found) throw new Error('title unavailable');
-    result = await loadSeason(found.anime.id, found.n);
+    [view, a] = await Promise.all([load(slug, number), anime(slug)]);
   } catch {
     return <main><h1>Episodes unavailable</h1><p role="alert">The episode list could not be loaded. <Link href={`${back}/season/${number}`}>Try again</Link> or <Link href={back}>go back to the title</Link>.</p></main>;
   }
-  if (!result) notFound();
-  const { anime } = found!;
-  const { season, checkedAt } = result;
-  const title = titleOf(anime);
-  const seasons = (await loadTitleExtras(anime.id))?.seasons ?? [];
+  if (!view || !a) notFound();
   const today = new Date().toISOString().slice(0, 10);
-  // The same start date the title page shows; TMDB's season date and first-episode date can differ by a day.
-  const started = seasons.find((s) => s.number === season.number)?.airDate ?? season.episodes[0]?.airDate;
-  const tmdbId = tmdbIdentity(anime.id)?.id;
+  const summaries = view.episodes.length <= SUMMARY_LIMIT;
 
   return (
     <main className="title-page season-page">
-      <p className="back-link"><Link href={back}><svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg>{title}</Link></p>
-      <h1>{season.name}</h1>
-      <p className="title-facts">
-        {season.episodes.length} {season.episodes.length === 1 ? 'episode' : 'episodes'}
-        {started && ` · ${started > today ? 'Starts on Japan TV' : 'Japan TV from'} ${calendarDate(started)}`}
-      </p>
-      {seasons.length > 1 && (
+      <p className="back-link"><Link href={back}><svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="m15 5-7 7 7 7" /></svg>{titleOf(a)}</Link></p>
+      <h1>{view.name}</h1>
+      {view.facts && <p className="title-facts">{view.facts}</p>}
+      {view.nav.length > 0 && (
         <nav aria-label="Seasons">
           <ul className="chips">
-            {seasons.map((s) => (
-              <li key={s.number}>
-                <Link href={`${back}/season/${s.number}`} aria-current={s.number === season.number ? 'page' : undefined}>{s.name}</Link>
-              </li>
-            ))}
+            {view.nav.map((s) => <li key={s.href}><Link href={s.href} aria-current={s.current ? 'page' : undefined}>{s.name}</Link></li>)}
           </ul>
         </nav>
       )}
-      {season.overview && <p className="title-overview">{season.overview}</p>}
+      {view.overview && <p className="title-overview">{view.overview}</p>}
       <p className="meta">Dates are Japan TV broadcast dates; streaming where you live may be later or not offered.</p>
 
-      {season.episodes.length === 0 ? (
-        <p className="empty">TMDB lists no episodes for this season yet.</p>
+      {view.episodes.length === 0 ? (
+        <p className="empty">No episodes are listed for this season yet.</p>
       ) : (
         <ol className="episodes">
-          {season.episodes.map((e) => (
+          {view.episodes.map((e) => (
             <li key={e.number}>
               <span className="ep-number" aria-hidden="true">{e.number}</span>
               <div className="ep-body">
@@ -83,17 +138,14 @@ export default async function SeasonPage({ params }: Props) {
                   {e.airDate ? <time dateTime={e.airDate}>{e.airDate > today ? 'Airs ' : ''}{calendarDate(e.airDate)}</time> : 'Date not announced'}
                   {e.runtime && ` · ${e.runtime} min`}
                 </p>
-                {e.overview && <p className="ep-overview">{e.overview}</p>}
+                {summaries && e.overview && <p className="ep-overview">{e.overview}</p>}
               </div>
             </li>
           ))}
         </ol>
       )}
 
-      <p className="meta title-source">
-        Episode list from {tmdbId ? <a href={`https://www.themoviedb.org/tv/${tmdbId}/season/${season.number}`} rel="noopener noreferrer">TMDB</a> : 'TMDB'}
-        {' '}· Last checked {calendarDate(checkedAt.slice(0, 10))}
-      </p>
+      <p className="meta title-source">{view.source} · Last checked {calendarDate(view.checkedAt.slice(0, 10))}</p>
     </main>
   );
 }

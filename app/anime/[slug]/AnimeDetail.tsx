@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import type { TitleCharacters } from '../../../lib/anilist';
+import { aniSeasonFacts, type AniListTitle } from '../../../lib/anilist';
 import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
@@ -35,7 +35,7 @@ const External = () => (
  * fictional data or when TMDB is unavailable) and simply does not render without data.
  */
 export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank }: {
-  animeId: string; builtAt: string; extras: TitleExtras | null; characters: TitleCharacters | null; trendingRank: number | null;
+  animeId: string; builtAt: string; extras: TitleExtras | null; characters: AniListTitle | null; trendingRank: number | null;
 }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
@@ -128,7 +128,22 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
             )}
           </section>
 
-          {extras && extras.seasons.length > 0 && (
+          {/* AniList's seasons when it has this series (each season and part separately); otherwise TMDB's, which may
+              file several seasons as one. */}
+          {characters && characters.seasons.length > 0 ? (
+            <section aria-labelledby="seasons-heading" className="title-section">
+              <h2 id="seasons-heading">Seasons</h2>
+              <ul className="seasons">
+                {characters.seasons.map((s) => (
+                  <li key={s.anilistId}>
+                    <Link href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
+                    <span className="season-facts">{aniSeasonFacts(s)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="meta section-source">Seasons from <a href={`https://anilist.co/anime/${characters.anilistId}`} rel="noopener noreferrer">AniList</a>; episodes from TMDB</p>
+            </section>
+          ) : extras && extras.seasons.length > 0 && (
             <section aria-labelledby="seasons-heading" className="title-section">
               <h2 id="seasons-heading">Seasons</h2>
               <ul className="seasons">

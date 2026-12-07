@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchCharacters, pickCharacters } from './anilist';
+import { aniSeasonFacts, episodesInSeason, fetchAniList, partialLabel, pickCharacters, seasonName, toSeasons, walkSequels, type AniSeason } from './anilist';
 
 // Hand-written payloads shaped like AniList GraphQL responses; not real AniList content.
 const pic = (n: number) => `https://s4.anilist.co/file/anilistcdn/character/medium/b${n}-abcDEF.jpg`;
@@ -16,6 +16,7 @@ describe('pickCharacters', () => {
     expect(pickCharacters(page(media(), media({ id: 11, title: { romaji: 'Reigai Senshi Season 2' } })), ['Example Warriors', '例外戦士'], 'TV')).toEqual({
       anilistId: 10,
       characters: [{ name: 'Aki', role: 'MAIN', image: pic(1) }, { name: 'Mio', role: 'MAIN' }, { name: 'Ren', role: 'SUPPORTING', image: pic(1) }],
+      seasons: [],
     });
   });
   it('matches the native title too, and never a film for a series or the other way round', () => {
@@ -28,17 +29,101 @@ describe('pickCharacters', () => {
     expect(pickCharacters(page(media(), media({ id: 12 })), ['Example Warriors'], 'TV')).toBeNull();
     expect(pickCharacters({ data: null }, ['Example Warriors'], 'TV')).toBeNull();
     expect(pickCharacters('oops', ['Example Warriors'], 'TV')).toBeNull();
-    expect(pickCharacters(page(media({ characters: 'x' })), ['Example Warriors'], 'TV')).toEqual({ anilistId: 10, characters: [] });
+    expect(pickCharacters(page(media({ characters: 'x' })), ['Example Warriors'], 'TV')).toEqual({ anilistId: 10, characters: [], seasons: [] });
   });
 });
 
-describe('fetchCharacters', () => {
+describe('fetchAniList', () => {
   it('sends one search with the first title and throws on a rate limit instead of retrying', async () => {
     const ok = vi.fn(async () => new Response(JSON.stringify(page(media()))));
-    expect((await fetchCharacters(['Example Warriors'], 'TV', ok as unknown as typeof fetch))?.anilistId).toBe(10);
+    expect((await fetchAniList(['Example Warriors'], 'TV', ok as unknown as typeof fetch))?.anilistId).toBe(10);
     expect(JSON.parse(String((ok.mock.calls[0] as unknown as [string, RequestInit])[1].body)).variables).toEqual({ q: 'Example Warriors' });
     const limited = vi.fn(async () => new Response('{}', { status: 429 }));
-    await expect(fetchCharacters(['Example Warriors'], 'TV', limited as unknown as typeof fetch)).rejects.toThrow('HTTP 429');
+    await expect(fetchAniList(['Example Warriors'], 'TV', limited as unknown as typeof fetch)).rejects.toThrow('HTTP 429');
     expect(limited).toHaveBeenCalledTimes(1);
+  });
+});
+
+// ---- Seasons. Entries shaped like AniList media with nested relations (two levels per request).
+const entry = (id: number, english: string | null, over: object = {}) => ({
+  id, format: 'TV', episodes: 12, status: 'FINISHED', startDate: { year: 2016, month: 4, day: 4 }, title: { english, romaji: `Romaji ${id}` }, ...over,
+});
+const sequel = (node: object, relationType = 'SEQUEL') => ({ relationType, node });
+
+describe('walkSequels', () => {
+  it('follows series sequels, skips films and spin-offs, and says where the nesting ran out', () => {
+    const third = entry(3, 'Example Season 3'); // no relations field: AniList's nesting stopped here
+    const second = { ...entry(2, 'Example Season 2'), relations: { edges: [sequel({ ...entry(9, 'Film'), format: 'MOVIE' }), sequel(third)] } };
+    const first = { ...entry(1, 'Example'), relations: { edges: [sequel(entry(8, 'Spin-off'), 'SPIN_OFF'), sequel(second)] } };
+    const out = walkSequels(first, new Set([1]));
+    expect(out.entries.map((e) => e.id)).toEqual([2, 3]);
+    expect(out.continueFrom?.id).toBe(3);
+  });
+  it('stops at the last season and never loops', () => {
+    const last = { ...entry(2, 'Example Season 2'), relations: { edges: [] } };
+    expect(walkSequels({ ...entry(1, 'Example'), relations: { edges: [sequel(last)] } }, new Set([1]))).toEqual({ entries: [last], continueFrom: null });
+    const loop = { ...entry(1, 'Example'), relations: { edges: [sequel({ ...entry(1, 'Example'), relations: { edges: [] } })] } };
+    expect(walkSequels(loop, new Set([1])).entries).toEqual([]);
+  });
+});
+
+describe('seasonName and toSeasons', () => {
+  it('names each season by what follows the series title, and keeps only the facts given', () => {
+    const first = entry(1, 'Re:Example');
+    expect(seasonName(first, first, 0)).toBe('Season 1');
+    expect(seasonName(entry(2, 'Re:Example Season 2 Part 2'), first, 2)).toBe('Season 2 Part 2');
+    expect(seasonName(entry(3, 'Re:Example: Final Arc'), first, 3)).toBe('Final Arc');
+    expect(seasonName(entry(4, null, { title: { romaji: 'Romaji 1 5th Season' } }), first, 4)).toBe('5th Season');
+    expect(seasonName(entry(5, 'Something Else'), first, 5)).toBe('Something Else');
+    expect(toSeasons([first, entry(6, 'Re:Example Season 2', { episodes: null, status: 'NOT_YET_RELEASED', startDate: { year: 2027, month: null, day: null } })])).toEqual([
+      { anilistId: 1, name: 'Season 1', episodes: 12, status: 'FINISHED', start: { year: 2016, month: 4, day: 4 } },
+      { anilistId: 6, name: 'Season 2', status: 'NOT_YET_RELEASED', start: { year: 2027 } },
+    ]);
+  });
+});
+
+describe('episodesInSeason', () => {
+  const seasons: AniSeason[] = [
+    { anilistId: 1, name: 'Season 1', start: { year: 2016, month: 4, day: 4 } },
+    { anilistId: 2, name: 'Season 2', start: { year: 2020, month: 7 } },
+    { anilistId: 3, name: 'Season 3' }, // announced, no date
+  ];
+  const eps = [{ airDate: '2016-04-04' }, { airDate: '2016-09-19' }, { airDate: '2020-07-01' }, { airDate: '2020-07-08' }, {}];
+  it('places episodes from a season start up to the next dated season', () => {
+    expect(episodesInSeason(seasons, 0, eps)).toEqual([{ airDate: '2016-04-04' }, { airDate: '2016-09-19' }]);
+    expect(episodesInSeason(seasons, 1, eps)).toEqual([{ airDate: '2020-07-01' }, { airDate: '2020-07-08' }]);
+    expect(episodesInSeason(seasons, 2, eps)).toEqual([]); // undated: nothing can be placed in it
+  });
+});
+
+describe('season wording', () => {
+  it('labels dates exactly as precise as they are, and the state plainly', () => {
+    expect(partialLabel({ year: 2016, month: 4, day: 4 })).toBe('Apr 4, 2016');
+    expect(partialLabel({ year: 2027, month: 1 })).toBe('Jan 2027');
+    expect(partialLabel({ year: 2027 })).toBe('2027');
+    expect(aniSeasonFacts({ anilistId: 1, name: 'S', episodes: 25, status: 'FINISHED', start: { year: 2016, month: 4, day: 4 } })).toBe('25 episodes · Japan TV from Apr 4, 2016');
+    expect(aniSeasonFacts({ anilistId: 1, name: 'S', episodes: 12, status: 'NOT_YET_RELEASED', start: { year: 2027 } })).toBe('Announced · 2027');
+    expect(aniSeasonFacts({ anilistId: 1, name: 'S', status: 'NOT_YET_RELEASED' })).toBe('Announced');
+  });
+});
+
+describe('fetchAniList seasons', () => {
+  it('follows a long series with more requests from where the nesting stopped, and not for films', async () => {
+    const s3 = entry(3, 'Example Warriors Season 3');
+    const s2 = { ...entry(2, 'Example Warriors Season 2'), relations: { edges: [sequel(s3)] } };
+    const first = { ...media(), ...entry(10, 'Example Warriors'), title: { english: 'Example Warriors', romaji: 'Reigai Senshi', native: '例外戦士' }, relations: { edges: [sequel(s2)] } };
+    const s4 = { ...entry(4, 'Example Warriors Season 4'), relations: { edges: [] } };
+    const fetchImpl = vi.fn(async (_url: string, init: RequestInit) => {
+      const body = JSON.parse(String(init.body));
+      return new Response(JSON.stringify(body.variables.id === 3
+        ? { data: { Media: { ...s3, relations: { edges: [sequel(s4)] } } } }
+        : page(first)));
+    });
+    const out = await fetchAniList(['Example Warriors'], 'TV', fetchImpl as unknown as typeof fetch);
+    expect(out?.seasons.map((s) => s.name)).toEqual(['Season 1', 'Season 2', 'Season 3', 'Season 4']);
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const film = vi.fn(async () => new Response(JSON.stringify(page({ ...first, format: 'MOVIE' }))));
+    expect((await fetchAniList(['Example Warriors'], 'MOVIE', film as unknown as typeof fetch))?.seasons).toEqual([]);
+    expect(film).toHaveBeenCalledTimes(1);
   });
 });
