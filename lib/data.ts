@@ -132,7 +132,7 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
   return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
-const cachedAniList = unstable_cache(fetchAniList, ['anilist-v1'], { revalidate: 6 * 3600 });
+const cachedAniList = unstable_cache(fetchAniList, ['anilist-v2'], { revalidate: 6 * 3600 }); // v2: trailers and official sites
 
 /**
  * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build

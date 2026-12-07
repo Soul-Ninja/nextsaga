@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { aniSeasonFacts, type AniListTitle } from '../../../lib/anilist';
+import { aniSeasonFacts, officialSite, type AniListTitle } from '../../../lib/anilist';
 import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
@@ -46,6 +46,9 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
   const title = titleOf(anime);
   const facts = [anime.format === 'MOVIE' ? 'Movie' : anime.format === 'TV' ? 'TV series' : anime.format, ...(anime.studios ?? []).slice(0, 2)].filter(Boolean).join(' · ');
   const staff = extras?.crew ?? [];
+  // TMDB's trailer first; when TMDB has none, AniList's for the series (its first season with one).
+  const trailer = extras?.trailer?.youtubeKey ?? characters?.seasons.find((s) => s.trailer)?.trailer;
+  const site = characters && officialSite(characters.seasons);
   const tags = tagsOf(anime);
   const otherKeywords = (extras?.keywords ?? []).filter((k) => !tags.some((t) => t.toLowerCase() === k)); // no repeats of a genre chip
 
@@ -82,8 +85,8 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
           <div className="title-actions">
             <FollowButton animeId={anime.id} title={title} primary />
             {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
-            {extras?.trailer && (
-              <a className="btn" href={`https://www.youtube.com/watch?v=${extras.trailer.youtubeKey}`} target="_blank" rel="noopener noreferrer">
+            {trailer && (
+              <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noopener noreferrer">
                 Watch trailer <External /><span className="sr-only"> on YouTube (opens in a new tab)</span>
               </a>
             )}
@@ -138,6 +141,11 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
                   <li key={s.anilistId}>
                     <Link href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
                     <span className="season-facts">{aniSeasonFacts(s)}</span>
+                    {s.trailer && (
+                      <a className="season-trailer" href={`https://www.youtube.com/watch?v=${s.trailer}`} target="_blank" rel="noopener noreferrer">
+                        Trailer <External /><span className="sr-only"> for {s.name} on YouTube (opens in a new tab)</span>
+                      </a>
+                    )}
                   </li>
                 ))}
               </ul>
@@ -233,6 +241,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
           )}
           {!seed.fictional && (
             <p className="meta title-source">
+              {site && <><a href={site} rel="noopener noreferrer">Official site</a>{' · '}</>}
               {seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View on TMDB</a>)}
               {' · '}<Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find titles with this name</Link>
             </p>

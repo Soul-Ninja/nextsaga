@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aniSeasonFacts, episodesInSeason, fetchAniList, partialLabel, pickCharacters, seasonName, toSeasons, walkSequels, type AniSeason } from './anilist';
+import { aniSeasonFacts, episodesInSeason, fetchAniList, officialSite, partialLabel, pickCharacters, seasonName, toSeasons, walkSequels, type AniSeason } from './anilist';
 
 // Hand-written payloads shaped like AniList GraphQL responses; not real AniList content.
 const pic = (n: number) => `https://s4.anilist.co/file/anilistcdn/character/medium/b${n}-abcDEF.jpg`;
@@ -125,5 +125,21 @@ describe('fetchAniList seasons', () => {
     const film = vi.fn(async () => new Response(JSON.stringify(page({ ...first, format: 'MOVIE' }))));
     expect((await fetchAniList(['Example Warriors'], 'MOVIE', film as unknown as typeof fetch))?.seasons).toEqual([]);
     expect(film).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('trailers and official sites', () => {
+  it('keeps a YouTube trailer ID and a plain http(s) official site, and nothing else', () => {
+    const [a, b, c] = toSeasons([
+      entry(1, 'Example', { trailer: { id: 'abcDEF_1234', site: 'youtube' }, externalLinks: [{ site: 'Twitter', url: 'https://x.com/ex' }, { site: 'Official Site', url: 'https://example.jp/' }] }),
+      entry(2, 'Example Season 2', { trailer: { id: 'abc', site: 'youtube' }, externalLinks: [{ site: 'Official Site', url: 'javascript:alert(1)' }] }),
+      entry(3, 'Example Season 3', { trailer: { id: 'abcDEF_1234', site: 'dailymotion' }, externalLinks: [{ site: 'Official Site', url: 'https://user:pw@example.jp/' }] }),
+    ]);
+    expect([a?.trailer, a?.officialSite]).toEqual(['abcDEF_1234', 'https://example.jp/']);
+    expect([b?.trailer, b?.officialSite, c?.trailer, c?.officialSite]).toEqual([undefined, undefined, undefined, undefined]);
+  });
+  it('prefers the newest season’s official site', () => {
+    expect(officialSite([{ anilistId: 1, name: 'S1', officialSite: 'https://one.jp/' }, { anilistId: 2, name: 'S2', officialSite: 'https://two.jp/' }, { anilistId: 3, name: 'S3' }])).toBe('https://two.jp/');
+    expect(officialSite([{ anilistId: 1, name: 'S1' }])).toBeUndefined();
   });
 });

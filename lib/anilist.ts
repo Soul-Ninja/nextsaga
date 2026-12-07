@@ -13,12 +13,16 @@ export interface Character { name: string; role: 'MAIN' | 'SUPPORTING'; image?: 
 export interface PartialDate { year: number; month?: number; day?: number }
 export type SeasonStatus = 'FINISHED' | 'RELEASING' | 'NOT_YET_RELEASED' | 'CANCELLED' | 'HIATUS';
 /** One season as AniList lists it: each season or part is its own entry, linked to the next as its sequel. */
-export interface AniSeason { anilistId: number; name: string; episodes?: number; status?: SeasonStatus; start?: PartialDate }
+export interface AniSeason {
+  anilistId: number; name: string; episodes?: number; status?: SeasonStatus; start?: PartialDate;
+  trailer?: string; // YouTube video ID of the season's trailer or teaser, linked out to YouTube
+  officialSite?: string; // the season's official website, as AniList lists it
+}
 export interface AniListTitle { anilistId: number; characters: Character[]; seasons: AniSeason[] }
 
 // AniList answers two levels of nested relations per request (the third comes back empty), so a long series is
 // followed with more requests, from the last season reached.
-const SEASON_FIELDS = 'id format episodes status startDate { year month day } title { english romaji }';
+const SEASON_FIELDS = 'id format episodes status startDate { year month day } title { english romaji } trailer { id site } externalLinks { site url }';
 const RELATIONS = `relations { edges { relationType node { ${SEASON_FIELDS} relations { edges { relationType node { ${SEASON_FIELDS} } } } } } }`;
 const QUERY = `query ($q: String) {
   Page(perPage: 5) {
@@ -115,6 +119,20 @@ export function seasonName(entry: Row, first: Row, index: number): string {
   return text(t.english) ? t.english.trim() : text(t.romaji) ? t.romaji.trim() : `Season ${index + 1}`;
 }
 
+const YOUTUBE_ID = /^[A-Za-z0-9_-]{11}$/;
+const trailerOf = (v: unknown) => (row(v) && v.site === 'youtube' && typeof v.id === 'string' && YOUTUBE_ID.test(v.id) ? v.id : undefined);
+/** The "Official Site" link, only as a plain http(s) address: it becomes a link on our pages. */
+function officialSiteOf(links: unknown): string | undefined {
+  const raw = rows(links).find((l) => l.site === 'Official Site')?.url;
+  if (typeof raw !== 'string' || raw.length > 300) return undefined;
+  try {
+    const u = new URL(raw);
+    return (u.protocol === 'https:' || u.protocol === 'http:') && !u.username && !u.password ? u.href : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Entries in order -> seasons, with only the facts AniList gives. */
 export function toSeasons(entries: Row[]): AniSeason[] {
   const first = entries[0];
@@ -127,6 +145,8 @@ export function toSeasons(entries: Row[]): AniSeason[] {
       ...(Number.isSafeInteger(e.episodes) && (e.episodes as number) > 0 && { episodes: e.episodes as number }),
       ...(STATUSES.includes(e.status as SeasonStatus) && { status: e.status as SeasonStatus }),
       ...(start && { start }),
+      ...(trailerOf(e.trailer) && { trailer: trailerOf(e.trailer) }),
+      ...(officialSiteOf(e.externalLinks) && { officialSite: officialSiteOf(e.externalLinks) }),
     }];
   });
 }
@@ -202,3 +222,6 @@ export function aniSeasonFacts(s: AniSeason): string {
     : when && `Japan TV from ${when}`;
   return [s.episodes && s.status !== 'NOT_YET_RELEASED' && `${s.episodes} ${s.episodes === 1 ? 'episode' : 'episodes'}`, state].filter(Boolean).join(' · ');
 }
+
+/** The official site of the newest season that has one: a sequel's own site is the one with its news. */
+export const officialSite = (seasons: AniSeason[]) => [...seasons].reverse().find((s) => s.officialSite)?.officialSite;

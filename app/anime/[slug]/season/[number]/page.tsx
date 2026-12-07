@@ -28,6 +28,8 @@ interface View {
   episodes: Episode[];
   source: React.ReactNode;
   checkedAt: string;
+  trailer?: string; // YouTube video ID
+  officialSite?: string;
 }
 
 async function anime(slug: string): Promise<Anime | null> {
@@ -78,6 +80,8 @@ async function anilistView(a: Anime, id: number, back: string): Promise<View | n
     episodes,
     source: <>Season from <a href={`https://anilist.co/anime/${id}`} rel="noopener noreferrer">AniList</a>; episodes from TMDB, placed in this season by their Japan air date</>,
     checkedAt: checked,
+    ...(season.trailer && { trailer: season.trailer }),
+    ...(season.officialSite && { officialSite: season.officialSite }),
   };
 }
 
@@ -123,6 +127,17 @@ export default async function SeasonPage({ params }: Props) {
         </nav>
       )}
       {view.overview && <p className="title-overview">{view.overview}</p>}
+      {(view.trailer || view.officialSite) && (
+        <div className="title-actions">
+          {view.trailer && (
+            <a className="btn" href={`https://www.youtube.com/watch?v=${view.trailer}`} target="_blank" rel="noopener noreferrer">
+              Watch trailer <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
+              <span className="sr-only"> on YouTube (opens in a new tab)</span>
+            </a>
+          )}
+          {view.officialSite && <a className="btn" href={view.officialSite} rel="noopener noreferrer">Official site</a>}
+        </div>
+      )}
       <p className="meta">Dates are Japan TV broadcast dates; streaming where you live may be later or not offered.</p>
 
       {view.episodes.length === 0 ? (
