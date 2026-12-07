@@ -28,7 +28,10 @@ describe('bucketOf', () => {
     expect(bucketOf(item({ precision: 'DAY', localDate: '2027-02-10' }), NOW)).toBe('NEXT_SEASON');
     expect(bucketOf(item({ precision: 'MONTH', year: 2027, month: 1 }), NOW)).toBe('NEXT_SEASON');
     expect(bucketOf(item({ precision: 'SEASON', year: 2027, season: 'WINTER' }), NOW)).toBe('NEXT_SEASON');
+    expect(bucketOf(item({ precision: 'SEASON', year: 2027, season: 'SPRING' }), NOW)).toBe('SEASON_3');
+    expect(bucketOf(item({ precision: 'DAY', localDate: '2027-08-01' }), NOW)).toBe('SEASON_4');
     expect(bucketOf(item({ precision: 'SEASON', year: 2027, season: 'FALL' }), NOW)).toBe('LATER');
+    expect(bucketOf(item({ precision: 'MONTH', year: 2027, month: 6 }), NOW)).toBe('SEASON_3'); // June is the end of spring
     expect(bucketOf(item({ precision: 'TBA' }), NOW)).toBe('TBA');
   });
 
@@ -50,8 +53,11 @@ describe('horizonGroups', () => {
     expect(groups.map((g) => [g.heading, g.items.map((i) => i.anime.id)])).toEqual([
       ['This season · Fall 2026', ['a-starfall']],
       ['Next season · Winter 2027', ['a-lantern']],
+      ['Spring 2027', []],
+      ['Summer 2027', []],
       ['Later', ['a-paper-moon', 'a-orchard-2']],
       ['Date not announced', ['a-kitsune']],
     ]);
+    expect(groups.slice(0, 3).map((g) => [g.label, g.season])).toEqual([['This season', 'Fall 2026'], ['Next season', 'Winter 2027'], ['Spring 2027', undefined]]);
   });
 });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
-import { anticipated, daysUntil, genreCounts, pickFeatured, releaseType, upcomingHighlights } from './showcase';
+import { anticipated, daysUntil, genreCounts, heroSlides, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
 import type { ReleaseEvent, Seed } from './types';
 
 const NOW = '2026-11-16T03:00:00Z';
@@ -33,6 +33,27 @@ describe('pickFeatured', () => {
 
   it('returns null with nothing upcoming', () => {
     expect(pickFeatured({ ...seed, apexEventId: undefined, events: [] }, NOW)).toBeNull();
+  });
+});
+
+describe('heroSlides', () => {
+  it('starts with the featured title, then other premieres, each title once and never more than asked', () => {
+    const slides = heroSlides(seed, NOW);
+    expect(slides[0]!.anime.id).toBe(pickFeatured(seed, NOW)!.item.anime.id);
+    expect(new Set(slides.map((s) => s.anime.id)).size).toBe(slides.length);
+    expect(slides.slice(1).every((s) => releaseType(s) !== null)).toBe(true); // no weekly episodes beyond an editor's pick
+    expect(heroSlides(seed, NOW, 2)).toHaveLength(2);
+  });
+  it('is empty with nothing upcoming', () => {
+    expect(heroSlides({ ...seed, apexEventId: undefined, events: [] }, NOW)).toEqual([]);
+  });
+});
+
+describe('pinnedHighlight', () => {
+  it('gives a pinned title its soonest upcoming release, and nothing for an unknown or finished title', () => {
+    expect(pinnedHighlight(seed, NOW, 'a-starfall')?.next.animeId).toBe('a-starfall');
+    expect(pinnedHighlight(seed, NOW, 'no-such-title')).toBeNull();
+    expect(pinnedHighlight({ ...seed, events: [] }, NOW, 'a-starfall')).toBeNull();
   });
 });
 

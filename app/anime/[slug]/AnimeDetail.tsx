@@ -5,8 +5,9 @@ import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
-import { span, STATUS_LABEL, titleOf, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
+import { span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
+import { HeroPinButton } from '../../HeroPinButton';
 import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
@@ -77,6 +78,7 @@ export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeI
           {anime.overview && <p className="title-overview">{anime.overview}</p>}
           <div className="title-actions">
             <FollowButton animeId={anime.id} title={title} primary />
+            {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
             {extras?.trailer && (
               <a className="btn" href={`https://www.youtube.com/watch?v=${extras.trailer.youtubeKey}`} target="_blank" rel="noopener noreferrer">
                 Watch trailer <External /><span className="sr-only"> on YouTube (opens in a new tab)</span>

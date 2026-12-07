@@ -45,10 +45,28 @@ export function pickFeatured(seed: Seed, now: string): Featured | null {
     const still = upcomingFor({ ...seed, events: [pick] }, [pick.animeId], now)[0]?.next;
     if (item && still) return { item: { ...item, next: pick }, reason: 'EDITORIAL' };
   }
-  const ranked = anticipated(items);
-  const score = (h: Highlight) => (h.anime.posterPath ? 2 : 0) + (h.next.window.precision !== 'TBA' ? 1 : 0);
-  const best = [...ranked].sort((a, b) => score(b) - score(a))[0]; // stable sort keeps popularity order within a score
+  const best = heroOrder(anticipated(items))[0];
   return best ? { item: best, reason: 'POPULARITY' } : null;
+}
+
+// Titles with art first, then those with at least a window; a stable sort keeps popularity order within each.
+const heroScore = (h: Highlight) => (h.anime.posterPath ? 2 : 0) + (h.next.window.precision !== 'TBA' ? 1 : 0);
+const heroOrder = (items: Highlight[]) => [...items].sort((a, b) => heroScore(b) - heroScore(a));
+
+export const HERO_SLIDES = 5;
+
+/** The hero slideshow: the featured title (pickFeatured) first, then the next best premieres in the same order. */
+export function heroSlides(seed: Seed, now: string, size = HERO_SLIDES): Highlight[] {
+  const first = pickFeatured(seed, now);
+  if (!first) return [];
+  const rest = heroOrder(anticipated(upcomingHighlights(seed, now))).filter((h) => h.anime.id !== first.item.anime.id);
+  return [first.item, ...rest].slice(0, size);
+}
+
+/** A title the viewer pinned, with its soonest upcoming release (any kind, weekly episodes too); null if none is listed. */
+export function pinnedHighlight(seed: Seed, now: string, animeId: string): Highlight | null {
+  const item = upcomingFor(seed, [animeId], now)[0];
+  return item?.next ? { ...item, next: item.next } : null;
 }
 
 /**

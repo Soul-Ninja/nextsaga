@@ -92,6 +92,22 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByRole('main').getByRole('link', { name: 'Lantern Tide' })).toHaveCount(0);
   });
 
+  test('pin a title to the hero from its page, keep it after a reload, go back to the slideshow', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/anime/lantern-tide');
+    const pin = page.getByRole('button', { name: /^Pin(ned)? to home page/ });
+    await pin.click();
+    await expect(pin).toHaveAttribute('aria-pressed', 'true');
+    await page.goto('/');
+    const hero = page.getByRole('region', { name: 'Your pinned title' });
+    await expect(hero.getByRole('heading', { name: 'Lantern Tide' })).toBeVisible();
+    await page.reload();
+    await expect(hero.getByRole('heading', { name: 'Lantern Tide' })).toBeVisible();
+    await hero.getByRole('button', { name: 'Back to the slideshow' }).click();
+    await expect(page.getByRole('region', { name: 'Featured upcoming releases' })).toBeVisible();
+    await expect(page.getByRole('button', { name: /^Pin here/ })).toBeFocused();
+  });
+
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
     await at(page, new Date('2026-11-20T15:14:57Z'));
     await page.goto('/');

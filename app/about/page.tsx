@@ -41,7 +41,7 @@ export default async function AboutPage() {
         <li>Genres such as Isekai, Mecha or Slice of Life come from TMDB’s genres and keywords for each title. A title gets a genre only when TMDB lists a matching genre or keyword, and a genre is offered only when at least one upcoming title has it.</li>
         <li>“More like this” is TMDB’s list of recommended titles, keeping only anime.</li>
         <li>The number in the search box is how many Japanese-language animated series and films TMDB lists, rounded down: the same set search looks through.</li>
-        <li>The title at the top of the home page is an editor’s pick when there is one; otherwise the most popular upcoming premiere that has art and a release date.</li>
+        <li>The top of the home page shows five upcoming premieres in turn: an editor’s pick when there is one, then the most popular premieres, preferring those with art and a release date. You can pin any title with an upcoming release there instead; that choice stays in your browser and is never sent to us.</li>
       </ul>
 
       <h2 id="privacy">Privacy</h2>

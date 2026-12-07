@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { horizonGroups } from '../lib/horizon';
-import { anticipated, genreCounts, pickFeatured, releaseType, upcomingHighlights, type Highlight, type ReleaseType } from '../lib/showcase';
+import { anticipated, genreCounts, heroSlides, releaseType, upcomingHighlights, type Highlight, type ReleaseType } from '../lib/showcase';
 import type { Seed } from '../lib/types';
 import { Rail } from './Rail';
 import { useSeed } from './SeedProvider';
@@ -10,10 +10,10 @@ import { useViewer } from './useViewer';
 
 const RAIL_SIZE = 12;
 
-// Ranked premieres, minus the hero title. Shared by both home-page halves so they never repeat a title.
+// Ranked premieres, minus the titles in the hero slideshow. Shared by both home-page halves so they never repeat a title.
 function lists(seed: Seed, now: string) {
-  const heroId = pickFeatured(seed, now)?.item.anime.id;
-  const ranked = anticipated(upcomingHighlights(seed, now)).filter((h) => h.anime.id !== heroId);
+  const inHero = new Set(heroSlides(seed, now).map((h) => h.anime.id));
+  const ranked = anticipated(upcomingHighlights(seed, now)).filter((h) => !inHero.has(h.anime.id));
   const top = ranked.slice(0, RAIL_SIZE);
   const shown = new Set(top.map((h) => h.anime.id));
   const ofType = (type: ReleaseType): Highlight[] => ranked.filter((h) => !shown.has(h.anime.id) && releaseType(h) === type).slice(0, RAIL_SIZE);

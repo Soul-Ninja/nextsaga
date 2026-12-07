@@ -15,7 +15,8 @@ import { useViewer } from '../useViewer';
 const FORMAT_LABELS: Record<NonNullable<Anime['format']>, string> = {
   TV: 'TV', MOVIE: 'Movies', OVA: 'OVA', ONA: 'ONA', SPECIAL: 'Specials',
 };
-const BUCKET_LABEL: Record<Bucket, string> = { THIS_SEASON: 'This season', NEXT_SEASON: 'Next season', LATER: 'Later', TBA: 'Date not announced' };
+// The season strip's two lines for groups that have no "This season"-style name of their own.
+const STRIP: Partial<Record<Bucket, [kicker: string, name: string]>> = { LATER: ['Later', 'Further out'], TBA: ['Date not announced', 'TBA'] };
 
 // Inside a season: premieres first, as posters (the part fans browse for), then ongoing weekly episodes as a short list.
 const KINDS: Array<{ key: ReleaseType | 'EPISODE'; label: string }> = [
@@ -72,12 +73,12 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
         <nav aria-label="Jump to a season" className="season-strip">
           <ul>
             {groups.map((g) => {
-              const season = g.heading.split(' · ')[1];
+              const [kicker, name] = g.season ? [g.label, g.season] : STRIP[g.bucket] ?? ['Coming up', g.label];
               return (
                 <li key={g.bucket}>
                   <a href={`#h-${g.bucket}`}>
-                    <span className="season-label">{BUCKET_LABEL[g.bucket]}</span>
-                    <span className="season-name">{season ?? (g.bucket === 'TBA' ? 'TBA' : 'Further out')}</span>
+                    <span className="season-label">{kicker}</span>
+                    <span className="season-name">{name}</span>
                     <span className="season-count">{plural(g.items.length)}</span>
                   </a>
                 </li>
@@ -115,12 +116,11 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
 
       {groups.length === 0 && <p className="empty">No upcoming titles match this filter.</p>}
       {groups.map((g) => {
-        const season = g.heading.split(' · ')[1];
         return (
           <section key={g.bucket} id={`h-${g.bucket}`} className="horizon-bucket" aria-labelledby={`h-${g.bucket}-heading`}>
             <div className="bucket-head">
-              <h2 id={`h-${g.bucket}-heading`}>{BUCKET_LABEL[g.bucket]}</h2>
-              <p className="bucket-sub">{[season, plural(g.items.length)].filter(Boolean).join(' · ')}</p>
+              <h2 id={`h-${g.bucket}-heading`}>{g.label}</h2>
+              <p className="bucket-sub">{[g.season, plural(g.items.length)].filter(Boolean).join(' · ')}</p>
             </div>
             {KINDS.map(({ key, label }) => {
               const list = (g.items as Highlight[]).filter((i) => (releaseType(i) ?? 'EPISODE') === key);
