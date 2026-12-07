@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { TitleCharacters } from '../../../lib/anilist';
 import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
@@ -33,7 +34,9 @@ const External = () => (
  * staff, studio, genres and tags beside it. Every section beyond the release facts is optional (`extras` is null with
  * fictional data or when TMDB is unavailable) and simply does not render without data.
  */
-export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeId: string; builtAt: string; extras: TitleExtras | null; trendingRank: number | null }) {
+export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank }: {
+  animeId: string; builtAt: string; extras: TitleExtras | null; characters: TitleCharacters | null; trendingRank: number | null;
+}) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   const animeById = new Map(seed.anime.map((a) => [a.id, a]));
@@ -136,6 +139,27 @@ export function AnimeDetail({ animeId, builtAt, extras, trendingRank }: { animeI
                   </li>
                 ))}
               </ul>
+            </section>
+          )}
+
+          {characters && characters.characters.length > 0 && (
+            <section aria-labelledby="characters-heading" className="title-section">
+              <h2 id="characters-heading">Characters</h2>
+              <ul className="cast">
+                {characters.characters.map((c, i) => (
+                  <li key={`${c.name}-${i}`} className="cast-member">
+                    {c.image
+                      // eslint-disable-next-line @next/next/no-img-element -- AniList picture, hotlinked unchanged (docs/DATA_SOURCES.md)
+                      ? <img className="cast-photo" src={c.image} alt="" width={100} height={150} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                      : <span className="cast-photo cast-photo-empty" aria-hidden="true">{c.name.charAt(0)}</span>}
+                    <span className="cast-text">
+                      <span className="cast-character">{c.name}</span>
+                      {c.role === 'MAIN' ? <span className="role-main">Main</span> : <span className="cast-actor">Supporting</span>}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="meta section-source">Characters and pictures from <a href={`https://anilist.co/anime/${characters.anilistId}/characters`} rel="noopener noreferrer">AniList</a></p>
             </section>
           )}
 
