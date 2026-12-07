@@ -202,10 +202,10 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-dots button:focus-visible { outline-offset: -6px; border-radius: 999px; }
 /* A quiet square beside the actions: pinning is a preference, not the page's main action. */
 .hero-pin { aspect-ratio: 1; width: auto; padding: 0; color: var(--muted); }
-.hero-pin .icon { margin-left: 0; }
+.btn.hero-pin .icon { margin-left: 0; }
 .hero-pin:hover:not(:disabled) { color: var(--text); }
 .hero-pin:disabled { opacity: 0.5; cursor: default; }
-.hero-controls .btn .icon, .pin-toggle .icon { margin-left: 0; }
+.hero-controls .btn .icon, .btn.pin-toggle .icon { margin-left: 0; }
 .pin-toggle { gap: 0.45rem; }
 .pin-toggle[aria-pressed='true'] { border-color: var(--radar); background: rgb(79 224 204 / 0.12); color: var(--radar); }
 .pin-toggle:disabled { opacity: 0.5; cursor: default; }
@@ -213,9 +213,9 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-enter { animation: hero-in 0.55s var(--ease-out); }
 /* The current slide's poster as a dim, blurred wash behind the hero; strongest behind the art, gone before the text. */
 .hero-backdrop { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; pointer-events: none;
-  background: center 30% / cover no-repeat; filter: blur(40px) saturate(1.4) brightness(0.75); opacity: 0.85; transform: scale(1.1);
-  -webkit-mask-image: radial-gradient(ellipse 46% 50% at 66% 50%, #000 30%, transparent 100%);
-  mask-image: radial-gradient(ellipse 46% 50% at 66% 50%, #000 30%, transparent 100%); }
+  background: center 30% / cover no-repeat; filter: blur(12px) saturate(1.15) brightness(0.5); opacity: 0.9; transform: scale(1.04);
+  -webkit-mask-image: radial-gradient(ellipse 52% 50% at 68% 50%, #000 40%, transparent 100%);
+  mask-image: radial-gradient(ellipse 52% 50% at 68% 50%, #000 40%, transparent 100%); }
 .hero-backdrop-enter { animation: hero-bg-in 0.9s var(--ease-out); }
 @keyframes hero-bg-in { from { opacity: 0; } }
 @keyframes hero-in { from { opacity: 0.15; transform: translateY(8px); } }
