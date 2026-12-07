@@ -5,7 +5,7 @@
  */
 export function createLimiter(limit: number, windowMs: number, maxKeys = 10_000) {
   const hits = new Map<string, { start: number; count: number }>();
-  return function allow(key: string, now = Date.now()): boolean {
+  const allow = function allow(key: string, now = Date.now()): boolean {
     const entry = hits.get(key);
     if (!entry || now - entry.start >= windowMs) {
       if (hits.size >= maxKeys) {
@@ -18,4 +18,10 @@ export function createLimiter(limit: number, windowMs: number, maxKeys = 10_000)
     entry.count += 1;
     return entry.count <= limit;
   };
+  /** Whole seconds until this key's window resets (at least 1), so a blocked visitor can be told when to retry. */
+  const retryAfter = (key: string, now = Date.now()): number => {
+    const entry = hits.get(key);
+    return entry ? Math.max(1, Math.ceil((entry.start + windowMs - now) / 1000)) : 1;
+  };
+  return Object.assign(allow, { retryAfter });
 }

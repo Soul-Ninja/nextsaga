@@ -13,7 +13,7 @@ import { useSeed } from './SeedProvider';
 import { useHeroPin } from './useHeroPin';
 import { useViewer } from './useViewer';
 
-const ROTATE_MS = 7000;
+const ROTATE_MS = 20_000; // slow on purpose: the hero changes rarely enough to read, and pinning stops it
 
 // "Season 3 premiere" rather than "New season · Season 3 · Episode 1".
 const premiereLabel = (type: ReturnType<typeof releaseType>, e: ReleaseEvent) => {
@@ -32,12 +32,10 @@ const subscribeReduce = (onChange: () => void) => {
 };
 const useReducedMotion = () => useSyncExternalStore(subscribeReduce, () => window.matchMedia(REDUCE).matches, () => true);
 
-function Icon({ name }: { name: 'prev' | 'next' | 'pause' | 'play' | 'pin' }) {
+function Icon({ name }: { name: 'prev' | 'next' | 'pin' }) {
   const paths = {
     prev: <path d="m15 5-7 7 7 7" />,
     next: <path d="m9 5 7 7-7 7" />,
-    pause: <path d="M9 5v14M15 5v14" />,
-    play: <path d="M8 5.5v13l10.5-6.5z" />,
     pin: <path d="M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20" />,
   };
   return <svg className="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">{paths[name]}</svg>;
@@ -46,7 +44,7 @@ function Icon({ name }: { name: 'prev' | 'next' | 'pause' | 'play' | 'pin' }) {
 /**
  * The home-page hero: art, title, what kind of release it is, the countdown, the synopsis and the actions.
  * It shows the top upcoming premieres in turn (heroSlides), one every few seconds, unless the visitor prefers reduced
- * motion, pauses it, or is pointing at or focused inside it. A visitor can pin any title with an upcoming release to
+ * motion or is pointing at or focused inside it. A visitor can pin any title with an upcoming release to
  * stay here instead (kept in this browser only), and go back to the slideshow at any time.
  */
 export function Apex({ builtAt }: { builtAt: string }) {
@@ -55,7 +53,6 @@ export function Apex({ builtAt }: { builtAt: string }) {
   const { pin, ready, setPin } = useHeroPin();
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
-  const [stopped, setStopped] = useState(false);
   const [hovered, setHovered] = useState(false);
   const [focused, setFocused] = useState(false);
   const [moved, setMoved] = useState(false); // only animate slides the visitor (or the timer) moved to, not the first one
@@ -72,7 +69,7 @@ export function Apex({ builtAt }: { builtAt: string }) {
   const pinGone = pin !== null && !pinned; // the pinned title has nothing upcoming any more
   const count = pinned ? 1 : slides.length;
   const i = count > 0 ? index % count : 0;
-  const rotating = !pin && count > 1 && !stopped && !reduced;
+  const rotating = !pin && count > 1 && !reduced;
 
   useEffect(() => {
     if (!rotating || hovered || focused) return;
@@ -143,11 +140,6 @@ export function Apex({ builtAt }: { builtAt: string }) {
                   ))}
                 </ul>
                 <button type="button" className="hero-arrow" aria-label="Next title" onClick={() => go(i + 1)}><Icon name="next" /></button>
-                {!reduced && (
-                  <button type="button" className="hero-arrow" aria-label={stopped ? 'Play the slideshow' : 'Pause the slideshow'} onClick={() => setStopped(!stopped)}>
-                    <Icon name={stopped ? 'play' : 'pause'} />
-                  </button>
-                )}
               </div>
             )}
             <button type="button" className="btn hero-pin" disabled={!ready} onClick={() => pinTo(anime.id, 'button')}>

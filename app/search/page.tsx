@@ -1,6 +1,7 @@
 import type { Metadata } from 'next';
 import { headers } from 'next/headers';
 import { createLimiter } from '../../lib/rateLimit';
+import { RateLimited } from '../RateLimited';
 import { SearchResults } from './SearchResults';
 import { loadSearch } from '../../lib/data';
 import { SeedProvider } from '../SeedProvider';
@@ -22,12 +23,8 @@ export default async function SearchPage({ searchParams }: Props) {
   if (query.trim() && process.env.TMDB_TOKEN) {
     const ip = (await headers()).get('x-forwarded-for')?.split(',')[0]?.trim() || 'unknown';
     if (!allowSearch(ip)) {
-      return (
-        <main>
-          <h1>Search</h1>
-          <p role="alert">Too many searches in a short time. Please wait a minute and try again.</p>
-        </main>
-      );
+      const retry = new URLSearchParams({ q: query, ...(current > 1 && { page: String(current) }), ...(upcomingOnly && { view: 'upcoming' }) });
+      return <RateLimited retryAfter={allowSearch.retryAfter(ip)} retryHref={`/search?${retry}`} retryLabel="Search again" />;
     }
   }
   let result;

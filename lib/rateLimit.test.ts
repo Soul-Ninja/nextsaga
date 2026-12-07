@@ -9,6 +9,15 @@ describe('createLimiter', () => {
     expect(allow('a', 60_000)).toBe(true); // new window
   });
 
+  it('says how long until the window resets, never less than a second', () => {
+    const allow = createLimiter(1, 60_000);
+    allow('a', 10_000);
+    allow('a', 20_000);
+    expect(allow.retryAfter('a', 20_000)).toBe(50);
+    expect(allow.retryAfter('a', 69_999)).toBe(1);
+    expect(allow.retryAfter('unknown', 0)).toBe(1);
+  });
+
   it('keeps memory bounded under many keys', () => {
     const allow = createLimiter(1, 60_000, 3);
     for (const k of ['a', 'b', 'c', 'd', 'e']) expect(allow(k, 0)).toBe(true);
