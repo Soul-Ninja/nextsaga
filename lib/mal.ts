@@ -1,7 +1,8 @@
 import { getJson } from './http';
-import type { Seed, SourceEvidence } from './types';
+import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 
-// MyAnimeList is used only for each show's weekly broadcast slot in Japan (approved with limits, see docs/DATA_SOURCES.md).
+// MyAnimeList supplies each show's weekly broadcast slot in Japan and the announced dates of upcoming sequels; never
+// images (approved with limits, see docs/DATA_SOURCES.md).
 const API = 'https://api.myanimelist.net/v2';
 const FIELDS = 'alternative_titles,broadcast,status,media_type';
 const DAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'] as const;
@@ -59,7 +60,7 @@ export async function fetchMalShows(clientId: string, now = new Date().toISOStri
 }
 
 // Exact comparison after folding case, width and punctuation; no fuzzy matching, so a wrong show is never paired.
-const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+export const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
 /** The single MAL show sharing a title with these titles, or null when there is none or more than one. */
 export function matchShow(titles: string[], shows: MalShow[]): MalShow | null {
@@ -117,4 +118,119 @@ export function withBroadcastTimes(seed: Seed, shows: MalShow[], now = new Date(
     return { ...e, window: { precision: 'EXACT' as const, instantUtc: instant, timezone: 'Asia/Tokyo' }, expectedTime: true, evidenceIds: [...e.evidenceIds, id] };
   });
   return { ...seed, events, evidence: [...seed.evidence, ...evidence] };
+}
+
+// ---- Announced sequels ("… Season 2") from MAL's upcoming list, with only the date precision MAL gives.
+
+export interface MalUpcoming {
+  id: number;
+  titles: string[]; // the series' own titles, English first, with the "Season N" suffix removed
+  season: number;
+  window: ReleaseWindow;
+  listed: string; // how MAL states the start, for the evidence note
+}
+
+const SEQUEL = /\s*(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season)\s*$/i;
+const SEASON_END: Record<Season, string> = { WINTER: '03-31', SPRING: '06-30', SUMMER: '09-30', FALL: '12-31' };
+
+function malWindow(date: unknown, season: unknown): { window: ReleaseWindow; listed: string } | null {
+  const s = record(season) && Number.isInteger(season.year) && typeof season.season === 'string' &&
+    (SEASONS as readonly string[]).includes(season.season) ? { year: season.year as number, season: season.season.toUpperCase() as Season } : null;
+  const listedSeason = s ? `${s.season[0]}${s.season.slice(1).toLowerCase()} ${s.year}` : '';
+  if (typeof date === 'string') {
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date) && !Number.isNaN(Date.parse(`${date}T00:00Z`))) {
+      return { window: { precision: 'DAY', localDate: date, timezone: 'Asia/Tokyo' }, listed: date };
+    }
+    const m = /^(\d{4})-(\d{2})$/.exec(date);
+    if (m && Number(m[2]) >= 1 && Number(m[2]) <= 12) return { window: { precision: 'MONTH', year: Number(m[1]), month: Number(m[2]) }, listed: date };
+    if (/^\d{4}$/.test(date)) {
+      return s?.year === Number(date) ? { window: { precision: 'SEASON', ...s }, listed: listedSeason } : { window: { precision: 'YEAR', year: Number(date) }, listed: date };
+    }
+    if (date) return null; // a shape we do not understand: better nothing than a wrong date
+  }
+  return s ? { window: { precision: 'SEASON', ...s }, listed: listedSeason } : { window: { precision: 'TBA' }, listed: 'no date yet' };
+}
+
+// The last day a window could still be in the future; TBA never ends.
+function lastDay(w: ReleaseWindow): string | null {
+  switch (w.precision) {
+    case 'DAY': return w.localDate;
+    case 'MONTH': return `${w.year}-${String(w.month).padStart(2, '0')}-31`;
+    case 'SEASON': return `${w.year}-${SEASON_END[w.season]}`;
+    case 'YEAR': return `${w.year}-12-31`;
+    default: return null;
+  }
+}
+
+/** One entry of MAL's upcoming list -> an announced TV sequel, or null for anything else or anything already past. */
+export function parseMalUpcoming(node: unknown, now = new Date().toISOString()): MalUpcoming | null {
+  if (!record(node) || !Number.isSafeInteger(node.id) || (node.id as number) <= 0 || !text(node.title)) return null;
+  if (node.media_type !== 'tv' || node.status !== 'not_yet_aired') return null;
+  const alt = record(node.alternative_titles) ? node.alternative_titles : {};
+  let season = 0;
+  const titles: string[] = [];
+  for (const t of [alt.en, node.title, alt.ja].filter(text)) { // English first: the TMDB lookup searches with it
+    const m = SEQUEL.exec(t);
+    if (!m || m.index === 0) continue;
+    const n = Number(m[1] ?? m[2]);
+    if (season && n !== season) return null; // titles disagree about which season this is
+    season = n;
+    titles.push(t.slice(0, m.index));
+  }
+  const start = malWindow(node.start_date, node.start_season);
+  if (season < 2 || !start) return null;
+  const end = lastDay(start.window);
+  if (end && end < now.slice(0, 10)) return null; // MAL has not caught up: the date has passed
+  return { id: node.id as number, titles, season, ...start };
+}
+
+/** MAL's upcoming list, most popular first: one request per refresh. */
+export async function fetchMalUpcoming(clientId: string, now = new Date().toISOString(), fetchImpl: typeof fetch = fetch): Promise<MalUpcoming[]> {
+  const page = await getJson<unknown>('MAL /anime/ranking upcoming',
+    `${API}/anime/ranking?ranking_type=upcoming&limit=500&nsfw=false&fields=alternative_titles,start_date,start_season,status,media_type`,
+    { 'X-MAL-CLIENT-ID': clientId }, fetchImpl);
+  const found = new Map<number, MalUpcoming>();
+  for (const item of record(page) && Array.isArray(page.data) ? page.data : []) {
+    const sequel = parseMalUpcoming(record(item) ? item.node : null, now);
+    if (sequel && !found.has(sequel.id)) found.set(sequel.id, sequel);
+  }
+  return [...found.values()];
+}
+
+/** The announced sequel MAL lists for these titles (the earliest season when several are), or null. */
+export function matchUpcoming(titles: string[], upcoming: MalUpcoming[]): MalUpcoming | null {
+  const wanted = new Set(titles.map(fold).filter(Boolean));
+  const hits = upcoming.filter((u) => u.titles.some((t) => wanted.has(fold(t))));
+  return hits.reduce<MalUpcoming | null>((best, u) => (!best || u.season < best.season ? u : best), null);
+}
+
+/**
+ * Adds "Season N" announcements from MAL to TV titles that TMDB has no date for. TMDB's own date for that season
+ * (or a later one) always wins; a dateless TMDB "announced" entry is replaced by MAL's more specific one.
+ */
+export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = new Date().toISOString()): Seed {
+  const added: ReleaseEvent[] = [];
+  const evidence: SourceEvidence[] = [];
+  const replaced = new Set<string>();
+  for (const anime of seed.anime) {
+    if (anime.format === 'MOVIE') continue;
+    const sequel = matchUpcoming(Object.values(anime.titles), upcoming);
+    if (!sequel) continue;
+    const own = seed.events.filter((e) => e.animeId === anime.id);
+    if (own.some((e) => (e.season ?? 0) >= sequel.season)) continue;
+    own.filter((e) => e.window.precision === 'TBA' && e.season === undefined).forEach((e) => replaced.add(e.id));
+    const evidenceId = `ev-mal-upcoming-${sequel.id}`;
+    if (!evidence.some((x) => x.id === evidenceId) && !seed.evidence.some((x) => x.id === evidenceId)) {
+      evidence.push({
+        id: evidenceId, sourceName: 'MyAnimeList', url: `https://myanimelist.net/anime/${sequel.id}`,
+        claim: `Season ${sequel.season} listed as not yet aired, starting ${sequel.listed}`, observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
+      });
+    }
+    added.push({
+      id: `${anime.id}-s${sequel.season}-mal`, animeId: anime.id, kind: 'TV_BROADCAST', region: 'JP', season: sequel.season, episode: 1,
+      window: sequel.window, status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+    });
+  }
+  if (added.length === 0) return seed;
+  return { ...seed, events: [...seed.events.filter((e) => !replaced.has(e.id)), ...added], evidence: [...seed.evidence, ...evidence] };
 }

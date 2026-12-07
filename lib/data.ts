@@ -3,8 +3,8 @@ import { cache } from 'react';
 import { seed as fictionalSeed } from './seed';
 import { emptySnapshot, withHistory } from './history';
 import { historyEnabled, readSnapshot } from './historyStore';
-import { fetchMalShows, withBroadcastTimes } from './mal';
-import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
+import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcomingSeasons } from './mal';
+import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchTitleExtras, fetchTrending, type TitleExtras, type TrendingTitle } from './extras';
 import type { Seed } from './types';
@@ -13,21 +13,41 @@ import type { Seed } from './types';
  * The data every page renders: live TMDB data when TMDB_TOKEN is set (server only, never sent to browsers),
  * otherwise the labelled fictional sample. Cached per request; TMDB responses are cached for 6 hours.
  */
-// MAL only adds expected times; if it is missing or down, TMDB data is shown unchanged.
-const malShows = cache(async () => {
+// MAL adds expected times and announced sequels' dates; if it is missing or down, TMDB data is shown unchanged.
+const malData = cache(async () => {
   const clientId = process.env.MAL_CLIENT_ID;
   if (!clientId) return null;
-  try {
-    return await fetchMalShows(clientId);
-  } catch (error) {
-    console.warn('MAL: broadcast times skipped:', String(error));
-    return null;
-  }
+  const [shows, upcoming] = await Promise.all([
+    fetchMalShows(clientId).catch((error) => { console.warn('MAL: broadcast times skipped:', String(error)); return []; }),
+    fetchMalUpcoming(clientId).catch((error) => { console.warn('MAL: announced sequels skipped:', String(error)); return []; }),
+  ]);
+  return { shows, upcoming };
 });
 const withMal = async (seed: Seed): Promise<Seed> => {
-  const shows = await malShows();
-  return shows ? withBroadcastTimes(seed, shows) : seed;
+  const mal = await malData();
+  return mal ? withUpcomingSeasons(withBroadcastTimes(seed, mal.shows), mal.upcoming) : seed;
 };
+
+// shortcut: only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
+const SEQUEL_LOOKUPS = 40;
+/** Brings in series whose next season MAL lists but TMDB's upcoming feed misses (no date on TMDB yet). */
+async function withMalSequels(seed: Seed, token: string): Promise<Seed> {
+  const mal = await malData();
+  if (!mal?.upcoming.length) return seed;
+  const known = new Set(seed.anime.flatMap((a) => Object.values(a.titles).map(fold)));
+  const missing = mal.upcoming.filter((u) => !u.titles.some((t) => known.has(fold(t)))).slice(0, SEQUEL_LOOKUPS);
+  const found = (await inBatches(missing, 4, (u) => findTmdbSeries(token, u.titles))).filter((s): s is Seed => s !== null);
+  const ids = new Set(seed.anime.map((a) => a.id));
+  const anime = found.flatMap((s) => s.anime).filter((a) => !ids.has(a.id) && ids.add(a.id));
+  const added = new Set(anime.map((a) => a.id));
+  const evidenceIds = new Set(seed.evidence.map((e) => e.id));
+  return {
+    ...seed,
+    anime: [...seed.anime, ...anime],
+    events: [...seed.events, ...found.flatMap((s) => s.events).filter((e) => added.has(e.animeId))],
+    evidence: [...seed.evidence, ...found.flatMap((s) => s.evidence).filter((e) => !evidenceIds.has(e.id) && evidenceIds.add(e.id))],
+  };
+}
 
 // Recorded date changes, written by the cron route. Read at most once per 6 hours so visitors never touch Blob
 // (going over Blob's Hobby limits blocks it for 30 days); any Blob problem just means no history is shown.
@@ -45,9 +65,9 @@ const storedHistory = unstable_cache(async () => {
 // ("the last successfully generated data will continue to be served"), so an outage never blanks the site.
 // The token is read inside, not passed in: arguments become part of the stored cache key.
 const liveSeed = unstable_cache(
-  async () => withHistory(await withMal(await fetchTmdbSeed(process.env.TMDB_TOKEN!)), await storedHistory()),
+  async () => withHistory(await withMal(await withMalSequels(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!)), await storedHistory()),
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v4'], // v4: anime.tags
+  ['live-seed-v5'], // v5: MAL announced sequels
   { revalidate: 6 * 3600 },
 );
 

@@ -3,6 +3,7 @@ import { getJson } from './http';
 import { seedProblems } from './validate';
 import { isPosterPath } from './poster';
 import { animeTags } from './genres';
+import { fold } from './mal';
 
 // TMDB is a general film/TV database: episode dates come without times, so events are DAY precision at best.
 const API = 'https://api.themoviedb.org/3';
@@ -72,6 +73,20 @@ export async function searchTmdb(token: string, query: string, page = 1, fetchIm
     events: details.flatMap((s) => s?.events ?? []), evidence: details.flatMap((s) => s?.evidence ?? []),
   };
   return { seed, page: current, hasMore: responses.some((r) => r.hasMore), incomplete: details.some((s) => !s || s.anime.length === 0) };
+}
+
+/**
+ * The one TMDB anime series titled exactly like these titles (the series MAL lists a new season for), loaded like
+ * any title; null when there is none or more than one. One search plus one detail request.
+ */
+export async function findTmdbSeries(token: string, titles: string[], fetchImpl: Fetch = fetch): Promise<Seed | null> {
+  const wanted = new Set(titles.map(fold).filter(Boolean));
+  if (!titles[0] || wanted.size === 0) return null;
+  const params = new URLSearchParams({ query: titles[0].slice(0, 100), include_adult: 'false', language: 'en-US' });
+  const data = await tmdbGet<unknown>(`/search/tv?${params}`, token, fetchImpl);
+  const hits = (record(data) && Array.isArray(data.results) ? data.results : [])
+    .filter((r) => isAnime(r) && positiveId(r.id) && [r.name, r.original_name].some((t) => nonEmpty(t) && wanted.has(fold(t))));
+  return hits.length === 1 ? fetchTmdbTitle(token, `tmdb-tv-${hits[0]!.id}`, new Date().toISOString(), fetchImpl) : null;
 }
 
 /** Resolve a public ID even when a title was not present at build time or in the upcoming selection. */
@@ -231,7 +246,7 @@ export function tmdbGet<T>(path: string, token: string, fetchImpl: Fetch = fetch
 
 // Requests run in small batches so one refresh (~150 calls) stays far below TMDB's ~40 per second.
 // A single failed detail call drops that title (logged) instead of failing the whole refresh.
-async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<Array<R | null>> {
+export async function inBatches<T, R>(items: T[], size: number, fn: (item: T) => Promise<R>): Promise<Array<R | null>> {
   const out: Array<R | null> = [];
   for (let i = 0; i < items.length; i += size) {
     const settled = await Promise.allSettled(items.slice(i, i + size).map(fn));

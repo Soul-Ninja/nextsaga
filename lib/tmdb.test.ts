@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity } from './tmdb';
+import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity } from './tmdb';
 import { seedProblems } from './validate';
 import { posterUrl } from './poster';
 
@@ -289,5 +289,17 @@ describe('popularity', () => {
   it('keeps TMDB’s popularity score and drops anything that is not a non-negative number', () => {
     expect(mapTv(tv({ popularity: 12.5 }), NOW)!.anime.popularity).toBe(12.5);
     for (const popularity of [-1, Number.NaN, '5', null]) expect(mapTv(tv({ popularity }), NOW)!.anime.popularity).toBeUndefined();
+  });
+});
+
+describe('findTmdbSeries', () => {
+  const result = (id: number, name: string) => ({ id, name, original_name: name, original_language: 'ja', genre_ids: [16] });
+  const search = (results: object[]) => vi.fn(async () => new Response(JSON.stringify({ results })));
+  it('returns nothing, after one search, when no title matches exactly or two do', async () => {
+    for (const results of [[result(1, 'Example Warriors Zero')], [result(1, 'Example Warriors'), result(2, 'Example Warriors')]]) {
+      const fetchImpl = search(results);
+      expect(await findTmdbSeries('t', ['Example Warriors'], fetchImpl as unknown as typeof fetch)).toBeNull();
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+    }
   });
 });
