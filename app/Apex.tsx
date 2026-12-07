@@ -36,7 +36,7 @@ function Icon({ name }: { name: 'prev' | 'next' | 'pin' }) {
   const paths = {
     prev: <path d="m15 5-7 7 7 7" />,
     next: <path d="m9 5 7 7-7 7" />,
-    pin: <path d="M9 4h6l-1 6 3.5 3.5h-11L10 10zM12 13.5V20" />,
+    pin: <><path d="M12 17v5" /><path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z" /></>,
   };
   return <svg className="icon" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false">{paths[name]}</svg>;
 }
@@ -103,6 +103,13 @@ export function Apex({ builtAt }: { builtAt: string }) {
       onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)}
       onFocus={() => setFocused(true)} onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setFocused(false); }}
     >
+      {/* The slide's own poster, blurred into the background; the same w780 file as the art, so no extra download. */}
+      {isPosterPath(anime.posterPath) && (
+        <div
+          key={`bg-${anime.id}`} className={['hero-backdrop', moved && 'hero-backdrop-enter'].filter(Boolean).join(' ')} aria-hidden="true"
+          style={{ backgroundImage: `url(${posterUrl(anime.posterPath, 'w780')})` }}
+        />
+      )}
       <div key={`art-${anime.id}`} className={['hero-art', enter].filter(Boolean).join(' ')}><Poster anime={anime} size="w780" title={title} eager /></div>
       <div
         key={`copy-${anime.id}`} className={['hero-copy', enter].filter(Boolean).join(' ')}

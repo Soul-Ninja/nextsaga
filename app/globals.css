@@ -163,7 +163,10 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-copy { display: grid; gap: 0.75rem; justify-items: start; min-width: 0; }
 .hero-title { font-size: clamp(2.4rem, 6.5vw, 5rem); line-height: 0.92; letter-spacing: 0; overflow-wrap: anywhere; }
 .hero-title a { color: var(--text); text-decoration: none; }
-.hero-title a:hover { text-decoration: underline; text-decoration-thickness: 2px; }
+/* No underline under display type: the link answers hover by easing back, and keeps a clear ring for the keyboard. */
+.hero-title a { transition: opacity 0.2s var(--ease-out); }
+.hero-title a:hover { opacity: 0.72; }
+.hero-title a:focus-visible { outline-offset: 6px; border-radius: 4px; }
 .hero-facts { color: var(--muted); font-weight: 600; }
 /* The countdown: big condensed digits, small labels under them, dim colons between, no box around it. Digits are
    sized to the column (container units), so three-digit days never run into the poster. */
@@ -198,7 +201,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-dots button[aria-current]::before { width: 20px; background: var(--text); }
 .hero-dots button:focus-visible { outline-offset: -6px; border-radius: 999px; }
 /* A quiet square beside the actions: pinning is a preference, not the page's main action. */
-.hero-pin { width: 44px; padding: 0; justify-content: center; color: var(--muted); }
+.hero-pin { aspect-ratio: 1; width: auto; padding: 0; color: var(--muted); }
+.hero-pin .icon { margin-left: 0; }
 .hero-pin:hover:not(:disabled) { color: var(--text); }
 .hero-pin:disabled { opacity: 0.5; cursor: default; }
 .hero-controls .btn .icon, .pin-toggle .icon { margin-left: 0; }
@@ -207,6 +211,13 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .pin-toggle:disabled { opacity: 0.5; cursor: default; }
 .hero-pin-note { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-weight: 600; }
 .hero-enter { animation: hero-in 0.55s var(--ease-out); }
+/* The current slide's poster as a dim, blurred wash behind the hero; strongest behind the art, gone before the text. */
+.hero-backdrop { position: absolute; inset: 0 calc(-1 * var(--gutter)); z-index: -2; pointer-events: none;
+  background: center 30% / cover no-repeat; filter: blur(40px) saturate(1.4) brightness(0.75); opacity: 0.85; transform: scale(1.1);
+  -webkit-mask-image: radial-gradient(ellipse 46% 50% at 66% 50%, #000 30%, transparent 100%);
+  mask-image: radial-gradient(ellipse 46% 50% at 66% 50%, #000 30%, transparent 100%); }
+.hero-backdrop-enter { animation: hero-bg-in 0.9s var(--ease-out); }
+@keyframes hero-bg-in { from { opacity: 0; } }
 @keyframes hero-in { from { opacity: 0.15; transform: translateY(8px); } }
 @keyframes dusk-rule { from { transform: scaleX(0.08); } to { transform: scaleX(1); } }
 @media (max-width: 40rem) {
@@ -215,6 +226,7 @@ input[type='search']:focus-visible { outline-offset: -1px; }
   .hero-art { grid-column: 1; grid-row: 1 / span 2; }
   .hero-controls { grid-row: auto; gap: 0.5rem; }
   .hero-art .poster-empty { font-size: 3rem; }
+  .hero-backdrop { -webkit-mask-image: radial-gradient(ellipse 60% 45% at 40% 45%, #000 15%, transparent 100%); mask-image: radial-gradient(ellipse 60% 45% at 40% 45%, #000 15%, transparent 100%); }
   .hero-copy { display: contents; }
   .hero-copy > * { grid-column: 1 / -1; }
   .hero-copy > .hero-title, .hero-copy > .hero-facts { grid-column: 2; }
@@ -483,8 +495,8 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 .prose ul { padding-left: 1.25rem; display: grid; gap: 0.35rem; }
 
 @media (prefers-reduced-motion: reduce) {
-  .cd::after, .cd-digits, .hero-enter { animation: none; }
-  .tile-link .poster, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .hero-dots button::before, .github-star .star, .header-star, .header-star .star { transition: none; }
+  .cd::after, .cd-digits, .hero-enter, .hero-backdrop-enter { animation: none; }
+  .tile-link .poster, .hero-title a, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .hero-dots button::before, .github-star .star, .header-star, .header-star .star { transition: none; }
   .tile-link:hover .poster { transform: none; }
 }
 
