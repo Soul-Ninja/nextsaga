@@ -4,6 +4,7 @@ import { notFound } from 'next/navigation';
 import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
 import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
 import type { SeasonDetail } from '../../../../../lib/extras';
+import { stillUrl } from '../../../../../lib/poster';
 import { tmdbIdentity } from '../../../../../lib/tmdb';
 import type { Anime } from '../../../../../lib/types';
 import { calendarDate, titleOf } from '../../../../../lib/universe';
@@ -147,6 +148,10 @@ export default async function SeasonPage({ params }: Props) {
           {view.episodes.map((e) => (
             <li key={e.number}>
               <span className="ep-number" aria-hidden="true">{e.number}</span>
+              {e.stillPath
+                // eslint-disable-next-line @next/next/no-img-element -- TMDB still, hotlinked unchanged (docs/DATA_SOURCES.md)
+                ? <img className="ep-still" src={stillUrl(e.stillPath)} alt="" width={300} height={169} loading="lazy" decoding="async" referrerPolicy="no-referrer" />
+                : <span className="ep-still ep-still-empty" aria-hidden="true" />}
               <div className="ep-body">
                 <h2 className="ep-name"><span className="sr-only">Episode {e.number}: </span>{e.name}</h2>
                 <p className="ep-facts">
@@ -160,7 +165,7 @@ export default async function SeasonPage({ params }: Props) {
         </ol>
       )}
 
-      <p className="meta title-source">{view.source} · Last checked {calendarDate(view.checkedAt.slice(0, 10))}</p>
+      <p className="meta title-source">{view.source}{view.episodes.some((e) => e.stillPath) && '; episode images from TMDB'} · Last checked {calendarDate(view.checkedAt.slice(0, 10))}</p>
     </main>
   );
 }

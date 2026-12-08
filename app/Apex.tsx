@@ -17,7 +17,7 @@ const ROTATE_MS = 20_000; // slow on purpose: the hero changes rarely enough to 
 
 // "Season 3 premiere" rather than "New season · Season 3 · Episode 1".
 const premiereLabel = (type: ReturnType<typeof releaseType>, e: ReleaseEvent) => {
-  if (type === 'NEW_SEASON') return `Season ${e.season} premiere`;
+  if (type === 'NEW_SEASON') return e.season !== undefined ? `Season ${e.season} premiere` : `${e.seasonName ?? 'New season'} premiere`;
   if (type === 'NEW_SERIES') return 'Series premiere';
   if (type === 'MOVIE') return RELEASE_TYPE_LABEL.MOVIE;
   return [e.season !== undefined && `Season ${e.season}`, e.episode !== undefined && `Episode ${e.episode}`].filter(Boolean).join(' · ');

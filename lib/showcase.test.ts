@@ -34,6 +34,16 @@ describe('pickFeatured', () => {
   it('returns null with nothing upcoming', () => {
     expect(pickFeatured({ ...seed, apexEventId: undefined, events: [] }, NOW)).toBeNull();
   });
+
+  it('features only premieres that can count down when any can', () => {
+    const s = copy();
+    s.apexEventId = undefined;
+    s.anime.find((a) => a.id === 'a-orchard-2')!.popularity = 99; // Fall 2027: no countdown
+    s.anime.find((a) => a.id === 'a-lantern')!.popularity = 1;
+    s.events.find((e) => e.id === 'e-lantern-ep1-jp')!.window = { precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' };
+    expect(pickFeatured(s, NOW)!.item.anime.id).toBe('a-lantern');
+    expect(heroSlides(s, NOW).map((h) => h.anime.id)).toEqual(['a-lantern']);
+  });
 });
 
 describe('heroSlides', () => {

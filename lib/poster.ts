@@ -14,3 +14,5 @@ export const posterUrl = (path: string, size: PosterSize) => `https://image.tmdb
 export type BackdropSize = 'w780' | 'w1280';
 export const backdropUrl = (path: string, size: BackdropSize) => `https://image.tmdb.org/t/p/${size}${path}`;
 export const profileUrl = (path: string) => `https://image.tmdb.org/t/p/w185${path}`;
+// Episode stills too (owner-requested 2026-12-09), at TMDB's 300 px still size.
+export const stillUrl = (path: string) => `https://image.tmdb.org/t/p/w300${path}`;

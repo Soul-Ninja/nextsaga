@@ -1,3 +1,4 @@
+import { countdownTarget } from './countdown';
 import { tagsOf } from './genres';
 import { localDate } from './radar';
 import type { ReleaseEvent, Seed } from './types';
@@ -45,9 +46,16 @@ export function pickFeatured(seed: Seed, now: string): Featured | null {
     const still = upcomingFor({ ...seed, events: [pick] }, [pick.animeId], now)[0]?.next;
     if (item && still) return { item: { ...item, next: pick }, reason: 'EDITORIAL' };
   }
-  const best = heroOrder(anticipated(items))[0];
+  const best = heroOrder(timed(anticipated(items)))[0];
   return best ? { item: best, reason: 'POPULARITY' } : null;
 }
+
+// The hero runs a live countdown, so it features premieres with an exact time or a known day; a year, season or
+// "TBA" cannot count down. Only when no premiere has one does it fall back to the rest.
+const timed = (items: Highlight[]) => {
+  const withClock = items.filter((h) => countdownTarget(h.next) !== null);
+  return withClock.length > 0 ? withClock : items;
+};
 
 // Titles with art first, then those with at least a window; a stable sort keeps popularity order within each.
 const heroScore = (h: Highlight) => (h.anime.posterPath ? 2 : 0) + (h.next.window.precision !== 'TBA' ? 1 : 0);
@@ -59,7 +67,7 @@ export const HERO_SLIDES = 5;
 export function heroSlides(seed: Seed, now: string, size = HERO_SLIDES): Highlight[] {
   const first = pickFeatured(seed, now);
   if (!first) return [];
-  const rest = heroOrder(anticipated(upcomingHighlights(seed, now))).filter((h) => h.anime.id !== first.item.anime.id);
+  const rest = heroOrder(timed(anticipated(upcomingHighlights(seed, now)))).filter((h) => h.anime.id !== first.item.anime.id);
   return [first.item, ...rest].slice(0, size);
 }
 

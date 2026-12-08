@@ -207,8 +207,14 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
         </div>
 
         <aside className="title-aside" aria-label="About this title">
-          {(staff.length > 0 || (anime.studios?.length ?? 0) > 0) && (
+          {(staff.length > 0 || (anime.studios?.length ?? 0) > 0 || extras?.rating) && (
             <dl className="facts">
+              {extras?.rating && (
+                <div>
+                  <dt>TMDB user score</dt>
+                  <dd><span className="rating">{extras.rating.average.toFixed(1)}</span> / 10 <span className="rating-count">from {new Intl.NumberFormat('en-US').format(extras.rating.count)} ratings</span></dd>
+                </div>
+              )}
               {staff.map((s) => (
                 <div key={s.role}><dt>{s.role}</dt><dd>{s.names.join(', ')}</dd></div>
               ))}

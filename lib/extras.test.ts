@@ -197,3 +197,19 @@ describe('fetchSeason', () => {
     expect(never).not.toHaveBeenCalled();
   });
 });
+
+describe('stills and ratings', () => {
+  it('keeps a TMDB still path and rejects anything else', () => {
+    const season = parseSeason({ season_number: 1, episodes: [
+      { episode_number: 1, name: 'One', still_path: '/still1.jpg' },
+      { episode_number: 2, name: 'Two', still_path: 'https://evil.example/x.jpg' },
+    ] });
+    expect(season?.episodes.map((e) => e.stillPath)).toEqual(['/still1.jpg', undefined]);
+  });
+  it('shows TMDB’s score only from 20 ratings up, rounded to one decimal', () => {
+    expect(parseExtras({ vote_average: 8.123, vote_count: 539 }, 'tv').rating).toEqual({ average: 8.1, count: 539 });
+    expect(parseExtras({ vote_average: 9.5, vote_count: 19 }, 'tv').rating).toBeUndefined();
+    expect(parseExtras({ vote_average: 0, vote_count: 500 }, 'tv').rating).toBeUndefined();
+    expect(parseExtras({ vote_average: '9', vote_count: 500 }, 'tv').rating).toBeUndefined();
+  });
+});
