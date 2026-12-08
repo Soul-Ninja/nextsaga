@@ -650,3 +650,57 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
   .ov-sky span, .ov-spill span { animation: none; }
   .ov-scan { display: none; }
 }
+
+/* ---- Loading skeletons: shaped like the page that is coming, shown in place of the page being left while the site
+   moves to another (NavSkeleton). Hidden for the first 150 ms so fast navigations never flash them; one slow sweep of
+   light, and none under reduced motion. The 150 ms wait is in NavSkeleton. */
+html[data-navigating] body > main { display: none; }
+.skeleton-shell { max-width: var(--wide); margin: 0 auto; padding: 1rem var(--gutter); min-height: 70vh; }
+.skeleton-page { animation: skel-in 0.3s var(--ease-out) both; }
+@keyframes skel-in { from { opacity: 0; } }
+.skel { display: block; border-radius: 6px; background: linear-gradient(100deg, var(--raised) 35%, #23232b 50%, var(--raised) 65%) 100% 0 / 300% 100%;
+  animation: skel-sweep 1.8s ease-in-out infinite; }
+@keyframes skel-sweep { to { background-position: 0 0; } }
+.sk-stack { display: grid; gap: 0.8rem; align-content: start; min-width: 0; }
+.sk-title { height: clamp(2.4rem, 6vw, 4.2rem); width: 80%; }
+.sk-line { height: 1rem; }
+.sk-w40 { width: 40%; } .sk-w60 { width: 60%; } .sk-w70 { width: 70%; }
+.sk-clock { height: clamp(3.5rem, 9vw, 6rem); width: min(100%, 30rem); margin-block: 0.5rem; }
+.sk-buttons { display: flex; gap: 0.75rem; margin-top: 0.5rem; }
+.sk-button { width: 8rem; height: 44px; border-radius: 8px; }
+.sk-poster { width: 100%; aspect-ratio: 2 / 3; }
+.sk-hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(14rem, 20rem); gap: clamp(1.5rem, 5vw, 4.5rem); align-items: center; padding: clamp(1.25rem, 4vw, 3rem) 0; }
+.sk-heading { height: 1.5rem; width: 12rem; margin-bottom: 1rem; }
+.sk-rail-section { margin-block: clamp(2rem, 5vw, 3.5rem); }
+.sk-rail { display: grid; grid-auto-flow: column; grid-auto-columns: clamp(8.5rem, 36vw, 11rem); gap: 1.1rem; overflow: hidden; }
+.sk-rows { list-style: none; padding: 0; margin: 1.5rem 0 0; }
+.sk-rows li { display: grid; grid-template-columns: 4rem minmax(0, 1fr); gap: 1rem; align-items: center; padding: 0.9rem 0; border-bottom: 1px solid var(--line); }
+.sk-thumb { width: 4rem; aspect-ratio: 2 / 3; }
+.sk-banner { height: clamp(10rem, 28vw, 20rem); margin-top: 1rem; border-radius: 10px; }
+.sk-title-head { display: grid; grid-template-columns: clamp(7.5rem, 22vw, 14rem) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2rem); margin-top: -4rem; padding-inline: clamp(0rem, 2vw, 1.5rem); align-items: end; }
+@media (max-width: 40rem) {
+  .sk-hero { grid-template-columns: 7.5rem minmax(0, 1fr); }
+  .sk-hero-art { grid-row: 1; }
+  .sk-title-head { margin-top: 1rem; align-items: start; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .skeleton-page, .skel { animation: none; }
+  .skel { background: var(--raised); }
+}
+
+/* Privacy and terms: reading pages at a comfortable measure. */
+.prose-page h2 { margin-top: 2.25rem; }
+.prose-page li + li { margin-top: 0.4rem; }
+
+/* The one-time privacy notice: a quiet bar at the bottom, never covering the whole page or trapping focus. */
+.notice { position: fixed; z-index: 20; inset: auto 1rem 1rem; max-width: 40rem; margin-inline: auto; display: flex; align-items: center; gap: 0.75rem 1rem;
+  padding: 0.75rem 0.75rem 0.75rem 1.1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--raised);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.7); animation: notice-in 0.4s var(--ease-out) both; }
+.notice p { margin: 0; color: var(--muted); font-size: 0.95rem; }
+.notice a { color: var(--text); text-underline-offset: 3px; }
+.notice .btn { flex: none; margin-left: auto; }
+@keyframes notice-in { from { opacity: 0; transform: translateY(12px); } }
+@media (max-width: 40rem) {
+  .notice { inset: auto 0.5rem calc(0.5rem + env(safe-area-inset-bottom)); flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { .notice { animation: none; } }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { CORRECTIONS_URL } from '../../lib/site';
 import { loadSeed } from '../../lib/data';
 
@@ -50,11 +51,7 @@ export default async function AboutPage() {
       </ul>
 
       <h2 id="privacy">Privacy</h2>
-      <ul>
-        <li>There are no accounts, cookies, ads or analytics.</li>
-        <li>Your followed list and public title labels are stored only in this browser (local storage). The followed list is not sent to a server. Opening a title requests its public details; clearing this site’s data removes your follows.</li>
-        <li>Searches are part of the page address and are not stored by Nextsaga.</li>
-      </ul>
+      <p>No accounts, cookies, ads or tracking; your follows stay in this browser. The <Link href="/privacy">privacy page</Link> has the details, and the <Link href="/terms">terms of use</Link> are short.</p>
 
       <h2 id="corrections">Report a correction</h2>
       <p>Spotted a wrong date, time or source? <a href={CORRECTIONS_URL} rel="noopener noreferrer">Report it here</a>, with a link to the source if you have one.</p>

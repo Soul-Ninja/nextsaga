@@ -7,6 +7,8 @@ import { loadCatalogCount, loadSeed } from '../lib/data';
 import { CORRECTIONS_URL, SITE_URL } from '../lib/site';
 import { GitHubStar } from './GitHubStar';
 import { MainNav } from './MainNav';
+import { NavSkeleton } from './NavSkeleton';
+import { PrivacyNotice } from './PrivacyNotice';
 import { SeedProvider } from './SeedProvider';
 import { Mark, Wordmark } from './Wordmark';
 import './globals.css';
@@ -21,6 +23,9 @@ export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: 'Nextsaga',
   description: 'Upcoming anime broadcasts and releases in your local time.',
+  // How shared links look on social sites and chat apps; pages add their own title.
+  openGraph: { siteName: 'Nextsaga', type: 'website', locale: 'en_US' },
+  twitter: { card: 'summary' },
 };
 
 // The browser chrome on phones matches the black frame.
@@ -52,6 +57,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           </p>
         )}
         {seed.unavailable && <p role="status" className="banner">The upcoming schedule could not be loaded. Search is still available; reload to retry the schedule.</p>}
+        <NavSkeleton />
         <SeedProvider seed={seed}>{children}</SeedProvider>
         <footer className="site-footer">
           <div className="footer-grid">
@@ -65,7 +71,8 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <ul>
                 <li><Link href="/about#method">How dates work</Link></li>
                 <li><Link href="/about#data">Data sources</Link></li>
-                <li><Link href="/about#privacy">Privacy</Link></li>
+                <li><Link href="/privacy">Privacy</Link></li>
+                <li><Link href="/terms">Terms of use</Link></li>
               </ul>
             </nav>
             <nav aria-labelledby="footer-help" className="footer-col">
@@ -114,6 +121,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             </div>
           )}
         </footer>
+        <PrivacyNotice />
       </body>
     </html>
   );

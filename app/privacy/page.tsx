@@ -1,0 +1,40 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { CORRECTIONS_URL } from '../../lib/site';
+
+export const metadata: Metadata = {
+  title: 'Privacy · Nextsaga',
+  description: 'Nextsaga has no accounts, cookies, ads or tracking. What stays in your browser, and what other sites see.',
+};
+
+// Every statement here must stay true of the code: update it in the same change as anything it describes.
+export default function PrivacyPage() {
+  return (
+    <main className="prose-page">
+      <h1>Privacy</h1>
+      <p className="meta">Last updated December 9, 2026</p>
+      <p>Nextsaga does not collect anything about you. There are no accounts, cookies, ads, analytics or tracking.</p>
+
+      <h2>What stays in your browser</h2>
+      <p>A few things are saved in this browser’s local storage so the site remembers them. They never leave your device and are never sent to us:</p>
+      <ul>
+        <li>the titles you follow, and their names, so My Universe works;</li>
+        <li>the title you pinned to the top of the home page, if any;</li>
+        <li>that you closed the privacy notice.</li>
+      </ul>
+      <p>Clearing this site’s data in your browser settings removes all of them. Nothing else is stored.</p>
+
+      <h2>What other services see</h2>
+      <ul>
+        <li><strong>Hosting.</strong> Nextsaga runs on <a href="https://vercel.com/legal/privacy-policy" rel="noopener noreferrer">Vercel</a>, which receives each request, including your IP address, to deliver pages and to limit visitors who send too many requests too quickly. We do not use this to identify or follow anyone.</li>
+        <li><strong>Pictures.</strong> Posters, banners, photos and episode images load straight from TMDB’s and AniList’s image servers, so those servers see a request from your browser, as with any picture on the web. Your browser does not tell them which Nextsaga page you are on.</li>
+        <li><strong>Trailers and official sites.</strong> These are plain links. YouTube or the studio’s site is contacted only if you choose to open one, and their own privacy policies then apply.</li>
+        <li><strong>Search.</strong> What you search for is part of the page address. We do not store it.</li>
+        <li><strong>Corrections.</strong> Reports go to <a href={CORRECTIONS_URL} rel="noopener noreferrer">GitHub</a>, where they are public and GitHub’s privacy policy applies.</li>
+      </ul>
+
+      <h2>Changes</h2>
+      <p>If any of this changes, this page will say so first, with a new date at the top. See also the <Link href="/terms">terms of use</Link>.</p>
+    </main>
+  );
+}
