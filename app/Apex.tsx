@@ -47,7 +47,7 @@ function Icon({ name }: { name: 'prev' | 'next' | 'pin' }) {
  * motion or is pointing at or focused inside it. A visitor can pin any title with an upcoming release to
  * stay here instead (kept in this browser only), and go back to the slideshow at any time.
  */
-export function Apex({ builtAt }: { builtAt: string }) {
+export function Apex({ builtAt, trending }: { builtAt: string; trending: string[] }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   const { pin, ready, setPin } = useHeroPin();
@@ -64,7 +64,7 @@ export function Apex({ builtAt }: { builtAt: string }) {
     requestAnimationFrame(() => hero.current?.querySelector<HTMLElement>(focus)?.focus());
   };
 
-  const slides = heroSlides(seed, view.now);
+  const slides = heroSlides(seed, view.now, trending);
   const pinned = pin ? pinnedHighlight(seed, view.now, pin) : null;
   const pinGone = pin !== null && !pinned; // the pinned title has nothing upcoming any more
   const count = pinned ? 1 : slides.length;

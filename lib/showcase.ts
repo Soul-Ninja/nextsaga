@@ -35,10 +35,10 @@ export function anticipated(items: Highlight[]): Highlight[] {
 export interface Featured { item: Highlight; reason: 'EDITORIAL' | 'POPULARITY' }
 
 /**
- * The home-page hero. An editor's pick wins while it is still upcoming; otherwise the most popular premiere
- * that has art and at least a release window, so the hero can show a date instead of "TBA" when possible.
+ * The home-page hero. An editor's pick wins while it is still upcoming; otherwise the most popular title in the hero
+ * pool (heroPool), preferring one with art.
  */
-export function pickFeatured(seed: Seed, now: string): Featured | null {
+export function pickFeatured(seed: Seed, now: string, trending: string[] = []): Featured | null {
   const items = upcomingHighlights(seed, now);
   const pick = seed.apexEventId && seed.events.find((e) => e.id === seed.apexEventId);
   if (pick) {
@@ -46,16 +46,36 @@ export function pickFeatured(seed: Seed, now: string): Featured | null {
     const still = upcomingFor({ ...seed, events: [pick] }, [pick.animeId], now)[0]?.next;
     if (item && still) return { item: { ...item, next: pick }, reason: 'EDITORIAL' };
   }
-  const best = heroOrder(timed(anticipated(items)))[0];
+  const best = heroOrder(heroPool(items, now, trending))[0];
   return best ? { item: best, reason: 'POPULARITY' } : null;
 }
 
-// The hero runs a live countdown, so it features premieres with an exact time or a known day; a year, season or
-// "TBA" cannot count down. Only when no premiere has one does it fall back to the rest.
-const timed = (items: Highlight[]) => {
-  const withClock = items.filter((h) => countdownTarget(h.next) !== null);
-  return withClock.length > 0 ? withClock : items;
-};
+// shortcut: an airing show's next episode joins the hero only within a week, so it always counts down to something soon.
+const EPISODE_WINDOW_MS = 7 * 86_400_000;
+
+/**
+ * Who can be in the hero: anything upcoming with a running countdown (an exact time or a known day), so a year,
+ * season or "TBA" never shows. That is premieres, new seasons and dated films, plus the next episode of a show in this
+ * week's trending list (`trending`, anime IDs in rank order) when it airs within a week; long-running shows that are
+ * merely popular stay out. Each kind is ordered trending first (rank order), then by TMDB's popularity score, and the
+ * two alternate. Only when nothing has a countdown does it fall back to the premieres.
+ */
+function heroPool(items: Highlight[], now: string, trending: string[]): Highlight[] {
+  const soon = Date.parse(now) + EPISODE_WINDOW_MS;
+  const rank = new Map(trending.map((id, i) => [id, i]));
+  const pool = items.filter((h) => {
+    const target = countdownTarget(h.next);
+    return target !== null && (releaseType(h) !== null || (rank.has(h.anime.id) && Date.parse(target.startUtc) <= soon));
+  });
+  if (pool.length === 0) return anticipated(items);
+  const order = (h: Highlight) => rank.get(h.anime.id) ?? trending.length;
+  pool.sort((a, b) => order(a) - order(b) || (b.anime.popularity ?? -1) - (a.anime.popularity ?? -1) || start(a).localeCompare(start(b)));
+  // Alternate airing shows and premieres/films, so neither fills the whole slideshow.
+  const airing = pool.filter((h) => releaseType(h) === null);
+  const premieres = pool.filter((h) => releaseType(h) !== null);
+  return Array.from({ length: Math.max(airing.length, premieres.length) }, (_, i) => [airing[i], premieres[i]])
+    .flat().filter((h): h is Highlight => h !== undefined);
+}
 
 // Titles with art first, then those with at least a window; a stable sort keeps popularity order within each.
 const heroScore = (h: Highlight) => (h.anime.posterPath ? 2 : 0) + (h.next.window.precision !== 'TBA' ? 1 : 0);
@@ -63,11 +83,11 @@ const heroOrder = (items: Highlight[]) => [...items].sort((a, b) => heroScore(b)
 
 export const HERO_SLIDES = 5;
 
-/** The hero slideshow: the featured title (pickFeatured) first, then the next best premieres in the same order. */
-export function heroSlides(seed: Seed, now: string, size = HERO_SLIDES): Highlight[] {
-  const first = pickFeatured(seed, now);
+/** The hero slideshow: the featured title (pickFeatured) first, then the next best of the hero pool in the same order. */
+export function heroSlides(seed: Seed, now: string, trending: string[] = [], size = HERO_SLIDES): Highlight[] {
+  const first = pickFeatured(seed, now, trending);
   if (!first) return [];
-  const rest = heroOrder(timed(anticipated(upcomingHighlights(seed, now)))).filter((h) => h.anime.id !== first.item.anime.id);
+  const rest = heroOrder(heroPool(upcomingHighlights(seed, now), now, trending)).filter((h) => h.anime.id !== first.item.anime.id);
   return [first.item, ...rest].slice(0, size);
 }
 

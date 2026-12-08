@@ -16,8 +16,8 @@ const noSubscription = () => () => {};
 const useHydrated = () => useSyncExternalStore(noSubscription, () => true, () => false);
 
 // Ranked premieres, minus the titles in the hero slideshow. Shared by both home-page halves so they never repeat a title.
-function lists(seed: Seed, now: string) {
-  const inHero = new Set(heroSlides(seed, now).map((h) => h.anime.id));
+function lists(seed: Seed, now: string, trending: string[]) {
+  const inHero = new Set(heroSlides(seed, now, trending).map((h) => h.anime.id));
   const ranked = anticipated(upcomingHighlights(seed, now)).filter((h) => !inHero.has(h.anime.id));
   const top = ranked.slice(0, RAIL_SIZE);
   const shown = new Set(top.map((h) => h.anime.id));
@@ -25,18 +25,19 @@ function lists(seed: Seed, now: string) {
   return { top, seasons: ofType('NEW_SEASON'), movies: ofType('MOVIE'), series: ofType('NEW_SERIES') };
 }
 
-export function AnticipatedRail({ builtAt }: { builtAt: string }) {
+// `trending` matches the home-page hero, so the rail skips the same titles; pages without a hero can leave it out.
+export function AnticipatedRail({ builtAt, trending = [] }: { builtAt: string; trending?: string[] }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
-  const { top } = lists(seed, view.now);
+  const { top } = lists(seed, view.now, trending);
   // How it is ranked is explained on the About page (#ranking), not over the posters.
   return <Rail id="anticipated-heading" title="Most anticipated" items={top} zone={view.zone} more={{ href: '/horizon', label: 'All upcoming' }} />;
 }
 
-export function MoreRails({ builtAt }: { builtAt: string }) {
+export function MoreRails({ builtAt, trending }: { builtAt: string; trending: string[] }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
-  const { seasons, movies, series } = lists(seed, view.now);
+  const { seasons, movies, series } = lists(seed, view.now, trending);
   return (
     <>
       <Rail id="seasons-heading" title="Returning seasons" items={seasons} zone={view.zone} more={{ href: '/horizon?format=TV', label: 'All TV' }} />

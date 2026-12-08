@@ -1,3 +1,4 @@
+import { countdownTarget } from './countdown';
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
 import { anticipated, daysUntil, genreCounts, heroSlides, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
@@ -14,13 +15,9 @@ describe('pickFeatured', () => {
     expect(pickFeatured(seed, NOW)).toMatchObject({ reason: 'EDITORIAL', item: { next: { id: 'e-starfall-ep5-jp' } } });
   });
 
-  it('falls back to the most popular premiere with art once the pick has passed', () => {
-    const s = copy();
-    s.anime.find((a) => a.id === 'a-orchard-2')!.popularity = 10;
-    s.anime.find((a) => a.id === 'a-paper-moon')!.popularity = 80; // more popular, but no art
-    s.anime.find((a) => a.id === 'a-orchard-2')!.posterPath = '/o.jpg';
-    const pick = pickFeatured(s, '2026-11-21T00:00:00Z');
-    expect(pick).toMatchObject({ reason: 'POPULARITY', item: { anime: { id: 'a-orchard-2' } } });
+  it('once the pick has passed, features what can count down: here an airing show’s next episode within a week', () => {
+    const pick = pickFeatured(copy(), '2026-11-21T00:00:00Z', ['a-starfall']); // trending; its next is the Nov 21 streaming day
+    expect(pick).toMatchObject({ reason: 'POPULARITY', item: { anime: { id: 'a-starfall' } } });
   });
 
   it('prefers a dated premiere over a more popular one with no date', () => {
@@ -42,17 +39,29 @@ describe('pickFeatured', () => {
     s.anime.find((a) => a.id === 'a-lantern')!.popularity = 1;
     s.events.find((e) => e.id === 'e-lantern-ep1-jp')!.window = { precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' };
     expect(pickFeatured(s, NOW)!.item.anime.id).toBe('a-lantern');
-    expect(heroSlides(s, NOW).map((h) => h.anime.id)).toEqual(['a-lantern']);
+    expect(heroSlides(s, NOW).map((h) => h.anime.id)).toEqual(['a-lantern']); // no Fall 2027; Starfall is not trending
+    expect(heroSlides(s, NOW, ['a-starfall']).map((h) => h.anime.id)).toEqual(['a-starfall', 'a-lantern']); // airing and premieres alternate
+  });
+
+  it('leaves out an airing show whose next episode is more than a week away', () => {
+    const s = copy();
+    s.apexEventId = undefined;
+    s.events.find((e) => e.id === 'e-starfall-ep5-jp')!.window = { precision: 'EXACT', instantUtc: '2026-12-01T15:15:00Z', timezone: 'Asia/Tokyo' };
+    s.events = s.events.filter((e) => e.id !== 'e-starfall-ep5-in');
+    s.events.find((e) => e.id === 'e-lantern-ep1-jp')!.window = { precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' };
+    expect(heroSlides(s, NOW, ['a-starfall']).map((h) => h.anime.id)).toEqual(['a-lantern']); // trending, but too far off
   });
 });
 
 describe('heroSlides', () => {
-  it('starts with the featured title, then other premieres, each title once and never more than asked', () => {
-    const slides = heroSlides(seed, NOW);
-    expect(slides[0]!.anime.id).toBe(pickFeatured(seed, NOW)!.item.anime.id);
-    expect(new Set(slides.map((s) => s.anime.id)).size).toBe(slides.length);
-    expect(slides.slice(1).every((s) => releaseType(s) !== null)).toBe(true); // no weekly episodes beyond an editor's pick
-    expect(heroSlides(seed, NOW, 2)).toHaveLength(2);
+  it('starts with the featured title, each title once, every slide able to count down, never more than asked', () => {
+    const s = copy();
+    s.events.find((e) => e.id === 'e-lantern-ep1-jp')!.window = { precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' };
+    const slides = heroSlides(s, NOW, ['a-starfall']);
+    expect(slides[0]!.anime.id).toBe(pickFeatured(s, NOW, ['a-starfall'])!.item.anime.id);
+    expect(new Set(slides.map((h) => h.anime.id)).size).toBe(slides.length);
+    expect(slides.every((h) => countdownTarget(h.next) !== null)).toBe(true);
+    expect(heroSlides(s, NOW, ['a-starfall'], 1)).toHaveLength(1);
   });
   it('is empty with nothing upcoming', () => {
     expect(heroSlides({ ...seed, apexEventId: undefined, events: [] }, NOW)).toEqual([]);
