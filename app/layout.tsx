@@ -58,6 +58,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
             <div className="footer-brand">
               <Link href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga home</span></Link>
               <p className="meta">Upcoming anime broadcasts and releases in your local time.</p>
+              <GitHubStar className="btn github-star" label="Star on GitHub" />
             </div>
             <nav aria-labelledby="footer-about" className="footer-col">
               <h2 id="footer-about" className="footer-heading">About the data</h2>
@@ -71,17 +72,46 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <h2 id="footer-help" className="footer-heading">Help improve it</h2>
               <ul>
                 <li><a href={CORRECTIONS_URL} rel="noopener noreferrer">Report a correction</a></li>
-                <li>
-                  <GitHubStar className="btn github-star" label="Star on GitHub" />
-                </li>
               </ul>
             </nav>
           </div>
           {!seed.fictional && (
-            <p className="meta footer-credit">
-              {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
-              Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer" className="tmdb-logo"><img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} /></a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>. This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Nextsaga is not affiliated with AniList or MyAnimeList.
-            </p>
+            <div className="footer-attribution">
+              <h2 className="footer-heading">Data &amp; image sources</h2>
+              <ul className="footer-sources">
+                <li>
+                  <a href="https://www.themoviedb.org" rel="noopener noreferrer" className="footer-source">
+                    <span className="footer-source-head">
+                      {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
+                      <img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} className="tmdb-logo-img" />
+                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
+                    </span>
+                    <span className="footer-source-role">Catalog, posters, backdrops &amp; air dates</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://anilist.co" rel="noopener noreferrer" className="footer-source">
+                    <span className="footer-source-head">
+                      <span className="footer-source-name">AniList</span>
+                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
+                    </span>
+                    <span className="footer-source-role">Season structure, characters &amp; scores</span>
+                  </a>
+                </li>
+                <li>
+                  <a href="https://myanimelist.net" rel="noopener noreferrer" className="footer-source">
+                    <span className="footer-source-head">
+                      <span className="footer-source-name">MyAnimeList</span>
+                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
+                    </span>
+                    <span className="footer-source-role">Broadcast slots &amp; upcoming sequels</span>
+                  </a>
+                </li>
+              </ul>
+              <p className="meta footer-credit">
+                Data and images from TMDB, AniList and MyAnimeList. This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Nextsaga is not affiliated with AniList or MyAnimeList.
+              </p>
+            </div>
           )}
         </footer>
       </body>

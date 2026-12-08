@@ -244,10 +244,22 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
             </div>
           )}
           {!seed.fictional && (
-            <p className="meta title-source">
-              {site && <><a href={site} rel="noopener noreferrer">Official site</a>{' · '}</>}
-              <Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find titles with this name</Link>
-            </p>
+            <div className="aside-actions">
+              {site && (
+                <a className="aside-action" href={site} rel="noopener noreferrer">
+                  <External />
+                  <span>Official site</span>
+                  <span className="aside-action-trail" aria-hidden="true">↗</span>
+                </a>
+              )}
+              <Link className="aside-action" href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>
+                <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false">
+                  <circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" />
+                </svg>
+                <span>Find titles with this name</span>
+                <span className="aside-action-trail" aria-hidden="true">→</span>
+              </Link>
+            </div>
           )}
         </aside>
       </div>
