@@ -40,7 +40,6 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
   const seed = useSeed();
   const view = useViewer(builtAt);
   const animeById = new Map(seed.anime.map((a) => [a.id, a]));
-  const evidenceById = new Map(seed.evidence.map((e) => [e.id, e]));
   const anime = animeById.get(animeId);
   if (!anime) return null;
   const title = titleOf(anime);
@@ -121,7 +120,6 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
                           {e.history.map((h) => (
                             <li key={h.changedAt}>
                               Previously {windowLabel(h.previous, view.zone)}, changed {shortDate(h.changedAt, view.zone)}
-                              {' '}(source: {evidenceById.get(h.evidenceId)?.sourceName ?? 'unknown'})
                             </li>
                           ))}
                         </ul>

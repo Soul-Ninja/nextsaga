@@ -43,7 +43,7 @@ These instructions apply to AI coding agents and human contributors working in t
 - Group Radar by the viewer's **local calendar day** at the instant in question, not the Japanese calendar day.
 - Use `Confirmed broadcast`, `Expected`, `Aired in Japan`, `Streaming availability unverified`, `Available on [platform] in [region]` only when evidence supports the wording.
 - Do not mark anything `Available` because `now >= scheduledAt` alone.
-- Show provenance, `lastVerifiedAt` and data age wherever users may act on time-sensitive facts.
+- Show certainty (official or not) and `lastVerifiedAt`/data age wherever users may act on time-sensitive facts. Keep provenance in the data (evidence records, date-change history); on pages, sources are credited in the footer and listed on the About page rather than named on each line (owner decision 2026-12-09).
 - When a source changes a date, retain the previous date, detect the postponement and invalidate the countdown.
 - If source certainty drops, degrade to a less specific date label.
 - For SSR, use a safe timezone fallback until client settings are available and prevent misleading hydration flashes.
