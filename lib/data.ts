@@ -9,6 +9,7 @@ import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
 import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
 import type { Anime, Seed } from './types';
+import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 
 /**
  * The data every page renders: live TMDB data when TMDB_TOKEN is set (server only, never sent to browsers),
@@ -141,7 +142,23 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
   return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
-const cachedAniList = unstable_cache(fetchAniList, ['anilist-v5'], { revalidate: 6 * 3600 }); // v5: score
+const cachedAniList = unstable_cache(
+  (titles: string[], format: 'TV' | 'MOVIE', anilistId?: number) => fetchAniList(titles, format, fetch, anilistId),
+  ['anilist-v6'], { revalidate: 6 * 3600 }, // v6: by Wikidata's AniList ID when it has one
+);
+
+// Wikidata's TMDB -> AniList ID and official-site table: one request a day; none (title matching only) if it fails.
+const cachedWikidata = unstable_cache(fetchWikidataLinks, ['wikidata-v1'], { revalidate: 24 * 3600 });
+/** What Wikidata links to this title, or nothing when it has no entry or is unavailable. */
+export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
+  if (!process.env.TMDB_TOKEN) return {};
+  try {
+    return (await cachedWikidata())[anime.id] ?? {};
+  } catch (error) {
+    console.warn('Wikidata: links skipped:', String(error));
+    return {};
+  }
+}
 
 /**
  * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build
@@ -150,7 +167,8 @@ const cachedAniList = unstable_cache(fetchAniList, ['anilist-v5'], { revalidate:
 export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   if (!process.env.TMDB_TOKEN || process.env.NEXT_PHASE === 'phase-production-build') return null;
   try {
-    return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV');
+    const { anilistId } = await loadWikidata(anime);
+    return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV', anilistId);
   } catch (error) {
     console.warn('AniList: characters and seasons skipped:', anime.id, String(error));
     return null;

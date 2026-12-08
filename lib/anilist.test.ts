@@ -263,3 +263,15 @@ describe('ratings', () => {
     expect(combinedRating(undefined, undefined)).toBeNull();
   });
 });
+
+describe('AniList by Wikidata ID', () => {
+  it('takes the entry with that ID whatever its title, and asks AniList by ID', async () => {
+    const renamed = media({ id: 42, title: { english: 'A Different Name', romaji: 'Betsu', native: null } });
+    expect(pickCharacters(page(renamed), ['Example Warriors'], 'TV', 42)?.anilistId).toBe(42);
+    expect(pickCharacters(page(renamed), ['Example Warriors'], 'TV')).toBeNull(); // by title it would not match
+    expect(pickCharacters(page(renamed), ['Example Warriors'], 'MOVIE', 42)).toBeNull(); // still the same kind
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify(page({ ...renamed, relations: { edges: [] } }))));
+    expect((await fetchAniList(['Example Warriors'], 'TV', fetchImpl as unknown as typeof fetch, 42))?.anilistId).toBe(42);
+    expect(JSON.parse(String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body)).variables).toEqual({ id: 42 });
+  });
+});

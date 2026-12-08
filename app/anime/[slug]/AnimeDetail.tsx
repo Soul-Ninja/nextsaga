@@ -34,8 +34,8 @@ const External = () => (
  * staff, studio, genres and tags beside it. Every section beyond the release facts is optional (`extras` is null with
  * fictional data or when TMDB is unavailable) and simply does not render without data.
  */
-export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank }: {
-  animeId: string; builtAt: string; extras: TitleExtras | null; characters: AniListTitle | null; trendingRank: number | null;
+export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite: wikiSite, trendingRank }: {
+  animeId: string; builtAt: string; extras: TitleExtras | null; characters: AniListTitle | null; officialSite?: string; trendingRank: number | null;
 }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
@@ -47,7 +47,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
   const staff = extras?.crew ?? [];
   // TMDB's trailer first; when TMDB has none, AniList's for the series (its first season with one).
   const trailer = extras?.trailer?.youtubeKey ?? characters?.seasons.find((s) => s.trailer)?.trailer;
-  const site = characters && officialSite(characters.seasons);
+  const site = (characters && officialSite(characters.seasons)) || wikiSite; // AniList's newest season first, else Wikidata's
   // One score from TMDB's and AniList's ratings, weighted by how many each has (method on the About page).
   const rating = combinedRating(extras?.rating, characters?.rating);
   const tags = tagsOf(anime);

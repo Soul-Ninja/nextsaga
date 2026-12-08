@@ -29,9 +29,10 @@ export interface AniListTitle { anilistId: number; characters: Character[]; seas
 // followed with more requests, from the last season reached.
 const SEASON_FIELDS = 'id format episodes status season seasonYear startDate { year month day } title { english romaji } trailer { id site } externalLinks { site url }';
 const RELATIONS = `relations { edges { relationType node { ${SEASON_FIELDS} relations { edges { relationType node { ${SEASON_FIELDS} } } } } } }`;
-const QUERY = `query ($q: String) {
+// By search text, or by ID when Wikidata links the title (AniList ignores an argument left null).
+const QUERY = `query ($q: String, $id: Int) {
   Page(perPage: 5) {
-    media(search: $q, type: ANIME, isAdult: false) {
+    media(search: $q, id: $id, type: ANIME, isAdult: false) {
       ${SEASON_FIELDS} title { native } meanScore stats { scoreDistribution { amount } }
       characters(sort: [ROLE, RELEVANCE, ID], perPage: 16) { edges { role node { name { full } image { medium } } } }
       ${RELATIONS}
@@ -52,14 +53,15 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.trim().leng
 
 /**
  * The characters of the one AniList entry titled exactly like this title (and of the same kind, film or series), or
- * null when none or several match: a wrong title's characters are worse than none. Main characters come first.
+ * null when none or several match: a wrong title's characters are worse than none. With `anilistId` (from Wikidata)
+ * that entry is taken instead of matching titles. Main characters come first.
  */
-export function pickCharacters(data: unknown, titles: string[], format: 'TV' | 'MOVIE'): AniListTitle | null {
+export function pickCharacters(data: unknown, titles: string[], format: 'TV' | 'MOVIE', anilistId?: number): AniListTitle | null {
   const wanted = new Set(titles.map(fold).filter(Boolean));
   const media = rows(row(data) && row(data.data) && row(data.data.Page) ? data.data.Page.media : undefined).filter((m) => {
     const t = row(m.title) ? m.title : {};
     return Number.isSafeInteger(m.id) && (m.id as number) > 0 && (format === 'MOVIE') === (m.format === 'MOVIE') &&
-      [t.english, t.romaji, t.native].some((x) => text(x) && wanted.has(fold(x)));
+      (anilistId !== undefined ? m.id === anilistId : [t.english, t.romaji, t.native].some((x) => text(x) && wanted.has(fold(x))));
   });
   if (media.length !== 1) return null;
   const m = media[0]!;
@@ -182,11 +184,11 @@ async function post(query: string, variables: Record<string, unknown>, fetchImpl
  * A title's characters and, for a series, its seasons: one search, then up to four more requests to follow a long
  * series. Throws on a failed or rate-limited request (the caller falls back to TMDB alone); never retries.
  */
-export async function fetchAniList(titles: string[], format: 'TV' | 'MOVIE', fetchImpl: typeof fetch = fetch): Promise<AniListTitle | null> {
+export async function fetchAniList(titles: string[], format: 'TV' | 'MOVIE', fetchImpl: typeof fetch = fetch, anilistId?: number): Promise<AniListTitle | null> {
   const q = titles.find(text)?.slice(0, 100);
-  if (!q) return null;
-  const data = await post(QUERY, { q }, fetchImpl);
-  const found = pickCharacters(data, titles, format);
+  if (!q && anilistId === undefined) return null;
+  const data = await post(QUERY, anilistId !== undefined ? { id: anilistId } : { q }, fetchImpl);
+  const found = pickCharacters(data, titles, format, anilistId);
   const first = found && format === 'TV' ? matchedMedia(data, found.anilistId) : null;
   if (!found || !first) return found;
   const seen = new Set([found.anilistId]);
