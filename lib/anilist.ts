@@ -21,7 +21,9 @@ export interface AniSeason {
   officialSite?: string; // the season's official website, as AniList lists it
   quarter?: { year: number; season: Season }; // AniList's broadcast season, used when the start date has no month
 }
-export interface AniListTitle { anilistId: number; characters: Character[]; seasons: AniSeason[] }
+/** A score out of 10 and how many ratings it averages. */
+export interface Rating { average: number; count: number }
+export interface AniListTitle { anilistId: number; characters: Character[]; seasons: AniSeason[]; rating?: Rating }
 
 // AniList answers two levels of nested relations per request (the third comes back empty), so a long series is
 // followed with more requests, from the last season reached.
@@ -30,7 +32,7 @@ const RELATIONS = `relations { edges { relationType node { ${SEASON_FIELDS} rela
 const QUERY = `query ($q: String) {
   Page(perPage: 5) {
     media(search: $q, type: ANIME, isAdult: false) {
-      ${SEASON_FIELDS} title { native }
+      ${SEASON_FIELDS} title { native } meanScore stats { scoreDistribution { amount } }
       characters(sort: [ROLE, RELEVANCE, ID], perPage: 16) { edges { role node { name { full } image { medium } } } }
       ${RELATIONS}
     }
@@ -69,7 +71,13 @@ export function pickCharacters(data: unknown, titles: string[], format: 'TV' | '
     return [{ name: name.trim(), role: e.role, ...(typeof image === 'string' && IMAGE.test(image) && { image }) }];
   });
   characters.sort((a, b) => (a.role === b.role ? 0 : a.role === 'MAIN' ? -1 : 1)); // stable: AniList's order within each role
-  return { anilistId: m.id as number, characters: characters.slice(0, CHARACTERS_MAX), seasons: [] };
+  // AniList's plain mean (0–100) over its users' ratings, and how many there are.
+  const count = rows(row(m.stats) ? m.stats.scoreDistribution : undefined).reduce((n, d) => n + (Number.isSafeInteger(d.amount) && (d.amount as number) > 0 ? d.amount as number : 0), 0);
+  const mean = typeof m.meanScore === 'number' && m.meanScore > 0 && m.meanScore <= 100 ? m.meanScore : null;
+  return {
+    anilistId: m.id as number, characters: characters.slice(0, CHARACTERS_MAX), seasons: [],
+    ...(mean !== null && count > 0 && { rating: { average: mean / 10, count } }),
+  };
 }
 
 /** The exact-match entry itself (for following its sequels), as pickCharacters chose it. */
@@ -385,4 +393,15 @@ export function withUpcomingSequels(seed: Seed, upcoming: AniUpcoming[], now = n
     if (anime) out = withAnnouncedSeasons(out, anime.id, [{ ...u.season, name: sequelName(u, Object.values(anime.titles)) }], now);
   }
   return out;
+}
+
+// shortcut: no score is shown under 20 ratings in all, so a handful of votes never reads as a verdict.
+const RATING_MIN = 20;
+
+/** One score out of 10 from several sources, each weighted by how many ratings it has; null under 20 ratings. */
+export function combinedRating(...ratings: Array<Rating | undefined>): Rating | null {
+  const usable = ratings.filter((r): r is Rating => !!r && r.count > 0 && r.average > 0 && r.average <= 10);
+  const count = usable.reduce((n, r) => n + r.count, 0);
+  if (count < RATING_MIN) return null;
+  return { average: Math.round((usable.reduce((sum, r) => sum + r.average * r.count, 0) / count) * 10) / 10, count };
 }

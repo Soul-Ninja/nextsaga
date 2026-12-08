@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { aniSeasonFacts, officialSite, type AniListTitle } from '../../../lib/anilist';
+import { aniSeasonFacts, combinedRating, officialSite, type AniListTitle } from '../../../lib/anilist';
 import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
@@ -49,6 +49,8 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
   // TMDB's trailer first; when TMDB has none, AniList's for the series (its first season with one).
   const trailer = extras?.trailer?.youtubeKey ?? characters?.seasons.find((s) => s.trailer)?.trailer;
   const site = characters && officialSite(characters.seasons);
+  // One score from TMDB's and AniList's ratings, weighted by how many each has (method on the About page).
+  const rating = combinedRating(extras?.rating, characters?.rating);
   const tags = tagsOf(anime);
   const otherKeywords = (extras?.keywords ?? []).filter((k) => !tags.some((t) => t.toLowerCase() === k)); // no repeats of a genre chip
 
@@ -149,7 +151,6 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
                   </li>
                 ))}
               </ul>
-              <p className="meta section-source">Seasons from <a href={`https://anilist.co/anime/${characters.anilistId}`} rel="noopener noreferrer">AniList</a>; episodes from TMDB</p>
             </section>
           ) : extras && extras.seasons.length > 0 && (
             <section aria-labelledby="seasons-heading" className="title-section">
@@ -182,7 +183,6 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
                   </li>
                 ))}
               </ul>
-              <p className="meta section-source">Characters and pictures from <a href={`https://anilist.co/anime/${characters.anilistId}/characters`} rel="noopener noreferrer">AniList</a></p>
             </section>
           )}
 
@@ -207,12 +207,12 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
         </div>
 
         <aside className="title-aside" aria-label="About this title">
-          {(staff.length > 0 || (anime.studios?.length ?? 0) > 0 || extras?.rating) && (
+          {(staff.length > 0 || (anime.studios?.length ?? 0) > 0 || rating) && (
             <dl className="facts">
-              {extras?.rating && (
+              {rating && (
                 <div>
-                  <dt>TMDB user score</dt>
-                  <dd><span className="rating">{extras.rating.average.toFixed(1)}</span> / 10 <span className="rating-count">from {new Intl.NumberFormat('en-US').format(extras.rating.count)} ratings</span></dd>
+                  <dt>Rating</dt>
+                  <dd><span className="rating">{rating.average.toFixed(1)}</span> / 10 <span className="rating-count">from <Link href="/about#ratings">{new Intl.NumberFormat('en-US').format(rating.count)} ratings</Link></span></dd>
                 </div>
               )}
               {staff.map((s) => (
@@ -248,8 +248,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, trendingRank
           {!seed.fictional && (
             <p className="meta title-source">
               {site && <><a href={site} rel="noopener noreferrer">Official site</a>{' · '}</>}
-              {seed.evidence.filter((e) => e.id === `ev-${anime.id}`).map((e) => <a key={e.id} href={e.url} rel="noopener noreferrer">View on TMDB</a>)}
-              {' · '}<Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find titles with this name</Link>
+              <Link href={`/search?${new URLSearchParams({ q: title, view: 'upcoming' })}`}>Find titles with this name</Link>
             </p>
           )}
         </aside>

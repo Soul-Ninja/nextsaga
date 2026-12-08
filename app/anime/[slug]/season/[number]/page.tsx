@@ -5,7 +5,6 @@ import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
 import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
 import type { SeasonDetail } from '../../../../../lib/extras';
 import { stillUrl } from '../../../../../lib/poster';
-import { tmdbIdentity } from '../../../../../lib/tmdb';
 import type { Anime } from '../../../../../lib/types';
 import { calendarDate, titleOf } from '../../../../../lib/universe';
 
@@ -27,7 +26,6 @@ interface View {
   nav: Array<{ href: string; name: string; current: boolean }>;
   overview?: string;
   episodes: Episode[];
-  source: React.ReactNode;
   checkedAt: string;
   trailer?: string; // YouTube video ID
   officialSite?: string;
@@ -48,7 +46,6 @@ async function tmdbView(a: Anime, n: number, back: string): Promise<View | null>
   const today = new Date().toISOString().slice(0, 10);
   // The same start date the title page shows; TMDB's season date and first-episode date can differ by a day.
   const started = seasons.find((s) => s.number === n)?.airDate ?? season.episodes[0]?.airDate;
-  const tmdbId = tmdbIdentity(a.id)?.id;
   return {
     name: season.name,
     facts: [`${season.episodes.length} ${season.episodes.length === 1 ? 'episode' : 'episodes'}`,
@@ -56,7 +53,6 @@ async function tmdbView(a: Anime, n: number, back: string): Promise<View | null>
     nav: seasons.length > 1 ? seasons.map((s) => ({ href: `${back}/season/${s.number}`, name: s.name, current: s.number === n })) : [],
     ...(season.overview && { overview: season.overview }),
     episodes: season.episodes,
-    source: <>Episode list from {tmdbId ? <a href={`https://www.themoviedb.org/tv/${tmdbId}/season/${n}`} rel="noopener noreferrer">TMDB</a> : 'TMDB'}</>,
     checkedAt,
   };
 }
@@ -79,7 +75,6 @@ async function anilistView(a: Anime, id: number, back: string): Promise<View | n
     facts: aniSeasonFacts(season),
     nav: al.seasons.length > 1 ? al.seasons.map((s) => ({ href: `${back}/season/al-${s.anilistId}`, name: s.name, current: s.anilistId === id })) : [],
     episodes,
-    source: <>Season from <a href={`https://anilist.co/anime/${id}`} rel="noopener noreferrer">AniList</a>; episodes from TMDB, placed in this season by their Japan air date</>,
     checkedAt: checked,
     ...(season.trailer && { trailer: season.trailer }),
     ...(season.officialSite && { officialSite: season.officialSite }),
@@ -165,7 +160,7 @@ export default async function SeasonPage({ params }: Props) {
         </ol>
       )}
 
-      <p className="meta title-source">{view.source}{view.episodes.some((e) => e.stillPath) && '; episode images from TMDB'} · Last checked {calendarDate(view.checkedAt.slice(0, 10))}</p>
+      <p className="meta title-source">Last checked {calendarDate(view.checkedAt.slice(0, 10))}</p>
     </main>
   );
 }

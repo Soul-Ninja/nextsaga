@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { aniSeasonFacts, episodesInSeason, fetchAniList, fetchAniListUpcoming, officialSite, parseUpcoming, partialLabel, pickCharacters, seasonName, seasonNumberOf, sequelName, splitSeasonSuffix, toSeasons, walkSequels, withAnnouncedSeasons, withUpcomingSequels, type AniSeason } from './anilist';
+import { aniSeasonFacts, combinedRating, episodesInSeason, fetchAniList, fetchAniListUpcoming, officialSite, parseUpcoming, partialLabel, pickCharacters, seasonName, seasonNumberOf, sequelName, splitSeasonSuffix, toSeasons, walkSequels, withAnnouncedSeasons, withUpcomingSequels, type AniSeason } from './anilist';
 import type { ReleaseEvent, Seed } from './types';
 import { seedProblems } from './validate';
 
@@ -247,5 +247,19 @@ describe('announced-season fixes', () => {
     const u = parseUpcoming(upcomingEntry({ title: { english: null, romaji: 'Reigai Senshi 3rd Season', native: '例外戦士 第3期' } }))!;
     expect(sequelName(u, ['Example Warriors', '例外戦士'])).toBe('3rd Season');
     expect(u.seriesTitles).toContain('例外戦士 第3期'); // still used for matching
+  });
+});
+
+describe('ratings', () => {
+  it('reads AniList’s mean score as out of 10 with its number of ratings', () => {
+    const scored = media({ meanScore: 81, stats: { scoreDistribution: [{ amount: 300 }, { amount: 18 }, { amount: -5 }] } });
+    expect(pickCharacters(page(scored), ['Example Warriors'], 'TV')?.rating).toEqual({ average: 8.1, count: 318 });
+    expect(pickCharacters(page(media({ meanScore: 0, stats: { scoreDistribution: [{ amount: 9 }] } })), ['Example Warriors'], 'TV')?.rating).toBeUndefined();
+  });
+  it('combines sources weighted by their number of ratings, and needs 20 in all', () => {
+    expect(combinedRating({ average: 8, count: 100 }, { average: 6, count: 300 })).toEqual({ average: 6.5, count: 400 });
+    expect(combinedRating({ average: 8.123, count: 539 }, undefined)).toEqual({ average: 8.1, count: 539 });
+    expect(combinedRating({ average: 9, count: 10 }, { average: 7, count: 9 })).toBeNull();
+    expect(combinedRating(undefined, undefined)).toBeNull();
   });
 });

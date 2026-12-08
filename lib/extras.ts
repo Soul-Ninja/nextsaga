@@ -8,7 +8,7 @@ import { isAnime, tmdbGet, tmdbIdentity } from './tmdb';
  */
 export interface TitleExtras {
   backdropPath?: string;
-  rating?: { average: number; count: number }; // TMDB's user score out of 10, only with enough ratings to mean something
+  rating?: { average: number; count: number }; // TMDB's user score out of 10 and its number of ratings (combined with AniList's for display)
   trailer?: { youtubeKey: string; name: string };
   crew: Array<{ role: string; names: string[] }>;
   cast: Array<{ name: string; character: string; profilePath?: string }>;
@@ -55,8 +55,6 @@ const KEYWORDS_MAX = 12;
 const LIST_MAX = 12;
 const isDate = (v: unknown): v is string => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(v);
 const count = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
-// shortcut: TMDB's score is shown only from 20 ratings up, so a handful of votes never reads as a verdict.
-const RATING_MIN_VOTES = 20;
 const GENERIC_KEYWORDS = new Set(['anime', 'based on manga', 'japanese animation']);
 
 /** A title from a TMDB list row, or null when it is not anime (the same scope as the rest of the site). */
@@ -154,10 +152,10 @@ export async function fetchSeason(token: string, animeId: string, season: number
 /** Parses a TMDB title response fetched with append_to_response=videos,credits|aggregate_credits,keywords,recommendations. */
 export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
   const d = row(data) ? data : {};
-  const rated = typeof d.vote_average === 'number' && d.vote_average > 0 && d.vote_average <= 10 && count(d.vote_count) && d.vote_count >= RATING_MIN_VOTES;
+  const rated = typeof d.vote_average === 'number' && d.vote_average > 0 && d.vote_average <= 10 && count(d.vote_count) && d.vote_count > 0;
   return {
     ...(isPosterPath(d.backdrop_path) && { backdropPath: d.backdrop_path }),
-    ...(rated && { rating: { average: Math.round((d.vote_average as number) * 10) / 10, count: d.vote_count as number } }),
+    ...(rated && { rating: { average: d.vote_average as number, count: d.vote_count as number } }),
     ...(pickTrailer(d.videos) && { trailer: pickTrailer(d.videos) }),
     crew: pickCrew(kind === 'tv' ? d.aggregate_credits : d.credits),
     cast: pickCast(kind === 'tv' ? d.aggregate_credits : d.credits),

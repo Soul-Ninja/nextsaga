@@ -206,9 +206,9 @@ describe('stills and ratings', () => {
     ] });
     expect(season?.episodes.map((e) => e.stillPath)).toEqual(['/still1.jpg', undefined]);
   });
-  it('shows TMDB’s score only from 20 ratings up, rounded to one decimal', () => {
-    expect(parseExtras({ vote_average: 8.123, vote_count: 539 }, 'tv').rating).toEqual({ average: 8.1, count: 539 });
-    expect(parseExtras({ vote_average: 9.5, vote_count: 19 }, 'tv').rating).toBeUndefined();
+  it('keeps TMDB’s score and number of ratings as given, for combining', () => {
+    expect(parseExtras({ vote_average: 8.123, vote_count: 539 }, 'tv').rating).toEqual({ average: 8.123, count: 539 });
+    expect(parseExtras({ vote_average: 9.5, vote_count: 0 }, 'tv').rating).toBeUndefined();
     expect(parseExtras({ vote_average: 0, vote_count: 500 }, 'tv').rating).toBeUndefined();
     expect(parseExtras({ vote_average: '9', vote_count: 500 }, 'tv').rating).toBeUndefined();
   });

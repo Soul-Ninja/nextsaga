@@ -117,7 +117,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
 // ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
 // Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
 
-const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v3'], { revalidate: 6 * 3600 }); // v3: rating
+const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v4'], { revalidate: 6 * 3600 }); // v4: rating, unrounded
 
 export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
   if (!process.env.TMDB_TOKEN) return null;
@@ -141,7 +141,7 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
   return result.season ? { season: result.season, checkedAt: result.checkedAt } : null;
 }
 
-const cachedAniList = unstable_cache(fetchAniList, ['anilist-v4'], { revalidate: 6 * 3600 }); // v4: broadcast season, Japanese season numbers
+const cachedAniList = unstable_cache(fetchAniList, ['anilist-v5'], { revalidate: 6 * 3600 }); // v5: score
 
 /**
  * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build

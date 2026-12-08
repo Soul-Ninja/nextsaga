@@ -478,7 +478,6 @@ main.title-page > * { max-width: none; }
 .rating-count { display: block; margin-top: 0.15rem; color: var(--muted); font-size: 0.85rem; font-weight: 400; }
 /* "Main" reads as a quiet label, not a badge: a role, in the text colour, beside the muted "Supporting". */
 .role-main { justify-self: start; padding: 0.05rem 0.45rem; border: 1px solid var(--muted); border-radius: 4px; font-size: 0.78rem; font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; line-height: 1.4; }
-.section-source { margin-top: 1rem; }
 /* Seasons on a title page: one line each, name as the link, facts beside it. */
 .seasons { list-style: none; padding: 0; margin: 0.5rem 0 0; }
 .seasons li { display: flex; flex-wrap: wrap; align-items: center; gap: 0.15rem 1rem; padding: 0.7rem 0; border-bottom: 1px solid var(--line); }

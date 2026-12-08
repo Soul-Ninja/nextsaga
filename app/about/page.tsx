@@ -35,6 +35,9 @@ export default async function AboutPage() {
         </>
       )}
 
+      <h2 id="ratings">How the rating is worked out</h2>
+      <p>A title’s rating combines its users’ scores on TMDB (out of 10) and AniList (out of 100, read as out of 10), weighted by how many ratings each site has, so the site with more ratings counts for more. The number under it is the total of both. No rating is shown with fewer than 20 ratings in all. It reflects what fans on those sites think, not Nextsaga’s opinion.</p>
+
       <h2 id="ranking">How titles are picked and ranked</h2>
       <ul>
         <li>“Most anticipated” lists upcoming series, season and film premieres (not weekly episodes), ordered by TMDB’s popularity score, then by the soonest date. The score is TMDB’s measure of recent interest, not a count of fans.</li>
