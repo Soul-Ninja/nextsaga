@@ -127,24 +127,23 @@ describe('catalog count', () => {
 });
 
 describe('fetchAllTime', () => {
-  it('merges series and films by rating count, keeps anime only, and ranks the top ten without exposing counts', async () => {
-    const tv = Array.from({ length: 8 }, (_, i) => ({ ...anime(100 + i), vote_count: 9000 - i * 1000 }));
-    const films = [
-      { id: 1, title: 'Spirited Away', original_language: 'ja', genre_ids: [16], vote_count: 19000 },
-      { id: 2, title: 'Not anime', original_language: 'en', genre_ids: [16], vote_count: 50000 },
-      { id: 3, title: 'Bad count', original_language: 'ja', genre_ids: [16], vote_count: 'lots' },
-      { id: 4, title: 'Your Name.', original_language: 'ja', genre_ids: [16], vote_count: 13000 },
-      { id: 5, title: 'Small film', original_language: 'ja', genre_ids: [16], vote_count: 10 },
+  it('ranks series only by rating count, keeps anime only, and shows the top ten without exposing counts', async () => {
+    const tv = [
+      ...Array.from({ length: 11 }, (_, i) => ({ ...anime(100 + i), vote_count: 9000 - i * 500 })),
+      { ...anime(1, { original_language: 'en' }), vote_count: 50000 }, // not anime
+      { ...anime(2), vote_count: 'lots' }, // bad count
     ];
     const urls: string[] = [];
-    const fake = (async (url: string) => { urls.push(url); return json({ results: url.includes('/discover/tv') ? tv : films }); }) as typeof fetch;
+    const fake = (async (url: string) => { urls.push(url); return json({ results: tv }); }) as typeof fetch;
     const list = await fetchAllTime('t', fake);
-    expect(urls).toHaveLength(2);
-    expect(urls.every((u) => u.includes('sort_by=vote_count.desc'))).toBe(true);
-    expect(list.map((t) => t.id).slice(0, 3)).toEqual(['tmdb-movie-1', 'tmdb-movie-4', 'tmdb-tv-100']);
+    expect(urls).toHaveLength(1);
+    expect(urls[0]).toContain('/discover/tv?');
+    expect(urls[0]).toContain('sort_by=vote_count.desc');
+    expect(list.map((t) => t.id).slice(0, 2)).toEqual(['tmdb-tv-100', 'tmdb-tv-101']);
     expect(list).toHaveLength(10);
+    expect(list.every((t) => t.format === 'TV')).toBe(true);
     expect(list.map((t) => t.rank)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
-    expect(list.some((t) => t.id === 'tmdb-movie-2' || t.id === 'tmdb-movie-3')).toBe(false);
+    expect(list.some((t) => t.id === 'tmdb-tv-1' || t.id === 'tmdb-tv-2')).toBe(false);
     expect(Object.keys(list[0]!)).not.toContain('votes');
   });
   it('rejects a malformed response', async () => {

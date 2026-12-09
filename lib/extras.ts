@@ -197,22 +197,21 @@ export async function fetchTrending(token: string, fetchImpl: Fetch = fetch): Pr
 }
 
 /**
- * The all-time list: anime with the most ratings on TMDB, series and films together. A rating count only grows, so it
- * is a fair all-time measure of how many people have watched and cared enough to rate. The counts rank the list but
- * are never shown. Two requests (TV and film), merged by count.
+ * The all-time list: the anime series with the most ratings on TMDB. A rating count only grows, so it is a fair
+ * all-time measure of how many people have watched and cared enough to rate. Series only (owner decision 2026-12-09):
+ * films reach a much wider general audience on TMDB and filled the list, which is not how anime fans rank. The counts
+ * rank the list but are never shown. One request.
  */
 export async function fetchAllTime(token: string, fetchImpl: Fetch = fetch): Promise<TrendingTitle[]> {
   const common = 'with_genres=16&with_original_language=ja&include_adult=false&language=en-US&sort_by=vote_count.desc';
-  const lists = await Promise.all((['tv', 'movie'] as const).map(async (kind) => {
-    const data = await tmdbGet<unknown>(`/discover/${kind}?${common}`, token, fetchImpl);
-    if (!row(data) || !Array.isArray(data.results)) throw new Error('Invalid TMDB discover response');
-    return data.results.flatMap((item: unknown) => {
-      const title = linkedTitle(item, kind);
-      const votes = row(item) && Number.isSafeInteger(item.vote_count) && (item.vote_count as number) >= 0 ? item.vote_count as number : null;
-      return title && votes !== null ? [{ title, votes }] : [];
-    });
-  }));
-  return lists.flat().sort((a, b) => b.votes - a.votes).slice(0, 10).map(({ title }, i) => ({ ...title, rank: i + 1 }));
+  const data = await tmdbGet<unknown>(`/discover/tv?${common}`, token, fetchImpl);
+  if (!row(data) || !Array.isArray(data.results)) throw new Error('Invalid TMDB discover response');
+  const rated = data.results.flatMap((item: unknown) => {
+    const title = linkedTitle(item, 'tv');
+    const votes = row(item) && Number.isSafeInteger(item.vote_count) && (item.vote_count as number) >= 0 ? item.vote_count as number : null;
+    return title && votes !== null ? [{ title, votes }] : [];
+  });
+  return rated.sort((a, b) => b.votes - a.votes).slice(0, 10).map(({ title }, i) => ({ ...title, rank: i + 1 }));
 }
 
 /** How many anime (Japanese-language animation, TV and film) TMDB lists: the scope the site search covers. */

@@ -15,7 +15,7 @@ const useHydrated = () => useSyncExternalStore(noSubscription, () => true, () =>
 
 /**
  * Ten anime fans care about, airing or not: a different question from "Most anticipated" (upcoming premieres only).
- * "This week" is TMDB's weekly trending list; "All time" is the anime with the most ratings on TMDB. Both are TMDB's
+ * "This week" is TMDB's weekly trending list; "All time" is the anime series with the most ratings on TMDB. Both are TMDB's
  * own data, filtered to anime; no ranking is made up here. Without JavaScript the weekly list shows.
  */
 export function Top10({ week, allTime }: { week: TrendingTitle[]; allTime: TrendingTitle[] }) {

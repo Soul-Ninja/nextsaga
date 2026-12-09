@@ -177,7 +177,7 @@ export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
 
 const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });
 // All-time standings move slowly, so they are read once a day.
-const cachedAllTime = unstable_cache(async () => fetchAllTime(process.env.TMDB_TOKEN!), ['all-time-v1'], { revalidate: 24 * 3600 });
+const cachedAllTime = unstable_cache(async () => fetchAllTime(process.env.TMDB_TOKEN!), ['all-time-v2'], { revalidate: 24 * 3600 });
 
 /** The ten anime with the most ratings on TMDB, for the Top 10's "All time" view; empty when unavailable. */
 export const loadAllTime = cache(async (): Promise<TrendingTitle[]> => {

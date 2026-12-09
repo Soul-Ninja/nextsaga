@@ -43,7 +43,7 @@ export default async function AboutPage() {
       <ul>
         <li>“Most anticipated” lists upcoming series, season and film premieres (not weekly episodes), ordered by TMDB’s popularity score, then by the soonest date. The score is TMDB’s measure of recent interest, not a count of fans.</li>
         <li>“Top 10 anime”, This week: TMDB’s weekly trending list, keeping only anime, in TMDB’s order. A title page’s “#3 in trending anime this week” is its place in that list. It measures attention on TMDB, not how many people are watching.</li>
-        <li>“Top 10 anime”, All time: the anime, series and films together, with the most ratings on TMDB. The number of ratings decides the order but is not shown. Both lists include anything fans care about, airing or finished, unlike “Most anticipated”, which is only upcoming premieres.</li>
+        <li>“Top 10 anime”, All time: the anime series with the most ratings on TMDB. Films are left out: they reach a much wider audience on TMDB than series and would fill the list. The number of ratings decides the order but is not shown. Both lists include anything fans care about, airing or finished, unlike “Most anticipated”, which is only upcoming premieres.</li>
         <li>Genres such as Isekai, Mecha or Slice of Life come from TMDB’s genres and keywords for each title. A title gets a genre only when TMDB lists a matching genre or keyword, and a genre is offered only when at least one upcoming title has it.</li>
         <li>“More like this” is TMDB’s list of recommended titles, keeping only anime.</li>
         <li>The number in the search box is how many Japanese-language animated series and films TMDB lists, rounded down: the same set search looks through.</li>
