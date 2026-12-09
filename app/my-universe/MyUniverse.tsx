@@ -22,7 +22,7 @@ function List() {
       <>
         <p className="empty">
           You’re not following anything yet. Follow a title and its next release, with any date change, shows up here.
-          {' '}Start with the picks below, or <Link href="/#radar">browse this week’s Radar</Link>.
+          {' '}Start with the picks below, or <Link href="/radar">browse this week’s Radar</Link>.
         </p>
         <AnticipatedRail builtAt={new Date().toISOString()} />
       </>

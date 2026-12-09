@@ -7,6 +7,7 @@ import { HomeSkeleton, ListSkeleton, TitleSkeleton } from './Skeleton';
 // The skeleton for the page a link leads to, or null for pages that appear at once (About, Privacy...).
 function skeletonFor(path: string) {
   if (path === '/') return <HomeSkeleton />;
+  if (path === '/radar') return <ListSkeleton what="this week’s releases" />;
   if (path === '/horizon') return <ListSkeleton what="Horizon" />;
   if (path === '/search') return <ListSkeleton what="search results" />;
   if (/^\/anime\/[^/]+\/season\/[^/]+$/.test(path)) return <ListSkeleton what="episodes" />;

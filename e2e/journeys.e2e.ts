@@ -49,6 +49,16 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByText('You’re not following anything yet.')).toBeVisible();
   });
 
+  test('the header’s Radar opens its own page with the week', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Radar' }).click();
+    await expect(page).toHaveURL(/\/radar$/);
+    await expect(page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Radar' })).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByRole('heading', { name: 'This week’s Radar' })).toBeVisible();
+    await expect(page.locator('#day-2026-11-20')).toContainText('8:45 PM');
+  });
+
   test('a corrupt saved follow list is treated as empty without errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
