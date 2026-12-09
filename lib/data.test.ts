@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAnimeSeed, loadSearch, loadSeed } from './data';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb } from './tmdb';
 import { seed } from './seed';
@@ -11,7 +11,11 @@ vi.mock('./tmdb', async (importOriginal) => ({
   fetchTmdbSeed: vi.fn(), fetchTmdbTitle: vi.fn(), searchTmdb: vi.fn(),
 }));
 
-afterEach(() => { vi.unstubAllEnvs(); vi.resetAllMocks(); });
+// Provider data is shared within the process for up to 10 minutes (`shared` in lib/http.ts); each test starts later
+// on a fake clock so nothing one test loaded or failed carries over to the next.
+let later = 0;
+beforeEach(() => { later += 11 * 60_000; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + later); });
+afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 
 describe('server data selection', () => {
   it('keeps the no-token fictional search working', async () => {

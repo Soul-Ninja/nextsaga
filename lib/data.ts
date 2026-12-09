@@ -9,19 +9,26 @@ import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
 import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
 import type { Anime, Seed } from './types';
+import { shared } from './http';
 import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 
 /**
  * The data every page renders: live TMDB data when TMDB_TOKEN is set (server only, never sent to browsers),
  * otherwise the labelled fictional sample. Cached per request; TMDB responses are cached for 6 hours.
  */
+// Requests every page needs are shared within the process for this long (`shared`), so a build or a burst of visitors
+// sends each once instead of once per page; freshness still comes from the 6-hour data cache underneath.
+const BURST_MS = 10 * 60_000;
+
 // MAL adds expected times and announced sequels' dates; if it is missing or down, TMDB data is shown unchanged.
+const malShows = shared(() => fetchMalShows(process.env.MAL_CLIENT_ID!), BURST_MS);
+const malUpcoming = shared(() => fetchMalUpcoming(process.env.MAL_CLIENT_ID!), BURST_MS);
 const malData = cache(async () => {
   const clientId = process.env.MAL_CLIENT_ID;
   if (!clientId) return null;
   const [shows, upcoming] = await Promise.all([
-    fetchMalShows(clientId).catch((error) => { console.warn('MAL: broadcast times skipped:', String(error)); return []; }),
-    fetchMalUpcoming(clientId).catch((error) => { console.warn('MAL: announced sequels skipped:', String(error)); return []; }),
+    malShows().catch((error) => { console.warn('MAL: broadcast times skipped:', String(error)); return []; }),
+    malUpcoming().catch((error) => { console.warn('MAL: announced sequels skipped:', String(error)); return []; }),
   ]);
   return { shows, upcoming };
 });
@@ -31,8 +38,9 @@ const withMal = async (seed: Seed): Promise<Seed> => {
 };
 
 // AniList's 100 most popular announced sequels (owner-approved 2026-12-08); none if AniList is down.
+const sharedAniListUpcoming = shared(() => fetchAniListUpcoming(), BURST_MS);
 const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
-  fetchAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
+  sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
 
 // shortcut: per source, only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
 const SEQUEL_LOOKUPS = 40;
@@ -82,11 +90,15 @@ const liveSeed = unstable_cache(
   { revalidate: 6 * 3600 },
 );
 
+// Pages rendering at the same time share one read of the schedule (a cold one is ~150 TMDB requests); a failed read is
+// retried after 10 seconds.
+const sharedLiveSeed = shared(() => liveSeed(), 60_000, 10_000);
+
 export const loadSeed = cache(async (): Promise<Seed> => {
   const token = process.env.TMDB_TOKEN;
   if (!token) return fictionalSeed;
   try {
-    return await liveSeed();
+    return await sharedLiveSeed();
   } catch (error) {
     // A production build must not ship an empty site: fail it loudly instead.
     if (process.env.NEXT_PHASE === 'phase-production-build') throw error;
@@ -148,7 +160,7 @@ const cachedAniList = unstable_cache(
 );
 
 // Wikidata's TMDB -> AniList ID and official-site table: one request a day; none (title matching only) if it fails.
-const cachedWikidata = unstable_cache(fetchWikidataLinks, ['wikidata-v1'], { revalidate: 24 * 3600 });
+const cachedWikidata = shared(unstable_cache(() => fetchWikidataLinks(), ['wikidata-v1'], { revalidate: 24 * 3600 }), BURST_MS);
 /** What Wikidata links to this title, or nothing when it has no entry or is unavailable. */
 export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
   if (!process.env.TMDB_TOKEN) return {};
@@ -175,9 +187,9 @@ export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   }
 }
 
-const cachedTrending = unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 });
+const cachedTrending = shared(unstable_cache(async () => fetchTrending(process.env.TMDB_TOKEN!), ['trending-v1'], { revalidate: 6 * 3600 }), BURST_MS);
 // All-time standings move slowly, so they are read once a day.
-const cachedAllTime = unstable_cache(async () => fetchAllTime(process.env.TMDB_TOKEN!), ['all-time-v2'], { revalidate: 24 * 3600 });
+const cachedAllTime = shared(unstable_cache(async () => fetchAllTime(process.env.TMDB_TOKEN!), ['all-time-v2'], { revalidate: 24 * 3600 }), BURST_MS);
 
 /** The ten anime with the most ratings on TMDB, for the Top 10's "All time" view; empty when unavailable. */
 export const loadAllTime = cache(async (): Promise<TrendingTitle[]> => {
@@ -200,7 +212,7 @@ export const loadTrending = cache(async (): Promise<TrendingTitle[]> => {
   }
 });
 
-const cachedCatalogCount = unstable_cache(async () => fetchCatalogCount(process.env.TMDB_TOKEN!), ['catalog-count-v1'], { revalidate: 24 * 3600 });
+const cachedCatalogCount = shared(unstable_cache(async () => fetchCatalogCount(process.env.TMDB_TOKEN!), ['catalog-count-v1'], { revalidate: 24 * 3600 }), BURST_MS);
 
 /** How many anime search covers, or null with fictional data or when TMDB is unavailable. */
 export const loadCatalogCount = cache(async (): Promise<number | null> => {

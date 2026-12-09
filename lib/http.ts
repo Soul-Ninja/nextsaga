@@ -28,3 +28,20 @@ export async function getJson<T>(
     await sleep(Number.isFinite(wait) && wait > 0 ? wait * 1000 : 1000 * attempt);
   }
 }
+
+/**
+ * Shares one call among everyone who asks while it runs, and reuses its result for `ttlMs`, within this server process.
+ * Next's data cache (unstable_cache) does not merge simultaneous misses, so a build rendering many pages at once
+ * otherwise sent the same provider request once per page (72 AniList requests in one build, against its 30 a minute).
+ * A failure is kept only for `failMs`, so a struggling provider is not asked again by every page, nor shunned for long.
+ */
+export function shared<T>(fn: () => Promise<T>, ttlMs: number, failMs = 5 * 60_000): () => Promise<T> {
+  let entry: { promise: Promise<T>; until: number } | null = null;
+  return () => {
+    if (entry && Date.now() < entry.until) return entry.promise;
+    const current = { promise: fn(), until: Date.now() + ttlMs };
+    entry = current;
+    current.promise.catch(() => { current.until = Math.min(current.until, Date.now() + failMs); });
+    return current.promise;
+  };
+}
