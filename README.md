@@ -1,35 +1,110 @@
 # Nextsaga
+
 **The Anime Anticipation & Live Release Radar**
 
-> **Functional prototype — live TMDB integration, with labelled fictional samples when no token is configured. Not approved for public launch.**
+> **Non-commercial prototype — live TMDB, MyAnimeList, and AniList integrations with clearly labelled fictional sample data when no `TMDB_TOKEN` is configured.**
 
-Nextsaga is an event-driven anime discovery and upcoming-release experience: **Apex** (flagship premiere), **Radar** (daily local-time airing schedule), **Horizon** (future releases), **My Universe** (personal follows) and **Pulse** (post-MVP community anticipation).
+Nextsaga is an event-driven anime discovery and upcoming-release tracker built around **release events** rather than static catalog pages. Every date keeps its true precision (`EXACT`, `DAY`, `MONTH`, `SEASON`, `YEAR`, or `TBA`), separates Japanese TV broadcasts from regional streaming availability, and converts exact times into the viewer's local timezone.
 
-## Documents
-1. [`AGENTS.md`](AGENTS.md) — how to work: hard rules, time and release-state rules, checks, sign-off boundaries.
-2. [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — what to build: requirements, acceptance tests, domain model, architecture, design, phases, tickets, release checklist, decisions.
-3. [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — provider evaluation, provenance and copyright gate.
+Live deployment: https://nextsaga.vercel.app
 
-## Current status
-- Data: **TMDB** (approved for non-commercial use). Copy `.env.example` to `.env.local` and set `TMDB_TOKEN` to load live data; without it the site shows labelled fictional samples. Set `MAL_CLIENT_ID` as well to add expected weekly broadcast times from **MyAnimeList** (allowed within its guidelines). AniList is pending a reply. On Vercel, a private Blob store plus `CRON_SECRET` turn on date-change history (see `.env.example`).
-- Data model, validator and fictional fixtures: in `lib/` (NW-002).
-- Checks: `npm run typecheck`, `npm run lint`, `npm test` (unit), `npm run e2e` (browser tests; first run `npx playwright install chromium`). CI runs all of them on every push.
-- Radar (this week in your local time) on `/`, using fictional data. Run `npm run dev` and open http://localhost:3000.
-- One-click follows (saved in this browser) and My Universe at `/my-universe`.
-- Horizon at `/horizon`: upcoming titles by season, filterable by format.
-- Featured premiere (Apex) with countdown on `/`, title pages at `/anime/[slug]`, title search at `/search`, and an About page at `/about`.
-- With `TMDB_TOKEN`, search queries TMDB TV and movies directly, including Japanese-language animation outside the upcoming feed. Release details are loaded in batches of four: upcoming dates and TBA production entries appear first, with an Upcoming filter. Future season premiere dates are read even when no next episode is listed. Pagination preserves the query/filter; partial detail failures show a warning. Search results open `/anime/tmdb-tv-ID` or `/anime/tmdb-movie-ID` on demand. A TV record and its movies remain separate titles, with a link to search matching upcoming titles instead of guessing franchise relationships.
-- Follows still store IDs locally, with public title labels in a separate localStorage key so out-of-feed titles remain visible after reload. No episode facts are cached in browser storage; open the title to load its release details.
-- The weekly feed is still a limited discovery selection and reads only the next episode per series. Exact airing times, full weekly coverage and date-change retention need further work. No database or deployment is included.
-- First milestone: **NW-001** (data rights and coverage), in parallel with mock-only prototype work.
+---
 
-## Rate limiting on Vercel
+## Core Features
 
-Search and title pages are rate-limited by the Vercel Firewall, counted per visitor IP. `proxy.ts` asks the firewall on each request and, over the limit, shows Nextsaga's own "Too many requests" page (`/rate-limited`, status 429) instead of Vercel's. One dashboard rule drives it:
+- **Apex (`/`):** Editorial hero slider featuring top upcoming premieres with live countdowns (only when an `EXACT` UTC timestamp is known). Auto-rotates while respecting `prefers-reduced-motion`, and lets visitors pin any upcoming title to the hero in `localStorage`.
+- **Radar (`/radar` and `/`):** Viewer-local 7-day release schedule grouped by the visitor's browser timezone (`Intl.DateTimeFormat`), distinguishing Japanese TV broadcasts from verified streaming/theatrical releases, paired with **Top 10 anime** (`This week` and `All time` from TMDB).
+- **Horizon (`/horizon`):** Upcoming releases grouped into `This season`, `Next season`, `Later`, and `Date not announced` (`TBA`), with a season-jump strip, format filters (`TV`, `Movies`, `OVA`, `ONA`, `Specials`), and genre/tag filters—implemented with plain links so filtering works without JavaScript.
+- **Title Pages (`/anime/[slug]`):** Release timeline with source evidence and date-change history, AniList season structure with TMDB episodes placed by Japan air date, characters and cast, staff, recommendations, and official YouTube trailer link-outs.
+- **Search (`/search`):** Direct search across TMDB Japanese-language animation (TV and film) with an `Upcoming` filter, pagination, and in-app rate limiting (`20/min`).
+- **My Universe (`/my-universe`):** One-click follow/unfollow persisted in `localStorage`—no accounts, cookies, or tracking. Surfaces upcoming milestones and date changes for followed titles.
+- **Date-Change History (`/api/history/refresh`):** Cron job (`vercel.json`, every 6 hours) that snapshots release windows to a private Vercel Blob store so postponements and date changes are preserved rather than silently overwritten.
 
-1. Vercel dashboard → the project → **Firewall** → **Rules** → **+ New Rule**.
+---
+
+## Data Sources & Attribution
+
+Nextsaga enforces a strict provenance and licensing gate documented in [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md):
+
+| Source | Role | Notes |
+|---|---|---|
+| **TMDB** (`TMDB_TOKEN`) | Catalog, upcoming feed, search, trending (`This week` / `All time`), backdrops, cast/crew, YouTube trailer keys, hotlinked `image.tmdb.org` artwork | Non-commercial use only; attribution required. Without `TMDB_TOKEN`, the app falls back to clearly labelled fictional fixtures (`lib/seed.ts`). |
+| **MyAnimeList API v2** (`MAL_CLIENT_ID`) | Expected weekly Japan broadcast slots and announced `"Season N"` TV sequels (`/anime/ranking?ranking_type=upcoming`) | Optional. Matched to TMDB titles; no MAL images are used. |
+| **AniList GraphQL** (`lib/anilist.ts`) | Title-page characters (hotlinked `s4.anilist.co` pictures) and season/sequel structure | Cached 6 hours; never called during builds; rate-limited to respect AniList's degraded 30 req/min limit. |
+
+---
+
+## Getting Started
+
+### Prerequisites
+- **Node.js** `>= 20.19`
+- **npm**
+
+### Local Setup
+
+1. Clone the repository and install dependencies:
+   ```bash
+   git clone https://github.com/Soul-Ninja/nextsaga.git
+   cd nextsaga
+   npm install
+   ```
+
+2. Configure environment variables by copying `.env.example` to `.env.local`:
+   ```bash
+   cp .env.example .env.local
+   ```
+   - `TMDB_TOKEN`: TMDB API Read Access Token (non-commercial). Leave blank to run with labelled fictional sample data.
+   - `MAL_CLIENT_ID`: *(Optional)* MyAnimeList Client ID (server-side only) for weekly broadcast times and announced `"Season N"` sequels.
+   - `NEXT_PUBLIC_SITE_URL`: Public URL used for `sitemap.ts` and metadata (defaults to `http://localhost:3000`).
+   - `CRON_SECRET` / `BLOB_READ_WRITE_TOKEN`: *(Optional, production/Blob only)* Enables date-change history snapshots via `/api/history/refresh`.
+
+3. Start the development server:
+   ```bash
+   npm run dev
+   ```
+   Open http://localhost:3000.
+
+---
+
+## Scripts & Checks
+
+| Command | Purpose |
+|---|---|
+| `npm run dev` | Start Next.js dev server |
+| `npm run build` | Production build |
+| `npm run start` | Serve production build |
+| `npm run typecheck` | Run TypeScript type checking (`tsc`) |
+| `npm run lint` | Run ESLint (`eslint .`) |
+| `npm test` | Run Vitest unit tests (`vitest run`) |
+| `npm run e2e` | Run Playwright end-to-end tests (install Chromium first with `npx playwright install chromium`) |
+
+---
+
+## Project Structure
+
+- `app/` — Next.js App Router pages and UI components (`/`, `/radar`, `/horizon`, `/my-universe`, `/search`, `/anime/[slug]`, `/about`, `/privacy`, `/terms`, `/rate-limited`, `/api/history/refresh`).
+- `lib/` — Domain types (`types.ts`), validation (`validate.ts`), data loaders (`data.ts`), provider clients (`tmdb.ts`, `mal.ts`, `anilist.ts`, `extras.ts`), scheduling & formatting (`radar.ts`, `horizon.ts`, `showcase.ts`, `countdown.ts`, `universe.ts`), and history/rate-limit helpers (`history.ts`, `historyStore.ts`, `rateLimit.ts`, `firewallLimit.ts`).
+- `e2e/` — Playwright user-journey tests.
+- `docs/` — Data source register and asset policy (`docs/DATA_SOURCES.md`).
+- `proxy.ts` — Vercel Firewall request check for `/search` and `/anime/*`.
+
+---
+
+## Rate Limiting on Vercel
+
+Search and title pages are rate-limited per visitor IP using Vercel Firewall (`proxy.ts` + `lib/firewallLimit.ts`, `RATE_LIMIT_ID = 'pages'`). Over the limit, visitors are rewritten to Nextsaga's `/rate-limited` page (HTTP `429`) while keeping their requested URL in the address bar.
+
+1. Vercel dashboard → your project → **Firewall** → **Rules** → **+ New Rule**.
 2. **If** `@vercel/firewall` · Rate limit ID `pages` (must match `RATE_LIMIT_ID` in `lib/firewallLimit.ts`).
-3. **Then** Rate Limit: fixed window, for example 60 seconds and 100 requests, keyed by IP. Keep the follow-up action as the default 429.
-4. Save, then **Publish**.
+3. **Then** Rate Limit: fixed window (e.g. 60 seconds, 100 requests, keyed by IP), keeping the default `429` action.
+4. Save and **Publish**.
 
-Hobby allows one rate-limit rule per project, so this replaces a path-based rule (for example one on `/search` and `/anime/*`). Delete or disable the old rule, or it will keep answering with Vercel's own 429 page first. If the rule is missing or the check fails or takes over 400 ms, the page loads normally. Link prefetches are not counted. Search also keeps its own in-app limit (20 per minute) with a countdown.
+On Vercel Hobby (one rate-limit rule per project), replace any older path-based rule on `/search` or `/anime/*` so Vercel does not intercept with its generic 429 page first. Link prefetches (`next-router-prefetch`) are excluded, and if the firewall check fails or exceeds 400 ms, pages load normally. Search also enforces an in-app limit of 20 requests per minute.
+
+---
+
+## Governing Documents
+
+1. [`AGENTS.md`](AGENTS.md) — Engineering rules, time/release-state invariants, checks, and sign-off boundaries.
+2. [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — Product requirements, acceptance tests, domain model, architecture, and decisions.
+3. [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — Provider evaluation register, provenance hierarchy, and asset/copyright rules.
