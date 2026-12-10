@@ -41,10 +41,15 @@ export function NavSkeleton() {
     };
     // Capture phase: next/link cancels the click's default action to navigate in place, so this must see it first.
     document.addEventListener('click', onClick, true);
-    return () => document.removeEventListener('click', onClick, true);
+    // Back or forward while a click is still loading cancels it: the browser is now going somewhere else.
+    const onPop = () => setPending(null);
+    window.addEventListener('popstate', onPop);
+    return () => { document.removeEventListener('click', onClick, true); window.removeEventListener('popstate', onPop); };
   }, []);
 
-  // The new page has arrived (or the visitor went elsewhere): hide the skeleton.
+  // The page changed (the click's page arrived, or back/forward went elsewhere): forget the click, or coming back
+  // to the page it started from would show its skeleton again with nothing left to clear it.
+  if (pending && pending.from !== pathname) setPending(null);
   const showing = pending && pending.from === pathname ? pending : null;
   const target = showing && skeletonFor(showing.to) ? showing.to : null;
   useEffect(() => {

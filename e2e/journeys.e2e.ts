@@ -59,6 +59,19 @@ test.describe('with a fixed timezone', () => {
     await expect(page.locator('#day-2026-11-20')).toContainText('8:45 PM');
   });
 
+  test('going back after a page has loaded shows the old page, not a loading skeleton', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/horizon');
+    await page.locator('main a[href^="/anime/"]').first().click();
+    await expect(page).toHaveURL(/\/anime\//);
+    await expect(page.locator('.skeleton-shell')).toHaveCount(0);
+    await page.goBack();
+    await expect(page).toHaveURL(/\/horizon$/);
+    await page.waitForTimeout(500); // past the skeleton's 150 ms delay
+    await expect(page.locator('.skeleton-shell')).toHaveCount(0);
+    await expect(page.locator('html')).not.toHaveAttribute('data-navigating');
+  });
+
   test('a corrupt saved follow list is treated as empty without errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
