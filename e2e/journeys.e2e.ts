@@ -131,6 +131,14 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByRole('button', { name: /^Pin .+ to the home page$/ })).toBeFocused();
   });
 
+  test('on a date-only release day the hero says what happens today, not that it is out', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('nextsaga:hero-pin', JSON.stringify('a-starfall')));
+    await at(page, new Date('2026-11-21T06:00:00Z')); // Nov 21 in India, the day Example Stream lists episode 5
+    await page.goto('/');
+    await expect(page.getByText('Streams today')).toBeVisible();
+    await expect(page.getByText(/time not announced|Release day|out now/i)).toHaveCount(0);
+  });
+
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
     await at(page, new Date('2026-11-20T15:14:50Z'));
     await page.clock.pauseAt(new Date('2026-11-20T15:14:57Z')); // a slow page load must not run the clock out first

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 import { countdownPhase, countdownTarget, type CountdownTarget } from '../lib/countdown';
 import { daysUntil } from '../lib/showcase';
 import type { ReleaseEvent } from '../lib/types';
-import { whenLabel, whereLabel } from '../lib/universe';
+import { whenLabel } from '../lib/universe';
 
 // One shared clock that ticks on each whole second while something is subscribed. The server has no clock to offer
 // (null), so pre-rendered HTML never shows seconds that are already wrong by the time the page arrives.
@@ -31,16 +31,19 @@ function Part({ value, label }: { value: string; label: string }) {
   );
 }
 
+// What happens today, in words that stay true: a Japan TV broadcast "airs", it is not "out" for everyone (AGENTS.md).
+const TODAY: Partial<Record<ReleaseEvent['kind'], string>> = { TV_BROADCAST: 'Airs today', STREAMING_RELEASE: 'Streams today', THEATRICAL_RELEASE: 'In cinemas today' };
+
 const Sep = () => <span className="cd-sep" aria-hidden="true">:</span>;
 
-/** "Thu, Feb 4, 2027 · Time not announced": the line under the clock that says what it counts to. The region is in the
+/** "Thu, Feb 4, 2027": the line under the clock that says what it counts to. The region is in the
  *  hero facts just above ("TV broadcast in Japan"), so it is not repeated. */
 function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, local: boolean): string {
   const w = event.window;
   if (w.precision === 'DAY') {
     const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
       .format(new Date(`${w.localDate}T00:00Z`)); // a calendar date, so no zone shift
-    return `${date} · Time not announced`;
+    return date; // owner decision 2026-12-10: an unknown time goes unsaid; the clock counts to the day's start
   }
   const when = new Intl.DateTimeFormat('en-US', { timeZone: zone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
     .format(new Date(target.startUtc));
@@ -81,8 +84,8 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
   if (state?.phase === 'RELEASE_DAY') {
     return (
       <div className="cd">
-        <p className="cd-word">Release day</p>
-        <p className="cd-line">{whereLabel(event)} today · Time not announced</p>
+        {/* Where it happens is already in the hero facts just above, so the words stand alone. */}
+        <p className="cd-word cd-live">{TODAY[event.kind] ?? 'Today'}</p>
       </div>
     );
   }

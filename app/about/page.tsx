@@ -16,7 +16,7 @@ export default async function AboutPage() {
       <ul>
         <li>Exact times are stored in UTC and shown in your timezone, so the Radar groups releases by <em>your</em> calendar day.</li>
         <li>Dates are only as precise as the source: “Fall 2027”, “2027” or “Release date TBA” never become a made-up day or a countdown.</li>
-        <li>The home-page countdown runs to an announced time when there is one. When only the date is known, it runs to the start of that day in the release’s own timezone (for a Japanese broadcast, midnight in Japan) and says the time is not announced. On the day itself it shows “Release day”, never “out now”: only a source can confirm that.</li>
+        <li>The home-page countdown runs to an announced time when there is one. When only the date is known, it runs to the start of that day in the release’s own timezone (for a Japanese broadcast, midnight in Japan), showing just the date. On the day itself it says what happens, such as “Airs today” for a TV broadcast, never “out now”: airing in Japan does not mean it can be watched everywhere.</li>
         <li>A Japanese TV broadcast, a streaming release in one country and a cinema opening are separate events. A broadcast airing does not mean the episode can be streamed where you are.</li>
         <li>When a date changes, the old date is kept and shown with the source that changed it.</li>
       </ul>
@@ -26,7 +26,7 @@ export default async function AboutPage() {
         <p>Everything on this site is currently <strong>fictional sample data</strong> used to build and test it. No real titles, dates, platforms or sources are shown yet.</p>
       ) : (
         <>
-          <p>Release dates come from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a> (The Movie Database), a community-built film and TV database, and are refreshed every few hours. TMDB lists TV episodes by the date they air in Japan, without a time, so those show as “time not announced”.</p>
+          <p>Release dates come from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a> (The Movie Database), a community-built film and TV database, and are refreshed every few hours. TMDB lists TV episodes by the date they air in Japan, without a time, so those show only the date.</p>
           <p>Where TMDB gives only a date, the expected time comes from the show’s weekly broadcast slot on <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a> and is marked “expected”: breaks, specials and delays can change it.</p>
           <p>Upcoming seasons that TMDB has no date for yet (such as a “Season 2” announced only for next year) take their announced year, season or date from MyAnimeList’s list of upcoming anime, exactly as precise as it is listed there.</p>
           <p>A title’s characters, their pictures and which are main characters come from <a href="https://anilist.co" rel="noopener noreferrer">AniList</a>, shown only when exactly one AniList entry has the same title. So does the list of seasons, because TMDB sometimes files several seasons as one: each season’s episodes are TMDB’s, placed in that season by the date they aired in Japan. Where <a href="https://www.wikidata.org" rel="noopener noreferrer">Wikidata</a> records which AniList entry a title is, that link is used instead of matching titles.</p>
