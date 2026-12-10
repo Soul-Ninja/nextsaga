@@ -41,6 +41,8 @@ const withMal = async (seed: Seed): Promise<Seed> => {
 const sharedAniListUpcoming = shared(() => fetchAniListUpcoming(), BURST_MS);
 const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
   sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
+/** MAL broadcast times and announced sequels, then AniList's: every page that shows a title's releases goes through this, so they agree. */
+const withSequels = async (seed: Seed): Promise<Seed> => withUpcomingSequels(await withMal(seed), await aniListUpcoming());
 
 // shortcut: per source, only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
 const SEQUEL_LOOKUPS = 40;
@@ -83,7 +85,7 @@ const liveSeed = unstable_cache(
   async () => {
     const tmdb = await withSequelSeries(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!);
     // MAL first, so AniList adds only the sequels TMDB and MAL do not already announce.
-    return withHistory(withUpcomingSequels(await withMal(tmdb), await aniListUpcoming()), await storedHistory());
+    return withHistory(await withSequels(tmdb), await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
   ['live-seed-v8'], // v8: AniList announced sequels
@@ -111,7 +113,7 @@ export async function loadSearch(query: string, page: number): Promise<CatalogSe
   const token = process.env.TMDB_TOKEN;
   if (token) {
     const result = await searchTmdb(token, query, page);
-    return { ...result, seed: await withMal(result.seed) };
+    return { ...result, seed: await withSequels(result.seed) };
   }
   return { seed: { ...fictionalSeed, anime: searchAnime(fictionalSeed, query) }, page: 1, hasMore: false };
 }
@@ -120,7 +122,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
   const token = process.env.TMDB_TOKEN;
   if (token && tmdbIdentity(slug)) {
     const seed = await fetchTmdbTitle(token, slug);
-    return seed && withHistory(await withMal(seed), await storedHistory());
+    return seed && withHistory(await withSequels(seed), await storedHistory());
   }
   const seed = await loadSeed();
   if (seed.unavailable) throw new Error('TMDB is unavailable');

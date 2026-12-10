@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAnimeSeed, loadSearch, loadSeed } from './data';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb } from './tmdb';
+import { fetchAniListUpcoming, parseUpcoming } from './anilist';
 import { seed } from './seed';
 
 // Outside Next.js there is no data cache; the wrapper itself is Next's, tested by Next.
@@ -10,11 +11,12 @@ vi.mock('./tmdb', async (importOriginal) => ({
   ...await importOriginal<typeof import('./tmdb')>(),
   fetchTmdbSeed: vi.fn(), fetchTmdbTitle: vi.fn(), searchTmdb: vi.fn(),
 }));
+vi.mock('./anilist', async (importOriginal) => ({ ...await importOriginal<typeof import('./anilist')>(), fetchAniListUpcoming: vi.fn() }));
 
 // Provider data is shared within the process for up to 10 minutes (`shared` in lib/http.ts); each test starts later
 // on a fake clock so nothing one test loaded or failed carries over to the next.
 let later = 0;
-beforeEach(() => { later += 11 * 60_000; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + later); });
+beforeEach(() => { later += 11 * 60_000; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + later); vi.mocked(fetchAniListUpcoming).mockResolvedValue([]); });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 
 describe('server data selection', () => {
@@ -57,5 +59,19 @@ describe('server data selection', () => {
     vi.stubEnv('TMDB_TOKEN', '');
     expect(await loadAnimeSeed(seed.anime[0]!.slug)).toBe(seed);
     expect(await loadAnimeSeed('not-a-title')).toBeNull();
+  });
+
+  it('gives title pages and search the same AniList-announced sequels as Horizon', async () => {
+    vi.stubEnv('TMDB_TOKEN', 'test');
+    const title = { fictional: false, anime: [{ id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example Warriors' }, format: 'TV' as const }], events: [], evidence: [] };
+    const entry = { id: 50, season: 'FALL', seasonYear: 2027, startDate: { year: 2027, month: null, day: null },
+      title: { english: 'Example Warriors Season 3', romaji: 'Reigai Senshi 3rd Season', native: null },
+      relations: { edges: [{ relationType: 'PREQUEL', node: { format: 'TV', title: { english: 'Example Warriors' } } }] } };
+    vi.mocked(fetchAniListUpcoming).mockResolvedValue([parseUpcoming(entry)!]);
+    vi.mocked(fetchTmdbTitle).mockResolvedValue(title);
+    vi.mocked(searchTmdb).mockResolvedValue({ seed: title, page: 1, hasMore: false });
+    const sequel = expect.objectContaining({ animeId: 'tmdb-tv-1', season: 3, window: { precision: 'SEASON', year: 2027, season: 'FALL' } });
+    expect((await loadAnimeSeed('tmdb-tv-1'))?.events).toEqual([sequel]);
+    expect((await loadSearch('example warriors', 1)).seed.events).toEqual([sequel]);
   });
 });

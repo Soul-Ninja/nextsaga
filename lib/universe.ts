@@ -68,9 +68,9 @@ export function windowLabel(w: ReleaseWindow, timeZone: string): string {
     new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', ...options }).format(new Date(`${date}T00:00Z`));
   switch (w.precision) {
     case 'EXACT':
-      return new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      return new Intl.DateTimeFormat('en-US', { timeZone, weekday: 'short', month: 'short', day: 'numeric', year: 'numeric', hour: 'numeric', minute: '2-digit' })
         .format(new Date(w.instantUtc));
-    case 'DAY': return `${utc(w.localDate, { weekday: 'short', month: 'short', day: 'numeric' })} (time not announced)`;
+    case 'DAY': return `${utc(w.localDate, { weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })} (time not announced)`;
     case 'MONTH': return utc(monthStart(w.year, w.month), { month: 'long', year: 'numeric' });
     case 'SEASON': return `${w.season[0]}${w.season.slice(1).toLowerCase()} ${w.year}`;
     case 'YEAR': return String(w.year);

@@ -84,6 +84,8 @@ export function Radar({ builtAt }: { builtAt: string }) {
           <h2 id="radar-heading">{weekOffset === 0 ? 'This week’s Radar' : `Radar · ${range}`}</h2>
           <p className="zone">
             {view.local ? `Times in ${zoneName(view.zone, view.now)}.` : 'Times in Japan time until your local time loads.'}
+            {/* TMDB lists only each show's next episode, so later weeks hold premieres and little else until they come closer. */}
+            {weekOffset > 0 && ' Weeks ahead list premieres and each show’s next episode only, so they fill in as they get closer.'}
           </p>
         </div>
         <div className="week-nav">

@@ -56,12 +56,12 @@ describe('upcomingFor', () => {
 describe('windowLabel', () => {
   it('shows exact times in the viewer’s zone', () => {
     const w = { precision: 'EXACT', instantUtc: '2026-11-20T15:15:00Z' } as const;
-    expect(windowLabel(w, 'Asia/Kolkata')).toBe('Fri, Nov 20, 8:45 PM');
-    expect(windowLabel(w, 'America/Los_Angeles')).toBe('Fri, Nov 20, 7:15 AM');
+    expect(windowLabel(w, 'Asia/Kolkata')).toBe('Fri, Nov 20, 2026, 8:45 PM');
+    expect(windowLabel(w, 'America/Los_Angeles')).toBe('Fri, Nov 20, 2026, 7:15 AM');
   });
 
   it('never adds precision the source did not give', () => {
-    expect(windowLabel({ precision: 'DAY', localDate: '2026-11-21' }, 'America/Los_Angeles')).toBe('Sat, Nov 21 (time not announced)');
+    expect(windowLabel({ precision: 'DAY', localDate: '2026-11-21' }, 'America/Los_Angeles')).toBe('Sat, Nov 21, 2026 (time not announced)');
     expect(windowLabel({ precision: 'MONTH', year: 2027, month: 1 }, 'Asia/Kolkata')).toBe('January 2027');
     expect(windowLabel({ precision: 'SEASON', year: 2027, season: 'FALL' }, 'Asia/Kolkata')).toBe('Fall 2027');
     expect(windowLabel({ precision: 'YEAR', year: 2027 }, 'Asia/Kolkata')).toBe('2027');
