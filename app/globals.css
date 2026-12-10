@@ -42,7 +42,7 @@ h3 { font-size: 1.05rem; font-weight: 600; }
 /* ---- Frame: header, page width, footer */
 .site, main { max-width: var(--wide); margin: 0 auto; padding: 1rem var(--gutter); }
 main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable line length */
-.site-header { position: relative; }
+.site-header { position: relative; z-index: 1; background: var(--bg); } /* sits above the hero's backdrop wash, which bleeds upward through main's padding */
 .site-header::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--dusk); opacity: 0.75; }
 .site { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text); text-decoration: none; }
@@ -54,7 +54,7 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
 .main-nav a { display: flex; align-items: center; min-height: 44px; padding: 0 0.75rem; color: var(--muted); font-weight: 600; text-decoration: none; transition: color 0.15s; }
 .main-nav a:hover { color: var(--text); }
 .main-nav a[aria-current='page'] { color: var(--text); box-shadow: inset 0 -2px var(--signal); }
-.site-search { display: flex; justify-self: end; width: min(100%, 19rem); }
+.site-search { display: flex; justify-self: end; width: min(100%, 15rem); }
 .site-search input { flex: 1; border-radius: 8px 0 0 8px; border-right: 0; }
 .site-search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 0 8px 8px 0; background: var(--surface); color: var(--text); cursor: pointer; }
 .site-search button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
