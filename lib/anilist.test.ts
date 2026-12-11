@@ -69,6 +69,23 @@ describe('walkSequels', () => {
   });
 });
 
+describe('walkSequels through films and OVAs between seasons', () => {
+  it('walks Season 1 -> OVA -> Season 2 (as AniList links some series) without listing the OVA', () => {
+    const s2 = { ...entry(3, 'Example 2nd Season'), relations: { edges: [] } };
+    const ova = { ...entry(2, 'Example OVA'), format: 'OVA', relations: { edges: [sequel(s2)] } };
+    const s1 = { ...entry(1, 'Example'), relations: { edges: [sequel(ova)] } };
+    expect(walkSequels(s1, new Set([1])).entries.map((e) => e.id)).toEqual([3]);
+  });
+  it('continues from an OVA when the nesting ran out there, and gives up after a run of films', () => {
+    const ova = { ...entry(2, 'Example OVA'), format: 'OVA' }; // no relations: fetch more from here
+    expect(walkSequels({ ...entry(1, 'Example'), relations: { edges: [sequel(ova)] } }, new Set([1]))).toEqual({ entries: [], continueFrom: ova });
+    const film3 = { ...entry(5, 'Film 3'), format: 'MOVIE', relations: { edges: [sequel({ ...entry(6, 'Example S2'), relations: { edges: [] } })] } };
+    const film2 = { ...entry(4, 'Film 2'), format: 'MOVIE', relations: { edges: [sequel(film3)] } };
+    const film1 = { ...entry(3, 'Film 1'), format: 'MOVIE', relations: { edges: [sequel(film2)] } };
+    expect(walkSequels({ ...entry(1, 'Example'), relations: { edges: [sequel(film1)] } }, new Set([1])).entries).toEqual([]);
+  });
+});
+
 describe('seasonName and toSeasons', () => {
   it('names each season by what follows the series title, and keeps only the facts given', () => {
     const first = entry(1, 'Re:Example');
@@ -208,6 +225,13 @@ describe('upcoming sequels', () => {
     expect(u?.season).toEqual({ anilistId: 50, name: '', status: 'NOT_YET_RELEASED', start: { year: 2027 }, quarter: { year: 2027, season: 'FALL' } });
     expect(parseUpcoming(upcomingEntry({ relations: { edges: [] } }))).toBeNull();
     expect(parseUpcoming(upcomingEntry({ id: -1 }))).toBeNull();
+  });
+  it('finds the series through a film between seasons (Season 2 -> film -> Season 3)', () => {
+    const u = parseUpcoming(upcomingEntry({ relations: { edges: [
+      { relationType: 'PREQUEL', node: { format: 'MOVIE', title: { english: 'Example Warriors the Movie' },
+        relations: { edges: [{ relationType: 'PREQUEL', node: { format: 'TV', title: { english: 'Example Warriors Season 2', romaji: 'Reigai Senshi 2nd Season' } } }] } } },
+    ] } }));
+    expect(u?.seriesTitles).toEqual(['Example Warriors', 'Reigai Senshi']);
   });
   it('names the sequel by what follows the series title, else by its suffix', () => {
     const u = parseUpcoming(upcomingEntry())!;

@@ -1,4 +1,5 @@
 import type { ReleaseEvent } from './types';
+import { span } from './universe';
 
 export interface Countdown { days: number; hours: number; minutes: number; seconds: number }
 
@@ -39,8 +40,9 @@ const nextDay = (localDate: string) => new Date(Date.parse(`${localDate}T00:00Z`
 export type CountdownTarget = {
   startUtc: string; // the countdown ends here
   endUtc: string; // the release day (or moment) is over here
-  time: 'CONFIRMED' | 'EXPECTED' | 'DAY_START';
+  time: 'CONFIRMED' | 'EXPECTED' | 'DAY_START' | 'WINDOW_START';
   timezone?: string;
+  precision?: 'MONTH' | 'SEASON' | 'YEAR'; // WINDOW_START only: how much the source announced
 };
 
 export function countdownTarget(event: ReleaseEvent): CountdownTarget | null {
@@ -55,17 +57,33 @@ export function countdownTarget(event: ReleaseEvent): CountdownTarget | null {
 }
 
 /**
+ * An approximate countdown for a window with no single day (owner decision 2026-12-12): it runs to the first moment of
+ * the announced month, season or year (start of July 2027, Spring = April, a year = January 1), in Japan time for a
+ * Japan release and otherwise in the viewer's zone. WINDOW_START marks it so every display says it is approximate and
+ * never presents that moment as the release date. Null for TBA and for windows countdownTarget already handles.
+ */
+export function approxTarget(event: ReleaseEvent, viewerZone: string): CountdownTarget | null {
+  const w = event.window;
+  if (w.precision !== 'MONTH' && w.precision !== 'SEASON' && w.precision !== 'YEAR') return null;
+  const [start, end] = span(w)!;
+  const zone = event.region === 'JP' ? 'Asia/Tokyo' : viewerZone;
+  return { startUtc: zonedDayStart(start, zone), endUtc: zonedDayStart(end, zone), time: 'WINDOW_START', timezone: zone, precision: w.precision };
+}
+
+/**
  * Where a countdown stands. RELEASE_DAY is the listed day in progress with no announced time, and REACHED means the
  * listed time or day is behind us. Neither says the title is out: only a source can confirm availability.
  */
 export type CountdownPhase =
   | { phase: 'COUNTING'; left: Countdown }
   | { phase: 'RELEASE_DAY' }
+  | { phase: 'WINDOW_OPEN' } // inside the announced month, season or year, day still unknown
   | { phase: 'REACHED' };
 
 export function countdownPhase(target: CountdownTarget, now: string): CountdownPhase {
   const left = countdown(target.startUtc, now);
   if (left) return { phase: 'COUNTING', left };
   if (target.time === 'DAY_START' && Date.parse(now) < Date.parse(target.endUtc)) return { phase: 'RELEASE_DAY' };
+  if (target.time === 'WINDOW_START' && Date.parse(now) < Date.parse(target.endUtc)) return { phase: 'WINDOW_OPEN' };
   return { phase: 'REACHED' };
 }

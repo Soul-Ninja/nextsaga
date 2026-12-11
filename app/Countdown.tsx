@@ -1,8 +1,8 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { countdownPhase, countdownTarget, type CountdownTarget } from '../lib/countdown';
-import { daysUntil, windowCountdown } from '../lib/showcase';
+import { approxTarget, countdownPhase, countdownTarget, type CountdownTarget } from '../lib/countdown';
+import { daysUntil } from '../lib/showcase';
 import type { ReleaseEvent } from '../lib/types';
 import { whenLabel, windowLabel } from '../lib/universe';
 
@@ -36,6 +36,7 @@ const TODAY: Partial<Record<ReleaseEvent['kind'], string>> = { TV_BROADCAST: 'Ai
 
 const ONLY = { MONTH: 'Only the month is announced', SEASON: 'Only the season is announced', YEAR: 'Only the year is announced' } as const;
 const SEASON_START = { WINTER: 'January', SPRING: 'April', SUMMER: 'July', FALL: 'October' } as const;
+const THIS = { MONTH: 'this month', SEASON: 'this season', YEAR: 'this year' } as const;
 
 const Sep = () => <span className="cd-sep" aria-hidden="true">:</span>;
 
@@ -43,6 +44,11 @@ const Sep = () => <span className="cd-sep" aria-hidden="true">:</span>;
  *  hero facts just above ("TV broadcast in Japan"), so it is not repeated. */
 function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, local: boolean): string {
   const w = event.window;
+  if (w.precision === 'MONTH' || w.precision === 'SEASON' || w.precision === 'YEAR') {
+    const where = target.timezone === 'Asia/Tokyo' ? ', Japan time' : local ? ', your time' : '';
+    const season = w.precision === 'SEASON' ? ` (${SEASON_START[w.season]} 1)` : '';
+    return `Approximate · counting to the start of ${windowLabel(w, zone)}${season}${where}`;
+  }
   if (w.precision === 'DAY') {
     const date = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', weekday: 'short', month: 'short', day: 'numeric', year: 'numeric' })
       .format(new Date(`${w.localDate}T00:00Z`)); // a calendar date, so no zone shift
@@ -57,38 +63,14 @@ function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, 
  * The featured-title countdown, for any release event. It runs DAYS : HOURS : MINUTES : SECONDS to an announced time,
  * or to the start of the listed day in the release's own zone when only the date is known, and says which. On the day
  * it switches to a release-day state; after it, to a neutral "reached" state. It never declares a title released.
- * A month, season or year counts whole days to the window's first day, marked approximate (windowCountdown); TBA
- * gets no count at all. None of these ever shows hours or seconds, which would invent a time.
+ * A month, season or year runs the same clock to the window's first moment (approxTarget), always labelled approximate
+ * with what was announced; inside the window it says "expected this month". TBA gets no count at all.
  */
 export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseEvent; zone: string; local: boolean; now: string }) {
-  const target = countdownTarget(event);
+  const target = countdownTarget(event) ?? approxTarget(event, zone);
   const second = useSecond(target !== null);
 
   if (!target) {
-    const approx = windowCountdown(event, now, zone);
-    const label = windowLabel(event.window, zone);
-    if (approx?.phase === 'BEFORE') {
-      // Days only: hours and seconds would claim a precision the source never gave.
-      return (
-        <div className="cd">
-          <div className="cd-clock" role="timer" aria-label={`About ${plural(approx.days, 'day')} until ${label} begins. ${ONLY[approx.precision]}.`}>
-            <span className="cd-clock-digits" aria-hidden="true">
-              <Part value={String(approx.days)} label={approx.days === 1 ? 'Day' : 'Days'} />
-            </span>
-          </div>
-          <p className="cd-line">Approximate · counting to the start of {label}{event.window.precision === 'SEASON' && `, ${SEASON_START[event.window.season]} ${event.window.year}`}</p>
-          <p className="cd-note">{ONLY[approx.precision]}, so it can arrive any time {approx.precision === 'YEAR' ? 'that year' : `in ${label}`}.</p>
-        </div>
-      );
-    }
-    if (approx?.phase === 'DURING') {
-      return (
-        <div className="cd">
-          <p className="cd-word">{label}</p>
-          <p className="cd-line">Expected {approx.precision === 'MONTH' ? 'this month' : approx.precision === 'SEASON' ? 'this season' : 'this year'} · {ONLY[approx.precision].toLowerCase()}</p>
-        </div>
-      );
-    }
     const days = daysUntil(event, now, zone);
     if (days !== null && days >= 0) {
       return (
@@ -117,6 +99,15 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
       </div>
     );
   }
+  if (state?.phase === 'WINDOW_OPEN') {
+    const precision = target.precision ?? 'YEAR';
+    return (
+      <div className="cd">
+        <p className="cd-word">{windowLabel(event.window, zone)}</p>
+        <p className="cd-line">Expected {THIS[precision]} · {ONLY[precision].toLowerCase()}</p>
+      </div>
+    );
+  }
   if (state?.phase === 'REACHED') {
     return (
       <div className="cd">
@@ -133,7 +124,7 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
   const parts = left
     ? [String(left.days), pad(left.hours), pad(left.minutes), pad(left.seconds)]
     : ['–', '––', '––', '––'];
-  const spoken = left && `${plural(left.days, 'day')}, ${plural(left.hours, 'hour')} and ${plural(left.minutes, 'minute')} to go`;
+  const spoken = left && `${target.precision ? 'About ' : ''}${plural(left.days, 'day')}, ${plural(left.hours, 'hour')} and ${plural(left.minutes, 'minute')} to go${target.precision ? ` until ${windowLabel(event.window, zone)} begins. ${ONLY[target.precision]}.` : ''}`;
   return (
     <div className="cd">
       <div className="cd-clock" role="timer" aria-label={spoken ?? 'Countdown loading'}>
@@ -145,6 +136,9 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
         </span>
       </div>
       <p className="cd-line">{line}</p>
+      {target.precision && (
+        <p className="cd-note">{ONLY[target.precision]}, so it can arrive any time {target.precision === 'YEAR' ? 'that year' : `in ${windowLabel(event.window, zone)}`}.</p>
+      )}
     </div>
   );
 }

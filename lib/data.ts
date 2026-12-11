@@ -142,7 +142,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
 // ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
 // Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
 
-const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v4'], { revalidate: 6 * 3600 }); // v4: rating, unrounded
+const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v5'], { revalidate: 6 * 3600 }); // v5: every YouTube trailer, not just one
 
 export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
   if (!process.env.TMDB_TOKEN) return null;
@@ -168,7 +168,7 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
 
 const cachedAniList = unstable_cache(
   (titles: string[], format: 'TV' | 'MOVIE', anilistId?: number) => fetchAniList(titles, format, fetch, anilistId),
-  ['anilist-v6'], { revalidate: 6 * 3600 }, // v6: by Wikidata's AniList ID when it has one
+  ['anilist-v7'], { revalidate: 6 * 3600 }, // v7: seasons linked through an OVA or film between them
 );
 
 // Wikidata's TMDB -> AniList ID and official-site table: one request a day; none (title matching only) if it fails.

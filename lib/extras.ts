@@ -2,20 +2,23 @@ import { isPosterPath } from './poster';
 import { isAnime, tmdbGet, tmdbIdentity } from './tmdb';
 
 /**
- * The richer facts a title page shows beyond its release dates: banner art, the official trailer, key staff, voice
+ * The richer facts a title page shows beyond its release dates: banner art, YouTube trailers, key staff, voice
  * cast, TMDB keywords and recommended anime. All from TMDB (approved; see docs/DATA_SOURCES.md), fetched in one
  * request per title and validated here, because TMDB is an external source.
  */
 export interface TitleExtras {
   backdropPath?: string;
   rating?: { average: number; count: number }; // TMDB's user score out of 10 and its number of ratings (combined with AniList's for display)
-  trailer?: { youtubeKey: string; name: string };
+  trailers: Trailer[]; // YouTube trailers and teasers, best first (official trailer, official teaser, then the rest)
   crew: Array<{ role: string; names: string[] }>;
   cast: Array<{ name: string; character: string; profilePath?: string }>;
   keywords: string[];
   recommendations: LinkedTitle[];
   seasons: SeasonSummary[]; // TV only, in order, specials (season 0) last
 }
+
+/** A YouTube video to play in the trailer player: its 11-character ID and the name its uploader gave it. */
+export interface Trailer { youtubeKey: string; name: string }
 
 /** One season as TMDB lists it on the series. `airDate` is the Japan TV date of its first episode, a date with no time. */
 export interface SeasonSummary { number: number; name: string; episodeCount: number; airDate?: string }
@@ -67,13 +70,19 @@ export function linkedTitle(item: unknown, kind?: 'tv' | 'movie'): LinkedTitle |
   return { id: `tmdb-${k}-${item.id}`, title: title.trim(), format: k === 'tv' ? 'TV' : 'MOVIE', ...(isPosterPath(item.poster_path) && { posterPath: item.poster_path }) };
 }
 
-/** The official YouTube trailer if there is one, else an official teaser, else any YouTube trailer. */
-function pickTrailer(videos: unknown): TitleExtras['trailer'] {
-  const list = rows(row(videos) ? videos.results : undefined).filter((v) => v.site === 'YouTube' && typeof v.key === 'string' && YOUTUBE_KEY.test(v.key));
-  const best = list.find((v) => v.type === 'Trailer' && v.official === true)
-    ?? list.find((v) => v.type === 'Teaser' && v.official === true)
-    ?? list.find((v) => v.type === 'Trailer');
-  return best ? { youtubeKey: best.key as string, name: text(best.name) ? best.name.trim() : 'Trailer' } : undefined;
+const TRAILERS_MAX = 8;
+// Lower is better: official trailers, official teasers, other trailers, other teasers.
+const trailerRank = (v: Row) => (v.type === 'Trailer' ? 0 : 1) + (v.official === true ? 0 : 2);
+
+/** YouTube trailers and teasers only (no featurettes, clips or other sites), each key checked, best first, no repeats. */
+function pickTrailers(videos: unknown): Trailer[] {
+  const seen = new Set<string>();
+  return rows(row(videos) ? videos.results : undefined)
+    .filter((v) => v.site === 'YouTube' && (v.type === 'Trailer' || v.type === 'Teaser') && typeof v.key === 'string' && YOUTUBE_KEY.test(v.key))
+    .sort((a, b) => trailerRank(a) - trailerRank(b)) // stable: TMDB's own order within a rank
+    .filter((v) => !seen.has(v.key as string) && seen.add(v.key as string))
+    .slice(0, TRAILERS_MAX)
+    .map((v) => ({ youtubeKey: v.key as string, name: text(v.name) ? v.name.trim() : v.type === 'Teaser' ? 'Teaser' : 'Trailer' }));
 }
 
 /** Key staff from either shape: TV aggregate credits (`jobs: [{job}]`) or film credits (`job`). */
@@ -156,7 +165,7 @@ export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
   return {
     ...(isPosterPath(d.backdrop_path) && { backdropPath: d.backdrop_path }),
     ...(rated && { rating: { average: d.vote_average as number, count: d.vote_count as number } }),
-    ...(pickTrailer(d.videos) && { trailer: pickTrailer(d.videos) }),
+    trailers: pickTrailers(d.videos),
     crew: pickCrew(kind === 'tv' ? d.aggregate_credits : d.credits),
     cast: pickCast(kind === 'tv' ? d.aggregate_credits : d.credits),
     keywords: pickKeywords(d.keywords),

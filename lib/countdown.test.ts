@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { countdown, countdownPhase, countdownTarget, zonedDayStart } from './countdown';
+import { countdown, countdownPhase, countdownTarget, zonedDayStart, approxTarget } from './countdown';
 import type { ReleaseEvent } from './types';
 
 describe('countdown', () => {
@@ -73,5 +73,27 @@ describe('countdownPhase', () => {
     const exact = countdownTarget(event({ precision: 'EXACT', instantUtc: '2027-01-10T14:30:00Z' }))!;
     expect(countdownPhase(exact, '2027-01-10T14:29:59Z').phase).toBe('COUNTING');
     expect(countdownPhase(exact, '2027-01-10T14:30:00Z')).toEqual({ phase: 'REACHED' });
+  });
+});
+
+describe('approxTarget (month, season or year only)', () => {
+  const ev = (window: ReleaseEvent['window'], region?: string): ReleaseEvent => ({ id: 'x', animeId: 'a', kind: 'TV_BROADCAST', window, status: 'ANNOUNCED', evidenceIds: [], updatedAt: '2026-12-12T00:00:00Z', ...(region && { region }) });
+  it('counts to the first moment of the month in Japan time for a Japan release', () => {
+    expect(approxTarget(ev({ precision: 'MONTH', year: 2027, month: 7 }, 'JP'), 'America/New_York'))
+      .toEqual({ startUtc: '2027-06-30T15:00:00.000Z', endUtc: '2027-07-31T15:00:00.000Z', time: 'WINDOW_START', timezone: 'Asia/Tokyo', precision: 'MONTH' });
+  });
+  it("uses the viewer's zone when the region is unknown, the season's first month and January 1 for a year", () => {
+    expect(approxTarget(ev({ precision: 'SEASON', year: 2027, season: 'SPRING' }), 'UTC')?.startUtc).toBe('2027-04-01T00:00:00.000Z');
+    expect(approxTarget(ev({ precision: 'YEAR', year: 2028 }), 'Asia/Kolkata')?.startUtc).toBe('2027-12-31T18:30:00.000Z');
+  });
+  it('is open for the whole window, then reached', () => {
+    const t = approxTarget(ev({ precision: 'MONTH', year: 2027, month: 7 }, 'JP'), 'UTC')!;
+    expect(countdownPhase(t, '2027-06-30T14:59:59Z').phase).toBe('COUNTING');
+    expect(countdownPhase(t, '2027-07-15T00:00:00Z')).toEqual({ phase: 'WINDOW_OPEN' });
+    expect(countdownPhase(t, '2027-08-01T00:00:00Z')).toEqual({ phase: 'REACHED' });
+  });
+  it('gives nothing for TBA or for windows with a real day', () => {
+    expect(approxTarget(ev({ precision: 'TBA' }), 'UTC')).toBeNull();
+    expect(approxTarget(ev({ precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' }), 'UTC')).toBeNull();
   });
 });

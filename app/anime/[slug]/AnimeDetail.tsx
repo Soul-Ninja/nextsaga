@@ -2,7 +2,8 @@
 
 import Link from 'next/link';
 import { aniSeasonFacts, combinedRating, officialSite, type AniListTitle } from '../../../lib/anilist';
-import type { TitleExtras } from '../../../lib/extras';
+import type { TitleExtras, Trailer } from '../../../lib/extras';
+import { titleFaq } from '../../../lib/faq';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
@@ -14,6 +15,7 @@ import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
 import { TitleRail } from '../../TitleRail';
+import { TrailerLink, TrailerPlayer } from '../../TrailerPlayer';
 import { useViewer } from '../../useViewer';
 
 const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: string, from: string]> = {
@@ -25,7 +27,7 @@ const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: str
 const shortDate = (instant: string, timeZone: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone, month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(instant));
 
-/** "Opens in a new tab" icon: the trailer plays on YouTube, not here (no third-party scripts on Nextsaga). */
+/** "Opens in a new tab" icon, for links that leave Nextsaga. */
 const External = () => (
   <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
 );
@@ -46,8 +48,9 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
   const title = titleOf(anime);
   const facts = [anime.format === 'MOVIE' ? 'Movie' : anime.format === 'TV' ? 'TV series' : anime.format, ...(anime.studios ?? []).slice(0, 2)].filter(Boolean).join(' · ');
   const staff = extras?.crew ?? [];
-  // TMDB's trailer first; when TMDB has none, AniList's for the series (its first season with one).
-  const trailer = extras?.trailer?.youtubeKey ?? characters?.seasons.find((s) => s.trailer)?.trailer;
+  // TMDB's trailers first, then each AniList season's, once each.
+  const trailers = [...(extras?.trailers ?? []), ...(characters?.seasons ?? []).flatMap((s): Trailer[] => (s.trailer ? [{ youtubeKey: s.trailer, name: `${s.name} trailer` }] : []))]
+    .filter((t, i, all) => all.findIndex((o) => o.youtubeKey === t.youtubeKey) === i);
   const site = (characters && officialSite(characters.seasons)) || wikiSite; // AniList's newest season first, else Wikidata's
   // One score from TMDB's and AniList's ratings, weighted by how many each has (method on the About page).
   const rating = combinedRating(extras?.rating, characters?.rating);
@@ -60,6 +63,16 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
     ...seed.anime.flatMap((other) =>
       (other.relations ?? []).filter((r) => r.animeId === anime.id).map((r) => [RELATION[r.type][1], other] as const)),
   ].filter((r): r is readonly [string, Anime] => r[1] !== undefined);
+
+  // Answers come only from what this page already shows (lib/faq.ts), in the viewer's own time zone.
+  const faq = titleFaq({
+    anime, title, zone: view.zone,
+    next: upcomingFor(seed, [anime.id], view.now)[0]?.next,
+    seasons: characters && characters.seasons.length > 0
+      ? characters.seasons.map((s) => ({ name: s.name, episodes: s.episodes }))
+      : (extras?.seasons ?? []).filter((s) => s.number > 0).map((s) => ({ name: s.name, episodes: s.episodeCount })),
+    directors: staff.find((c) => c.role === 'Director')?.names ?? [],
+  });
 
   const startOf = (w: Parameters<typeof span>[0]) => span(w)?.[0] ?? '\uffff';
   const events = seed.events
@@ -88,10 +101,10 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
             <FollowButton animeId={anime.id} title={title} primary />
             <ShelfPicker anime={anime} title={title} />
             {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
-            {trailer && (
-              <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noopener noreferrer">
-                Watch trailer <External /><span className="sr-only"> on YouTube (opens in a new tab)</span>
-              </a>
+            {trailers[0] && (
+              <TrailerLink className="btn" youtubeKey={trailers[0].youtubeKey}>
+                Watch trailer<span className="sr-only"> for {title}</span>
+              </TrailerLink>
             )}
           </div>
         </div>
@@ -133,6 +146,8 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
             )}
           </section>
 
+          <TrailerPlayer trailers={trailers} title={title} backdropPath={extras?.backdropPath} />
+
           {/* AniList's seasons when it has this series (each season and part separately); otherwise TMDB's, which may
               file several seasons as one. */}
           {characters && characters.seasons.length > 0 ? (
@@ -144,9 +159,9 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
                     <Link href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
                     <span className="season-facts">{aniSeasonFacts(s)}</span>
                     {s.trailer && (
-                      <a className="season-trailer" href={`https://www.youtube.com/watch?v=${s.trailer}`} target="_blank" rel="noopener noreferrer">
-                        Trailer <External /><span className="sr-only"> for {s.name} on YouTube (opens in a new tab)</span>
-                      </a>
+                      <TrailerLink className="season-trailer" youtubeKey={s.trailer}>
+                        Trailer<span className="sr-only"> for {s.name}</span>
+                      </TrailerLink>
                     )}
                   </li>
                 ))}
@@ -202,6 +217,18 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
               </ul>
             </section>
           )}
+
+          <section aria-labelledby="faq-heading" className="title-section faq">
+            <h2 id="faq-heading">{title} FAQ</h2>
+            <div className="faq-list">
+              {faq.map((item) => (
+                <details key={item.q} className="faq-item">
+                  <summary><h3>{item.q}</h3><span className="faq-sign" aria-hidden="true" /></summary>
+                  <p>{item.a}</p>
+                </details>
+              ))}
+            </div>
+          </section>
 
           {extras && <TitleRail id="similar-heading" title="More like this" items={extras.recommendations} />}
         </div>

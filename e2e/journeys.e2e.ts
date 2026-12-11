@@ -146,7 +146,7 @@ test.describe('with a fixed timezone', () => {
   test('a genre on the home page opens Horizon filtered to it', async ({ page }) => {
     await at(page, MONDAY);
     await page.goto('/');
-    await page.getByRole('link', { name: /^Fantasy/ }).click();
+    await page.getByRole('main').getByRole('link', { name: /^Fantasy/ }).click();
     await expect(page).toHaveURL(/\/horizon\?genre=Fantasy$/);
     await expect(page.getByRole('main').getByRole('link', { name: 'Glass Orchard Season 2' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Lantern Tide' })).toHaveCount(0);
@@ -176,13 +176,13 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByText(/time not announced|Release day|out now/i)).toHaveCount(0);
   });
 
-  test('a season-only release gets an approximate count of days, never a time', async ({ page }) => {
+  test('a season-only release runs a full countdown to the start of the season, labelled approximate', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('nextsaga:hero-pin', JSON.stringify('a-orchard-2')));
     await at(page, new Date('2026-11-20T06:00:00Z'));
     await page.goto('/');
-    await expect(page.getByRole('timer')).toHaveAccessibleName(/^About \d+ days until Fall 2027 begins\. Only the season is announced\.$/);
-    await expect(page.getByText('Approximate · counting to the start of Fall 2027, October 2027')).toBeVisible();
-    await expect(page.getByText(/hours|seconds/i)).toHaveCount(0);
+    await expect(page.getByRole('timer')).toHaveAccessibleName(/^About \d+ days, \d+ hours? and \d+ minutes? to go until Fall 2027 begins\. Only the season is announced\.$/);
+    await expect(page.getByText('Approximate · counting to the start of Fall 2027 (October 1), Japan time')).toBeVisible();
+    await expect(page.getByText('Only the season is announced, so it can arrive any time in Fall 2027.')).toBeVisible();
   });
 
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {

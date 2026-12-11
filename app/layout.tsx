@@ -31,6 +31,14 @@ export const metadata: Metadata = {
 // The browser chrome on phones matches the black frame.
 export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' };
 
+// Every link goes to a real page or filter on the site; nothing here promises a page that does not exist.
+const FOOTER_LINKS: Array<[heading: string, links: Array<[label: string, href: string]>]> = [
+  ['Release dates', [['This week on the Radar', '/radar'], ['All upcoming anime', '/horizon'], ['Upcoming movies', '/horizon?format=MOVIE'], ['TV series and seasons', '/horizon?format=TV'], ['Trending this week', '/#trending']]],
+  ['Genres', [['Action', '/horizon?genre=Action'], ['Fantasy', '/horizon?genre=Fantasy'], ['Isekai', '/horizon?genre=Isekai'], ['Romance', '/horizon?genre=Romance'], ['Comedy', '/horizon?genre=Comedy'], ['Sci-Fi', '/horizon?genre=Sci-Fi']]],
+  ['Your universe', [['My Universe', '/my-universe'], ['Search all anime', '/search'], ['Report a correction', CORRECTIONS_URL]]],
+  ['Nextsaga', [['About', '/about'], ['How dates work', '/about#method'], ['Data sources', '/about#data'], ['Privacy', '/privacy'], ['Terms of use', '/terms']]],
+];
+
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const [seed, catalogCount] = await Promise.all([loadSeed(), loadCatalogCount()]);
   // A real count of what search covers (TMDB's Japanese animation, TV and film), rounded down; plain wording without it.
@@ -63,62 +71,34 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           <div className="footer-grid">
             <div className="footer-brand">
               <Link href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga home</span></Link>
-              <p className="meta">Upcoming anime broadcasts and releases in your local time.</p>
+              <p className="footer-tagline">Upcoming anime broadcasts, new seasons and films, counted down in your own time zone. Refreshed every 6 hours.</p>
               <GitHubStar className="btn github-star" label="Star on GitHub" />
             </div>
-            <nav aria-labelledby="footer-about" className="footer-col">
-              <h2 id="footer-about" className="footer-heading">About the data</h2>
-              <ul>
-                <li><Link href="/about#method">How dates work</Link></li>
-                <li><Link href="/about#data">Data sources</Link></li>
-                <li><Link href="/privacy">Privacy</Link></li>
-                <li><Link href="/terms">Terms of use</Link></li>
-              </ul>
-            </nav>
-            <nav aria-labelledby="footer-help" className="footer-col">
-              <h2 id="footer-help" className="footer-heading">Help improve it</h2>
-              <ul>
-                <li><a href={CORRECTIONS_URL} rel="noopener noreferrer">Report a correction</a></li>
-              </ul>
-            </nav>
+            {FOOTER_LINKS.map(([heading, links]) => (
+              <nav key={heading} aria-label={heading} className="footer-col">
+                <h2 className="footer-heading">{heading}</h2>
+                <ul>
+                  {links.map(([label, href]) => (
+                    <li key={href}>{href.startsWith('http') ? <a href={href} rel="noopener noreferrer">{label}</a> : <Link href={href}>{label}</Link>}</li>
+                  ))}
+                </ul>
+              </nav>
+            ))}
+          </div>
+          <div className="footer-bottom">
+            <p className="footer-copy">© {new Date().getFullYear()} Nextsaga · Free, no ads, no accounts</p>
+            {!seed.fictional && (
+              <p className="footer-sources">
+                <a href="https://www.themoviedb.org" rel="noopener noreferrer" className="footer-tmdb">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
+                  <img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} className="tmdb-logo-img" />
+                </a>
+                <span>Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>. Artwork © its rights holders.</span>
+              </p>
+            )}
           </div>
           {!seed.fictional && (
-            <div className="footer-attribution">
-              <h2 className="footer-heading">Data &amp; image sources</h2>
-              <ul className="footer-sources">
-                <li>
-                  <a href="https://www.themoviedb.org" rel="noopener noreferrer" className="footer-source">
-                    <span className="footer-source-head">
-                      {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
-                      <img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} className="tmdb-logo-img" />
-                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
-                    </span>
-                    <span className="footer-source-role">Catalog, posters, backdrops &amp; air dates</span>
-                  </a>
-                </li>
-                <li>
-                  <a href="https://anilist.co" rel="noopener noreferrer" className="footer-source">
-                    <span className="footer-source-head">
-                      <span className="footer-source-name">AniList</span>
-                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
-                    </span>
-                    <span className="footer-source-role">Season structure, characters &amp; scores</span>
-                  </a>
-                </li>
-                <li>
-                  <a href="https://myanimelist.net" rel="noopener noreferrer" className="footer-source">
-                    <span className="footer-source-head">
-                      <span className="footer-source-name">MyAnimeList</span>
-                      <span className="footer-source-arrow" aria-hidden="true">↗</span>
-                    </span>
-                    <span className="footer-source-role">Broadcast slots &amp; upcoming sequels</span>
-                  </a>
-                </li>
-              </ul>
-              <p className="meta footer-credit">
-                Data and images from TMDB, AniList and MyAnimeList. This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Nextsaga is not affiliated with AniList or MyAnimeList.
-              </p>
-            </div>
+            <p className="footer-legal">This website uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Nextsaga is not affiliated with AniList or MyAnimeList.</p>
           )}
         </footer>
         <PrivacyNotice />

@@ -52,7 +52,7 @@ Never patch a single title's record to hide a pipeline fault.
 - Group Radar by the viewer's **local calendar day** at the instant in question, not the Japanese calendar day.
 - Use `Confirmed broadcast`, `Expected`, `Aired in Japan`, `Streaming availability unverified`, `Available on [platform] in [region]` only when evidence supports the wording.
 - Do not mark anything `Available` because `now >= scheduledAt` alone.
-- Countdowns follow the source's precision (owner decision 2026-12-11): exact time -> days to seconds; day only -> to the day's start in the release zone; month, season or year -> whole days to the window's first day, labelled approximate and never shown as a release date; TBA -> no countdown.
+- Countdowns follow the source's precision (owner decision 2026-12-11): exact time -> days to seconds; day only -> to the day's start in the release zone; month, season or year -> the same days-to-seconds clock to the window's first moment (Japan time for a Japan release, else the viewer's zone), always labelled approximate with what was announced and never shown as a release date (owner decision 2026-12-12); TBA -> no countdown.
 - A refresh that returns nothing or a large share of failures must throw so the cache keeps the last good copy; never cache a partial schedule.
 - Show certainty (official or not) and `lastVerifiedAt`/data age wherever users may act on time-sensitive facts. Keep provenance in the data (evidence records, date-change history); on pages, sources are credited in the footer and listed on the About page rather than named on each line (owner decision 2026-12-09).
 - When a source changes a date, retain the previous date, detect the postponement and invalidate the countdown.

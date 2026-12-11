@@ -7,6 +7,7 @@ import type { SeasonDetail } from '../../../../../lib/extras';
 import { stillUrl } from '../../../../../lib/poster';
 import type { Anime } from '../../../../../lib/types';
 import { calendarDate, titleOf } from '../../../../../lib/universe';
+import { TrailerLink, TrailerPlayer } from '../../../../TrailerPlayer';
 
 type Props = { params: Promise<{ slug: string; number: string }> };
 type Episode = SeasonDetail['episodes'][number];
@@ -110,6 +111,8 @@ export default async function SeasonPage({ params }: Props) {
   if (!view || !a) notFound();
   const today = new Date().toISOString().slice(0, 10);
   const summaries = view.episodes.length <= SUMMARY_LIMIT;
+  // The trailer's frame uses the series' banner art; the extras request is already cached for this page.
+  const backdrop = view.trailer ? (await loadTitleExtras(a.id).catch(() => null))?.backdropPath : undefined;
 
   return (
     <main className="title-page season-page">
@@ -126,16 +129,12 @@ export default async function SeasonPage({ params }: Props) {
       {view.overview && <p className="title-overview">{view.overview}</p>}
       {(view.trailer || view.officialSite) && (
         <div className="title-actions">
-          {view.trailer && (
-            <a className="btn" href={`https://www.youtube.com/watch?v=${view.trailer}`} target="_blank" rel="noopener noreferrer">
-              Watch trailer <svg className="icon" viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" focusable="false"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5" /></svg>
-              <span className="sr-only"> on YouTube (opens in a new tab)</span>
-            </a>
-          )}
+          {view.trailer && <TrailerLink className="btn" youtubeKey={view.trailer}>Watch trailer</TrailerLink>}
           {view.officialSite && <a className="btn" href={view.officialSite} rel="noopener noreferrer">Official site</a>}
         </div>
       )}
       <p className="meta">Dates are Japan TV broadcast dates; streaming where you live may be later or not offered.</p>
+      {view.trailer && <TrailerPlayer trailers={[{ youtubeKey: view.trailer, name: `${view.name} trailer` }]} title={titleOf(a)} backdropPath={backdrop} />}
 
       {view.episodes.length === 0 ? (
         <p className="empty">No episodes are listed for this season yet.</p>

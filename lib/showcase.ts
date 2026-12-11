@@ -114,24 +114,6 @@ export function daysUntil(event: ReleaseEvent, now: string, viewerZone: string):
   return null;
 }
 
-/**
- * Where an approximate window stands (month, season or year only; owner decision 2026-12-11). Before it opens,
- * whole days to its first day in the viewer's zone: an approximate count to the earliest date the source allows,
- * never a release date. Null for windows that have a single day (EXACT, DAY: see countdownTarget) or none (TBA).
- */
-export type WindowCountdown =
-  | { phase: 'BEFORE'; days: number; precision: 'MONTH' | 'SEASON' | 'YEAR' }
-  | { phase: 'DURING'; precision: 'MONTH' | 'SEASON' | 'YEAR' };
-
-export function windowCountdown(event: ReleaseEvent, now: string, viewerZone: string): WindowCountdown | null {
-  const w = event.window;
-  if (w.precision !== 'MONTH' && w.precision !== 'SEASON' && w.precision !== 'YEAR') return null;
-  const [start, end] = span(w)!;
-  const today = localDate(now, viewerZone);
-  if (today < start) return { phase: 'BEFORE', precision: w.precision, days: Math.round((Date.parse(`${start}T00:00Z`) - Date.parse(`${today}T00:00Z`)) / 86_400_000) };
-  return today < end ? { phase: 'DURING', precision: w.precision } : null;
-}
-
 /** Genres and tags across upcoming titles (lib/genres.ts), most common first; a genre with no title never appears. */
 export function genreCounts(items: Array<Pick<Highlight, 'anime'>>): Array<{ genre: string; count: number }> {
   const counts = new Map<string, number>();

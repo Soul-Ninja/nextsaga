@@ -94,10 +94,23 @@ function partialDate(v: unknown): PartialDate | undefined {
   return { year: v.year as number, ...(month && { month }), ...(day && { day }) };
 }
 
-/** The next season: the entry's sequel that is itself a series (not a film, special or spin-off). */
-const sequelOf = (m: Row): Row | undefined =>
-  rows(row(m.relations) ? m.relations.edges : undefined)
-    .find((e) => e.relationType === 'SEQUEL' && row(e.node) && SERIES_FORMATS.includes(e.node.format as string))?.node as Row | undefined;
+const linked = (m: Row, type: 'SEQUEL' | 'PREQUEL') =>
+  rows(row(m.relations) ? m.relations.edges : undefined).filter((e) => e.relationType === type && row(e.node)).map((e) => e.node as Row);
+const isSeries = (m: Row) => SERIES_FORMATS.includes(m.format as string);
+
+/**
+ * The next step along a series: its sequel that is itself a series (a season), or else a sequel film, OVA or special
+ * that AniList puts between two seasons (Season 1 -> OVA -> Season 2), which is walked through but never listed as a
+ * season. Spin-offs and side stories are other relation types and never followed.
+ */
+const sequelOf = (m: Row): { node: Row; season: boolean } | undefined => {
+  const sequels = linked(m, 'SEQUEL');
+  const series = sequels.find(isSeries);
+  if (series) return { node: series, season: true };
+  const bridge = sequels[0];
+  return bridge ? { node: bridge, season: false } : undefined;
+};
+const BRIDGES_MAX = 2; // non-series entries in a row before the walk gives up (a film franchise is not a season chain)
 
 /**
  * Follows sequels from `start` through the nested relations it carries. Returns the entries reached and, when the
@@ -105,14 +118,17 @@ const sequelOf = (m: Row): Row | undefined =>
  */
 export function walkSequels(start: Row, seen: Set<number>): { entries: Row[]; continueFrom: Row | null } {
   const entries: Row[] = [];
-  let m: Row | undefined = start;
+  let m: Row = start;
+  let bridges = 0;
   for (;;) {
     if (!('relations' in m)) return { entries, continueFrom: m }; // nesting ran out here
-    const next = sequelOf(m);
-    if (!next || !Number.isSafeInteger(next.id) || seen.has(next.id as number)) return { entries, continueFrom: null };
-    seen.add(next.id as number);
-    entries.push(next);
-    m = next;
+    const step = sequelOf(m);
+    if (!step || !Number.isSafeInteger(step.node.id) || seen.has(step.node.id as number)) return { entries, continueFrom: null };
+    bridges = step.season ? 0 : bridges + 1;
+    if (bridges > BRIDGES_MAX) return { entries, continueFrom: null };
+    seen.add(step.node.id as number);
+    if (step.season) entries.push(step.node);
+    m = step.node;
   }
 }
 
@@ -333,9 +349,11 @@ const titlesOf = (m: Row) => {
   const t = row(m.title) ? m.title : {};
   return [t.english, t.romaji, t.native].filter(text).map((x) => x.trim());
 };
-const prequelOf = (m: Row): Row | undefined =>
-  rows(row(m.relations) ? m.relations.edges : undefined)
-    .find((e) => e.relationType === 'PREQUEL' && row(e.node) && SERIES_FORMATS.includes(e.node.format as string))?.node as Row | undefined;
+/** The series season before this one, looking through one film, OVA or special in between (as sequelOf does). */
+const prequelOf = (m: Row): Row | undefined => {
+  const prequels = linked(m, 'PREQUEL');
+  return prequels.find(isSeries) ?? prequels.flatMap((bridge) => linked(bridge, 'PREQUEL').filter(isSeries))[0];
+};
 
 /** One upcoming entry -> an announced sequel of a series, or null (a new series, a film, or an unusable entry). */
 export function parseUpcoming(m: unknown): AniUpcoming | null {

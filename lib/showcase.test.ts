@@ -1,7 +1,7 @@
 import { countdownTarget } from './countdown';
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
-import { anticipated, daysUntil, genreCounts, windowCountdown, heroSlides, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
+import { anticipated, daysUntil, genreCounts, heroSlides, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
 import type { ReleaseEvent, Seed } from './types';
 
 const NOW = '2026-11-16T03:00:00Z';
@@ -131,27 +131,3 @@ describe('genreCounts', () => {
   });
 });
 
-describe('windowCountdown (approximate windows)', () => {
-  const at = (iso: string, zone = 'UTC') => (w: ReleaseEvent['window']) => windowCountdown(event(w), iso, zone);
-  it('counts whole days to the first day of an announced month, never a time', () => {
-    expect(at('2026-11-16T03:00:00Z')({ precision: 'MONTH', year: 2027, month: 7 })).toEqual({ phase: 'BEFORE', precision: 'MONTH', days: 227 });
-  });
-  it('counts to the first month of an anime season and to January 1 for a year', () => {
-    expect(at('2026-11-16T03:00:00Z')({ precision: 'SEASON', year: 2027, season: 'SPRING' })).toMatchObject({ phase: 'BEFORE', days: 136 });
-    expect(at('2026-12-31T12:00:00Z')({ precision: 'YEAR', year: 2027 })).toMatchObject({ phase: 'BEFORE', days: 1 });
-  });
-  it("uses the viewer's calendar day, so a viewer already in the new month sees it as open", () => {
-    const july = { precision: 'MONTH', year: 2027, month: 7 } as const;
-    expect(at('2027-06-30T20:00:00Z', 'America/New_York')(july)).toMatchObject({ phase: 'BEFORE', days: 1 });
-    expect(at('2027-06-30T20:00:00Z', 'Asia/Tokyo')(july)).toEqual({ phase: 'DURING', precision: 'MONTH' });
-  });
-  it('says "during" inside the window and nothing once it is over', () => {
-    expect(at('2027-07-15T00:00:00Z')({ precision: 'MONTH', year: 2027, month: 7 })).toEqual({ phase: 'DURING', precision: 'MONTH' });
-    expect(at('2027-08-01T00:00:00Z')({ precision: 'MONTH', year: 2027, month: 7 })).toBeNull();
-  });
-  it('gives nothing for TBA or for windows that have a real day (those use the exact countdown)', () => {
-    expect(at(NOW)({ precision: 'TBA' })).toBeNull();
-    expect(at(NOW)({ precision: 'DAY', localDate: '2027-01-08', timezone: 'Asia/Tokyo' })).toBeNull();
-    expect(at(NOW)({ precision: 'EXACT', instantUtc: '2027-01-08T15:00:00Z' })).toBeNull();
-  });
-});

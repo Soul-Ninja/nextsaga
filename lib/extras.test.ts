@@ -30,12 +30,18 @@ describe('parseExtras', () => {
     recommendations: { results: [anime(2), { ...anime(3), original_language: 'en' }, { ...anime(4), genre_ids: [18] }, { ...anime(5), adult: true }] },
   };
 
-  it('takes the official trailer over teasers and featurettes, YouTube only', () => {
-    expect(parseExtras(tv, 'tv').trailer).toEqual({ youtubeKey: 'ddddddddddd', name: 'Official Trailer' });
+  it('lists YouTube trailers and teasers, official trailer first, and leaves out featurettes and other sites', () => {
+    expect(parseExtras(tv, 'tv').trailers).toEqual([{ youtubeKey: 'ddddddddddd', name: 'Official Trailer' }, { youtubeKey: 'ccccccccccc', name: 'Teaser' }]);
   });
-  it('falls back to an official teaser, and gives no trailer for a bad key or another site', () => {
-    expect(parseExtras({ videos: { results: [tv.videos.results[2]] } }, 'tv').trailer?.youtubeKey).toBe('ccccccccccc');
-    expect(parseExtras({ videos: { results: [{ site: 'YouTube', type: 'Trailer', key: 'javascript:alert(1)' }, tv.videos.results[1]] } }, 'tv').trailer).toBeUndefined();
+  it('drops bad keys and repeats, names unnamed videos by type, and gives an empty list when there are none', () => {
+    const list = parseExtras({ videos: { results: [
+      { site: 'YouTube', type: 'Trailer', key: 'javascript:alert(1)' },
+      { site: 'YouTube', type: 'Teaser', key: 'eeeeeeeeeee' },
+      { site: 'YouTube', type: 'Teaser', official: true, key: 'eeeeeeeeeee', name: 'PV' },
+    ] } }, 'tv').trailers;
+    expect(list).toEqual([{ youtubeKey: 'eeeeeeeeeee', name: 'PV' }]);
+    expect(parseExtras({ videos: { results: [{ site: 'YouTube', type: 'Teaser', key: 'fffffffffff' }] } }, 'tv').trailers[0]?.name).toBe('Teaser');
+    expect(parseExtras({}, 'tv').trailers).toEqual([]);
   });
   it('names the series director as Director and leaves out assistant directors', () => {
     expect(parseExtras(tv, 'tv').crew).toEqual([
@@ -62,7 +68,7 @@ describe('parseExtras', () => {
   });
   it('survives a malformed payload with empty sections instead of throwing', () => {
     for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc', seasons: 'x' }]) {
-      expect(parseExtras(bad, 'tv')).toEqual({ crew: [], cast: [], keywords: [], recommendations: [], seasons: [] });
+      expect(parseExtras(bad, 'tv')).toEqual({ trailers: [], crew: [], cast: [], keywords: [], recommendations: [], seasons: [] });
     }
   });
 });
