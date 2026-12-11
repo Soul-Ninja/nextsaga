@@ -75,12 +75,12 @@ test.describe('with a fixed timezone', () => {
   test('save a title to a list, find it in My Universe after a reload, move it, back it up and restore it', async ({ page }) => {
     await at(page, MONDAY);
     await page.goto('/anime/starfall-courier');
-    await page.getByLabel('List for Starfall Courier').selectOption({ label: 'Watched' });
+    await page.getByLabel('List for Starfall Courier').selectOption({ label: 'Completed' });
     await page.reload();
     await expect(page.getByLabel('List for Starfall Courier')).toHaveValue('watched');
 
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Universe' }).click();
-    await page.getByRole('button', { name: /^Watched/ }).click();
+    await page.getByRole('button', { name: /^Completed/ }).click();
     await expect(page.getByRole('main').getByRole('link', { name: 'Starfall Courier' })).toBeVisible();
 
     const download = page.waitForEvent('download');
@@ -88,7 +88,7 @@ test.describe('with a fixed timezone', () => {
     const file = await (await download).path();
 
     await page.getByLabel('List for Starfall Courier').selectOption({ label: 'Remove from list' });
-    await expect(page.getByText('Nothing in Watched yet.')).toBeVisible();
+    await expect(page.getByText('Anime you have finished.')).toBeVisible();
     await page.locator('#restore-file').setInputFiles(file);
     await expect(page.getByRole('status')).toContainText('Restored');
     await expect(page.getByRole('main').getByRole('link', { name: 'Starfall Courier' })).toBeVisible();

@@ -5,7 +5,7 @@ import type { Anime } from '../lib/types';
 import { useLists } from './useLists';
 
 /**
- * Save a title to one of the visitor's lists: plan to watch, watched or dropped. A native select, so it works the same
+ * Save a title to one of the visitor's lists: continue watching, plan to watch, completed or dropped. A native select, so it works the same
  * with a keyboard, a screen reader and a phone's own picker. Independent of Follow.
  */
 export function ShelfPicker({ anime, title }: { anime: Pick<Anime, 'id' | 'slug' | 'posterPath'>; title: string }) {

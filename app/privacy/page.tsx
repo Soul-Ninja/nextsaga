@@ -19,7 +19,7 @@ export default function PrivacyPage() {
       <p>A few things are saved in this browser’s local storage so the site remembers them. They never leave your device and are never sent to us:</p>
       <ul>
         <li>the titles you follow, and their names, so My Universe works;</li>
-        <li>the titles you add to your lists (plan to watch, watched, dropped), with their names and poster file names;</li>
+        <li>the titles you add to your lists (continue watching, plan to watch, completed, dropped), with their names and poster file names;</li>
         <li>the title you pinned to the top of the home page, if any;</li>
         <li>that you closed the privacy notice.</li>
       </ul>

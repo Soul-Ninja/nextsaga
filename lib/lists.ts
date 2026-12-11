@@ -2,14 +2,15 @@ import type { Anime, Seed } from './types';
 import { parseFollows, parseFollowTitles, type FollowTitles } from './follows';
 
 /**
- * A visitor's own shelves beside Following: what they plan to watch, have watched or dropped. One shelf per title,
+ * A visitor's own shelves beside Following: what they are watching, plan to watch, have completed or dropped. One shelf per title,
  * kept in this browser only (localStorage), with the label needed to show it later even when the title has left the
  * upcoming schedule. Following stays separate: a watched series can still be followed for its next season.
  */
 export const LISTS_KEY = 'nextsaga:lists';
-export const SHELVES = ['plan', 'watched', 'dropped'] as const;
+// 'watched' is shown as Completed; the stored value keeps its first name so saved lists survive the rename.
+export const SHELVES = ['watching', 'plan', 'watched', 'dropped'] as const;
 export type Shelf = (typeof SHELVES)[number];
-export const SHELF_LABEL: Record<Shelf, string> = { plan: 'Plan to watch', watched: 'Watched', dropped: 'Dropped' };
+export const SHELF_LABEL: Record<Shelf, string> = { watching: 'Continue watching', plan: 'Plan to watch', watched: 'Completed', dropped: 'Dropped' };
 export interface Saved { shelf: Shelf; title: string; slug: string; posterPath?: string; savedAt: string }
 export type Lists = Record<string, Saved>;
 

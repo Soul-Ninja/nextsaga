@@ -10,6 +10,7 @@ describe('saved lists', () => {
     expect(planned).toEqual({ 'tmdb-tv-1': { shelf: 'plan', title: 'Example', slug: 'tmdb-tv-1', posterPath: '/abc.jpg', savedAt: NOW } });
     expect(setShelf(planned, a, 'Example', 'watched', NOW)['tmdb-tv-1']!.shelf).toBe('watched'); // one shelf per title
     expect(setShelf(planned, a, 'Example', null, NOW)).toEqual({});
+    expect(parseLists(JSON.stringify(setShelf({}, a, 'Example', 'watching', NOW)))['tmdb-tv-1']!.shelf).toBe('watching'); // Continue watching
   });
 
   it('reads stored lists defensively: corrupt or odd entries are dropped, the rest kept', () => {

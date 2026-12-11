@@ -2,12 +2,13 @@
 
 import Link from 'next/link';
 import { useRef, useState } from 'react';
-import { upcomingFor } from '../../lib/universe';
+import { episodeLabel, titleOf, upcomingFor, whenLabel, type UniverseItem } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
 import { calendarFor } from '../../lib/calendar';
 import { SITE_URL } from '../../lib/site';
 import { mergeBackup, onShelf, parseBackup, SHELF_LABEL, SHELVES, toBackup, withSavedTitles, type Shelf } from '../../lib/lists';
 import { AnticipatedRail } from '../Discover';
+import { Poster } from '../Poster';
 import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
 import { ShelfPicker } from '../ShelfPicker';
@@ -73,20 +74,41 @@ function Following() {
   );
 }
 
+// What a shelf is for, said where it is empty, so the first visit shows how to fill it.
+const EMPTY: Record<Shelf, string> = {
+  watching: 'Series you are in the middle of. Open a title and choose “Continue watching”.',
+  plan: 'Anime you want to start. Open a title and choose “Plan to watch”.',
+  watched: 'Anime you have finished. Open a title and choose “Completed”; new seasons still show here.',
+  dropped: 'Anime you stopped. Open a title and choose “Dropped”.',
+};
+
+/** One saved title in the library: poster, title, what comes next for it (a new season shows here), and its list. */
+function ShelfTile({ item, title }: { item: UniverseItem; title: string }) {
+  const next = item.next;
+  return (
+    <li className="tile shelf-tile">
+      <Link href={`/anime/${item.anime.slug}`} className="tile-link">
+        <Poster anime={item.anime} size="w342" title={title} />
+        <span className="tile-title">{title}</span>
+      </Link>
+      <p className={next ? 'tile-when' : 'meta tile-meta'}>
+        {next ? ['Next: ' + whenLabel(next, zone()), episodeLabel(next)].filter(Boolean).join(' · ') : 'Nothing new announced'}
+      </p>
+      <ShelfPicker anime={item.anime} title={title} />
+    </li>
+  );
+}
+
 function ShelfList({ shelf }: { shelf: Shelf }) {
   const seed = useSeed();
   const { lists } = useLists();
   const items = upcomingFor(withSavedTitles(seed, lists), onShelf(lists, shelf), new Date().toISOString());
-  if (items.length === 0) {
-    return <p className="empty">Nothing in {SHELF_LABEL[shelf]} yet. Open any title and choose “Add to list”.</p>;
-  }
+  if (items.length === 0) return <p className="empty shelf-empty">{EMPTY[shelf]}</p>;
   return (
     <>
       <h2 className="sr-only">{SHELF_LABEL[shelf]}</h2>
-      <ul className="cards">
-        {items.map((item) => (
-          <ReleaseCard key={item.anime.id} item={item} zone={zone()} extra={<ShelfPicker anime={item.anime} title={lists[item.anime.id]!.title} />} />
-        ))}
+      <ul className="poster-grid shelf-grid">
+        {items.map((item) => <ShelfTile key={item.anime.id} item={item} title={lists[item.anime.id]?.title ?? titleOf(item.anime)} />)}
       </ul>
     </>
   );
@@ -135,13 +157,18 @@ function Universe() {
   const [tab, setTab] = useState<Tab>('following');
   if (!follows.ready || !ready) return <p className="empty">Loading your lists…</p>;
 
-  const counts: Record<Tab, number> = { following: follows.ids.length, plan: 0, watched: 0, dropped: 0 };
+  const counts: Record<Tab, number> = { following: follows.ids.length, watching: 0, plan: 0, watched: 0, dropped: 0 };
   for (const s of Object.values(lists)) counts[s.shelf]++;
   const tabs: Array<[Tab, string]> = [['following', 'Following'], ...SHELVES.map((s): [Tab, string] => [s, SHELF_LABEL[s]])];
+  const total = new Set([...follows.ids, ...Object.keys(lists)]).size;
 
   return (
     <>
-      <div className="segmented universe-tabs" role="group" aria-label="Your lists">
+      <p className="universe-summary">
+        {total === 0 ? 'Nothing saved yet.' : `${total} ${total === 1 ? 'title' : 'titles'} in your universe · ${counts.following} followed · ${counts.watched} completed`}
+        <span className="universe-local"> Saved in this browser only.</span>
+      </p>
+      <div className="universe-tabs" role="group" aria-label="Your lists">
         {tabs.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
             {label}<span className="tab-count">{counts[id]}</span>
@@ -158,7 +185,6 @@ export function MyUniverse() {
   return (
     <section aria-labelledby="universe-heading">
       <h1 id="universe-heading">My Universe</h1>
-      <p className="zone">What you follow, plan to watch, have watched or dropped. Saved in this browser only.</p>
       <Universe />
     </section>
   );
