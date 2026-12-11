@@ -394,6 +394,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .universe-tabs { display: flex; max-width: 100%; overflow-x: auto; margin: 0.25rem 0 1.5rem; scrollbar-width: none; }
 .universe-tabs button { flex: none; min-height: 44px; font-size: 0.95rem; }
 .universe-tabs .tab-count { margin-left: 0.4rem; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.calendar-export { margin-top: 1.5rem; }
+.calendar-note { margin-top: 0.5rem; color: var(--muted); max-width: 60ch; }
 .backup { margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 1.5rem; border-top: 1px solid var(--line); }
 .backup h2 { font-size: 1.25rem; }
 .backup p { margin: 0.4rem 0 1rem; color: var(--muted); max-width: 60ch; }

@@ -23,7 +23,7 @@ export default function PrivacyPage() {
         <li>the title you pinned to the top of the home page, if any;</li>
         <li>that you closed the privacy notice.</li>
       </ul>
-      <p>Clearing this site’s data in your browser settings removes all of them. Nothing else is stored. My Universe can save your follows and lists to a backup file on your own device; the file is made in your browser and is never sent to us.</p>
+      <p>Clearing this site’s data in your browser settings removes all of them. Nothing else is stored. My Universe can save your follows and lists to a backup file, and your followed releases to a calendar file, on your own device; both files are made in your browser and never sent to us.</p>
 
       <h2>What other services see</h2>
       <ul>

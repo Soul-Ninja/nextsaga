@@ -4,6 +4,8 @@ import Link from 'next/link';
 import { useRef, useState } from 'react';
 import { upcomingFor } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
+import { calendarFor } from '../../lib/calendar';
+import { SITE_URL } from '../../lib/site';
 import { mergeBackup, onShelf, parseBackup, SHELF_LABEL, SHELVES, toBackup, withSavedTitles, type Shelf } from '../../lib/lists';
 import { AnticipatedRail } from '../Discover';
 import { ReleaseCard } from '../ReleaseCard';
@@ -13,6 +15,35 @@ import { useFollows } from '../useFollows';
 import { useLists } from '../useLists';
 
 type Tab = 'following' | Shelf;
+
+/** Saves a file to the visitor's downloads. */
+function saveFile(text: string, type: string, name: string) {
+  const url = URL.createObjectURL(new Blob([text], { type }));
+  Object.assign(document.createElement('a'), { href: url, download: name }).click();
+  URL.revokeObjectURL(url);
+}
+
+/**
+ * Followed releases as a calendar file for Google, Apple or Outlook calendars, which then do the reminding. A
+ * snapshot, not a subscription: a subscription address would have to carry the follow list in its URL.
+ */
+function CalendarExport({ ids }: { ids: string[] }) {
+  const seed = useSeed();
+  const [status, setStatus] = useState('');
+  const download = () => {
+    const { ics, events, undated } = calendarFor(seed, ids, new Date().toISOString(), SITE_URL);
+    if (events === 0) { setStatus('None of your follows has a release day announced yet, so there is nothing to add.'); return; }
+    saveFile(ics, 'text/calendar', 'nextsaga-follows.ics');
+    setStatus(`Saved ${events} ${events === 1 ? 'release' : 'releases'} to a calendar file. Open it to add them to your calendar.${undated ? ` ${undated} without a release day yet ${undated === 1 ? 'was' : 'were'} left out.` : ''}`);
+  };
+  return (
+    <div className="calendar-export">
+      <button type="button" className="btn" onClick={download}>Add to calendar</button>
+      <p className="calendar-note">Each release becomes a calendar event with a reminder, so your calendar can tell you even with Nextsaga closed. Dates can change, so add it again after a delay.</p>
+      <p className="backup-status" role="status">{status}</p>
+    </div>
+  );
+}
 
 // Only rendered in the browser (both stores are ready only there), so the viewer's zone and clock are safe to read.
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -37,6 +68,7 @@ function Following() {
     <>
       <h2 className="sr-only">Titles you follow</h2>
       <ul className="cards">{items.map((item) => <ReleaseCard key={item.anime.id} item={item} zone={zone()} />)}</ul>
+      <CalendarExport ids={ids} />
     </>
   );
 }
@@ -68,10 +100,7 @@ function Backup() {
   const input = useRef<HTMLInputElement>(null);
 
   const download = () => {
-    const url = URL.createObjectURL(new Blob([toBackup({ follows: ids, followTitles: titles, lists })], { type: 'application/json' }));
-    const a = Object.assign(document.createElement('a'), { href: url, download: `nextsaga-backup-${new Date().toISOString().slice(0, 10)}.json` });
-    a.click();
-    URL.revokeObjectURL(url);
+    saveFile(toBackup({ follows: ids, followTitles: titles, lists }), 'application/json', `nextsaga-backup-${new Date().toISOString().slice(0, 10)}.json`);
     setStatus('Backup saved to your downloads.');
   };
 

@@ -21,7 +21,7 @@ export function span(w: ReleaseWindow): [start: string, end: string] | null {
 
 const DONE = new Set<ReleaseEvent['status']>(['RELEASED', 'BROADCAST_AIRED']);
 
-function isUpcoming(event: ReleaseEvent, now: string): boolean {
+export function isUpcoming(event: ReleaseEvent, now: string): boolean {
   if (DONE.has(event.status)) return false;
   const w = event.window;
   if (w.precision === 'EXACT') return Date.parse(w.instantUtc) >= Date.parse(now);

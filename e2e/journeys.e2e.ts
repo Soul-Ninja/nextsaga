@@ -94,6 +94,21 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByRole('main').getByRole('link', { name: 'Starfall Courier' })).toBeVisible();
   });
 
+  test('followed releases download as a calendar file with only dated releases', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/');
+    await page.getByRole('button', { name: 'Follow Starfall Courier' }).first().click();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Universe' }).click();
+    const download = page.waitForEvent('download');
+    await page.getByRole('button', { name: 'Add to calendar' }).click();
+    const file = await download;
+    expect(file.suggestedFilename()).toBe('nextsaga-follows.ics');
+    const ics = (await import('node:fs')).readFileSync(await file.path(), 'utf8');
+    expect(ics.match(/BEGIN:VEVENT/g)).toHaveLength(2);
+    expect(ics).toContain('DTSTART:20261120T151500Z');
+    await expect(page.getByRole('status').filter({ hasText: 'calendar file' })).toContainText('Saved 2 releases');
+  });
+
   test('a corrupt saved follow list is treated as empty without errors', async ({ page }) => {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
