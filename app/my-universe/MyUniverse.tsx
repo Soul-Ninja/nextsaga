@@ -71,7 +71,7 @@ function Following() {
       <ul className="poster-grid shelf-grid">
         {items.map((item) => {
           const title = titleOf(item.anime);
-          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="No upcoming release listed yet." action={<FollowButton animeId={item.anime.id} title={title} />} />;
+          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<FollowButton animeId={item.anime.id} title={title} />} />;
         })}
       </ul>
       <CalendarExport ids={ids} />

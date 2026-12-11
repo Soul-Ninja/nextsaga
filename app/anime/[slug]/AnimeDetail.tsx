@@ -6,7 +6,7 @@ import type { TitleExtras } from '../../../lib/extras';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
-import { seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
+import { dateMoved, seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
 import { ShelfPicker } from '../../ShelfPicker';
 import { HeroPinButton } from '../../HeroPinButton';
@@ -117,7 +117,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
                     <Sources event={e} zone={view.zone} />
                     {e.history && e.history.length > 0 && (
                       <div>
-                        <p className="badge-line"><span className="badge">Date changed</span></p>
+                        <p className="badge-line"><span className="badge">{dateMoved(e) ? 'Date changed' : 'Date announced'}</span></p>
                         <ul className="history">
                           {e.history.map((h) => (
                             <li key={h.changedAt}>

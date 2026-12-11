@@ -1,5 +1,5 @@
 import type { Anime, Seed } from './types';
-import { parseFollows, parseFollowTitles, type FollowTitles } from './follows';
+import { parseFollows, parseFollowTitles, POSTER, type FollowTitles } from './follows';
 
 /**
  * A visitor's own shelves beside Following: what they are watching, plan to watch, have completed or dropped. One shelf per title,
@@ -16,7 +16,6 @@ export type Lists = Record<string, Saved>;
 
 const ID = /^[a-z0-9-]{1,100}$/;
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
-const POSTER = /^\/[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/; // a TMDB file path, never a full address
 const isShelf = (v: unknown): v is Shelf => typeof v === 'string' && (SHELVES as readonly string[]).includes(v);
 
 function entry(value: unknown): Saved | null {

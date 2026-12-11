@@ -45,8 +45,31 @@ export function upcomingFor(seed: Seed, animeIds: string[], now: string): Univer
     const next = seed.events
       .filter((e) => e.animeId === id && isUpcoming(e, now))
       .sort((a, b) => startOf(a).localeCompare(startOf(b)))[0];
-    return [{ anime, next, dateChanged: Boolean(next?.history?.length) }];
+    return [{ anime, next, dateChanged: next ? dateMoved(next) : false }];
   });
+}
+
+const RANK: Record<ReleaseWindow['precision'], number> = { TBA: 0, YEAR: 1, SEASON: 2, MONTH: 3, DAY: 4, EXACT: 5 };
+const dayIn = (instant: string, timeZone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
+
+/**
+ * True when a newer window only makes an older one more precise and stays inside it (TBA -> a date, July 2027 ->
+ * Jul 3, 2027, a day -> a time that day): an announcement, not a postponement.
+ */
+export function narrows(previous: ReleaseWindow, current: ReleaseWindow): boolean {
+  if (RANK[current.precision] <= RANK[previous.precision]) return false; // same precision or vaguer: a real change
+  const outer = span(previous);
+  if (!outer) return true; // TBA -> anything is the first date
+  const zone = previous.precision === 'DAY' && previous.timezone ? previous.timezone : 'UTC';
+  const start = current.precision === 'EXACT' ? dayIn(current.instantUtc, zone) : span(current)![0];
+  return start >= outer[0] && start < outer[1];
+}
+
+/** True when a release's date really moved (postponed, brought forward, or made vaguer), not only announced more precisely. */
+export function dateMoved(event: ReleaseEvent): boolean {
+  const steps = event.history ?? [];
+  return steps.some((h, i) => !narrows(h.previous, steps[i + 1]?.previous ?? event.window));
 }
 
 /** A release date at exactly the precision the source gave, never more. */

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
 import type { ReleaseEvent, Seed } from './types';
-import { episodeLabel, seasonFacts, shortWhere, upcomingFor, windowLabel } from './universe';
+import { dateMoved, episodeLabel, narrows, seasonFacts, shortWhere, upcomingFor, windowLabel } from './universe';
 
 const NOW = '2026-11-16T03:00:00Z';
 const nextId = (s: Seed, animeId: string, now = NOW) => upcomingFor(s, [animeId], now)[0]?.next?.id;
@@ -92,5 +92,31 @@ describe('seasonFacts', () => {
     expect(seasonFacts({ episodeCount: 12, airDate: '2024-07-02' }, '2026-12-07T23:00:00Z')).toBe('12 episodes · Japan TV from Jul 2, 2024');
     expect(seasonFacts({ episodeCount: 1, airDate: '2027-04-05' }, '2026-12-07T23:00:00Z')).toBe('1 episode · Starts on Japan TV Apr 5, 2027');
     expect(seasonFacts({ episodeCount: 0 }, '2026-12-07T23:00:00Z')).toBe('');
+  });
+});
+
+describe('date announced versus date changed', () => {
+  const day = (localDate: string) => ({ precision: 'DAY', localDate, timezone: 'Asia/Tokyo' }) as const;
+  const july = { precision: 'MONTH', year: 2027, month: 7 } as const;
+  it('treats a more precise date inside the old window as an announcement', () => {
+    expect(narrows({ precision: 'TBA' }, day('2027-07-03'))).toBe(true);
+    expect(narrows(july, day('2027-07-03'))).toBe(true);
+    expect(narrows({ precision: 'YEAR', year: 2027 }, july)).toBe(true);
+    expect(narrows({ precision: 'SEASON', year: 2027, season: 'SUMMER' }, day('2027-08-30'))).toBe(true);
+    // A Japan date whose broadcast time falls on the previous UTC day is still that day in Japan.
+    expect(narrows(day('2027-07-03'), { precision: 'EXACT', instantUtc: '2027-07-02T15:30:00Z' })).toBe(true);
+  });
+  it('treats a date outside the old window, a same-precision move or a vaguer date as a real change', () => {
+    expect(narrows(july, day('2027-08-01'))).toBe(false);
+    expect(narrows(day('2027-07-03'), day('2027-07-10'))).toBe(false);
+    expect(narrows(day('2027-07-03'), july)).toBe(false);
+    expect(narrows(july, { precision: 'TBA' })).toBe(false);
+  });
+  it('flags "Date changed" only when some step really moved', () => {
+    const base = { id: 'x', animeId: 'a', kind: 'TV_BROADCAST' as const, status: 'SCHEDULED' as const, evidenceIds: [], updatedAt: NOW };
+    const step = (previous: ReleaseEvent['window']) => ({ changedAt: NOW, previous, evidenceId: 'e' });
+    expect(dateMoved({ ...base, window: day('2027-07-03'), history: [step({ precision: 'TBA' }), step(july)] })).toBe(false);
+    expect(dateMoved({ ...base, window: day('2027-07-10'), history: [step(july), step(day('2027-07-03'))] })).toBe(true);
+    expect(dateMoved({ ...base, window: day('2027-07-03') })).toBe(false);
   });
 });

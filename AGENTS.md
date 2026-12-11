@@ -9,6 +9,15 @@ These instructions apply to AI coding agents and human contributors working in t
 4. Do the smallest useful vertical slice; avoid unrelated features and refactors.
 5. If a core dependency is unapproved, build against local typed fixtures, not a production integration.
 
+## Fix the system, not the example (owner rule, 2026-12-11)
+A reported problem with one title is evidence of a possible site-wide fault until shown otherwise.
+1. Find the root cause in the shared pipeline: fetching, mapping, storage, caching or the shared component.
+2. List every other title and page section the same cause reaches (home, Horizon, Radar, title pages, My Universe).
+3. Fix the shared logic once, so every affected record is corrected, not just the reported one.
+4. Check several other titles, including different date precisions and titles outside the main schedule.
+5. Only call it a one-title problem after showing that the source data for that title is itself wrong, and say so.
+Never patch a single title's record to hide a pipeline fault.
+
 ## Product identity
 **Highest-priority directive:** build useful, understandable features before sophisticated visual presentation. No 3D hover, Canvas particles, cinematic page transitions or large motion dependency until key journeys are implemented and verified with real users. Simplicity does not mean deleting planned capabilities; make the existing capabilities easier to reach.
 
@@ -43,6 +52,8 @@ These instructions apply to AI coding agents and human contributors working in t
 - Group Radar by the viewer's **local calendar day** at the instant in question, not the Japanese calendar day.
 - Use `Confirmed broadcast`, `Expected`, `Aired in Japan`, `Streaming availability unverified`, `Available on [platform] in [region]` only when evidence supports the wording.
 - Do not mark anything `Available` because `now >= scheduledAt` alone.
+- Countdowns follow the source's precision (owner decision 2026-12-11): exact time -> days to seconds; day only -> to the day's start in the release zone; month, season or year -> whole days to the window's first day, labelled approximate and never shown as a release date; TBA -> no countdown.
+- A refresh that returns nothing or a large share of failures must throw so the cache keeps the last good copy; never cache a partial schedule.
 - Show certainty (official or not) and `lastVerifiedAt`/data age wherever users may act on time-sensitive facts. Keep provenance in the data (evidence records, date-change history); on pages, sources are credited in the footer and listed on the About page rather than named on each line (owner decision 2026-12-09).
 - When a source changes a date, retain the previous date, detect the postponement and invalidate the countdown.
 - If source certainty drops, degrade to a less specific date label.

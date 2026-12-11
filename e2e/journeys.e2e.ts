@@ -127,7 +127,7 @@ test.describe('with a fixed timezone', () => {
     await page.goto('/my-universe');
     await page.reload();
     await expect(page.getByRole('main').getByRole('link', { name: 'Older sample anime' })).toHaveAttribute('href', '/anime/tmdb-tv-101');
-    await expect(page.getByText('No upcoming release listed yet.')).toBeVisible();
+    await expect(page.getByText('Nothing new announced')).toBeVisible();
     await page.getByRole('button', { name: 'Following Older sample anime' }).click();
     await expect(page.getByText('You’re not following anything yet.')).toBeVisible();
   });
@@ -174,6 +174,15 @@ test.describe('with a fixed timezone', () => {
     await page.goto('/');
     await expect(page.getByText('Streams today')).toBeVisible();
     await expect(page.getByText(/time not announced|Release day|out now/i)).toHaveCount(0);
+  });
+
+  test('a season-only release gets an approximate count of days, never a time', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('nextsaga:hero-pin', JSON.stringify('a-orchard-2')));
+    await at(page, new Date('2026-11-20T06:00:00Z'));
+    await page.goto('/');
+    await expect(page.getByRole('timer')).toHaveAccessibleName(/^About \d+ days until Fall 2027 begins\. Only the season is announced\.$/);
+    await expect(page.getByText('Approximate · counting to the start of Fall 2027, October 2027')).toBeVisible();
+    await expect(page.getByText(/hours|seconds/i)).toHaveCount(0);
   });
 
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {

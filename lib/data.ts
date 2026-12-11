@@ -20,9 +20,19 @@ import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 // sends each once instead of once per page; freshness still comes from the 6-hour data cache underneath.
 const BURST_MS = 10 * 60_000;
 
+/**
+ * Keeps a source's last good list for 6 hours. A failed or empty refresh throws inside the data cache, so Next keeps
+ * serving the previous list instead of storing nothing: one bad MAL or AniList response cannot erase their dates.
+ */
+const lastGood = <T,>(fetchList: () => Promise<T[]>, key: string) => shared(unstable_cache(async () => {
+  const list = await fetchList();
+  if (list.length === 0) throw new Error(`${key}: empty response, keeping the last good copy`);
+  return list;
+}, [key], { revalidate: 6 * 3600 }), BURST_MS);
+
 // MAL adds expected times and announced sequels' dates; if it is missing or down, TMDB data is shown unchanged.
-const malShows = shared(() => fetchMalShows(process.env.MAL_CLIENT_ID!), BURST_MS);
-const malUpcoming = shared(() => fetchMalUpcoming(process.env.MAL_CLIENT_ID!), BURST_MS);
+const malShows = lastGood(() => fetchMalShows(process.env.MAL_CLIENT_ID!), 'mal-shows-v1');
+const malUpcoming = lastGood(() => fetchMalUpcoming(process.env.MAL_CLIENT_ID!), 'mal-upcoming-v1');
 const malData = cache(async () => {
   const clientId = process.env.MAL_CLIENT_ID;
   if (!clientId) return null;
@@ -38,7 +48,7 @@ const withMal = async (seed: Seed): Promise<Seed> => {
 };
 
 // AniList's 100 most popular announced sequels (owner-approved 2026-12-08); none if AniList is down.
-const sharedAniListUpcoming = shared(() => fetchAniListUpcoming(), BURST_MS);
+const sharedAniListUpcoming = lastGood(() => fetchAniListUpcoming(), 'anilist-upcoming-v1');
 const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
   sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
 /** MAL broadcast times and announced sequels, then AniList's: every page that shows a title's releases goes through this, so they agree. */

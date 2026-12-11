@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity } from './tmdb';
+import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity, assertComplete } from './tmdb';
 import { seedProblems } from './validate';
 import { posterUrl } from './poster';
 
@@ -301,5 +301,16 @@ describe('findTmdbSeries', () => {
       expect(await findTmdbSeries('t', ['Example Warriors'], fetchImpl as unknown as typeof fetch)).toBeNull();
       expect(fetchImpl).toHaveBeenCalledTimes(1);
     }
+  });
+});
+
+describe('assertComplete (never cache a partial schedule)', () => {
+  it('accepts a full or nearly full schedule', () => {
+    expect(() => assertComplete(200, 0)).not.toThrow();
+    expect(() => assertComplete(200, 20)).not.toThrow();
+  });
+  it('refuses an empty schedule or one with more than 10% of titles missing, so the last good copy stays', () => {
+    expect(() => assertComplete(0, 0)).toThrow(/no titles/);
+    expect(() => assertComplete(200, 21)).toThrow(/21 of 200/);
   });
 });

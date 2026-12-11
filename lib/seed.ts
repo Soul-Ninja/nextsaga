@@ -47,7 +47,7 @@ export const seed: Seed = {
       history: [{ changedAt: '2026-11-10T03:00:00Z', previous: { precision: 'DAY', localDate: '2026-10-04', timezone: 'Asia/Tokyo' }, evidenceId: 'ev-lantern' }],
     },
     {
-      // SEASON: "Fall 2027" must never show a countdown.
+      // SEASON: "Fall 2027" gets only an approximate day count to Oct 1, never a time.
       id: 'e-orchard-2-jp', animeId: 'a-orchard-2', kind: 'TV_BROADCAST', episode: 1,
       window: { precision: 'SEASON', year: 2027, season: 'FALL' },
       status: 'ANNOUNCED', region: 'JP',

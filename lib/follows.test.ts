@@ -10,6 +10,14 @@ describe('public followed title labels', () => {
     expect(merged.anime.find((a) => a.id === 'tmdb-tv-101')?.titles.en).toBe('Older anime');
     expect(merged.events).toBe(seed.events);
   });
+  it('keeps a TMDB poster path with the label and drops anything that is not one', () => {
+    const titles = parseFollowTitles(JSON.stringify({
+      'tmdb-tv-1': { title: 'A', slug: 'tmdb-tv-1', posterPath: '/abc_D-1.jpg' },
+      'tmdb-tv-2': { title: 'B', slug: 'tmdb-tv-2', posterPath: 'https://example.com/x.jpg' },
+    }));
+    expect(titles).toEqual({ 'tmdb-tv-1': { title: 'A', slug: 'tmdb-tv-1', posterPath: '/abc_D-1.jpg' }, 'tmdb-tv-2': { title: 'B', slug: 'tmdb-tv-2' } });
+    expect(withFollowTitles(seed, titles).anime.find((a) => a.id === 'tmdb-tv-1')?.posterPath).toBe('/abc_D-1.jpg');
+  });
   it('ignores corrupt labels and unsafe links, and keeps current server metadata', () => {
     for (const raw of ['{broken', 'null', '[]', '{"x":{"title":"x","slug":"https://example.com"}}']) expect(parseFollowTitles(raw)).toEqual({});
     expect(withFollowTitles(seed, { [seed.anime[0]!.id]: { title: 'old', slug: 'old' } }).anime).toEqual(seed.anime);

@@ -264,6 +264,18 @@ const MAX_DISCOVER_PAGES = 10;
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
 /** Upcoming Japanese animation from TMDB as a Seed. Records that fail validation are dropped and logged. */
+// shortcut: 10% (and always 2 allowed) is a guess at "TMDB is struggling" versus a few broken records; tune it from the logged counts.
+const MAX_MISSING = 0.1;
+
+/**
+ * Refuses a schedule that came back empty or with too many titles missing. Throwing makes the 6-hour cache keep its
+ * last good copy (and the history refresh skip this run), instead of erasing those titles until the next refresh.
+ */
+export function assertComplete(total: number, missing: number): void {
+  if (total === 0) throw new Error('TMDB returned no titles; keeping the last good schedule');
+  if (missing > Math.max(2, total * MAX_MISSING)) throw new Error(`TMDB: ${missing} of ${total} titles failed; keeping the last good schedule`);
+}
+
 export async function fetchTmdbSeed(token: string, now = new Date().toISOString(), fetchImpl: Fetch = fetch): Promise<Seed> {
   const today = now.slice(0, 10);
   const common = `with_genres=${ANIMATION}&with_original_language=ja&language=en-US&include_adult=false`;
@@ -288,6 +300,8 @@ export async function fetchTmdbSeed(token: string, now = new Date().toISOString(
   const tvDetails = await inBatches(tvIds, 8, (id) => get<TvDetails>(`/tv/${id}?language=en-US&append_to_response=keywords`));
   const movieList = movies.filter((m) => Number.isInteger(m.id));
   const movieDetails = await inBatches(movieList, 8, (m) => get<MovieSummary & { release_dates?: unknown }>(`/movie/${m.id}?language=en-US&append_to_response=release_dates,keywords`));
+
+  assertComplete(tvIds.length + movieList.length, [...tvDetails, ...movieDetails].filter((d) => d === null).length);
 
   const mapped = [
     ...tvDetails.map((tv) => (tv ? mapTv(tv, now) : null)),

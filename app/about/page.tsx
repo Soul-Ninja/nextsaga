@@ -15,7 +15,7 @@ export default async function AboutPage() {
       <h2 id="method">How dates work</h2>
       <ul>
         <li>Exact times are stored in UTC and shown in your timezone, so the Radar groups releases by <em>your</em> calendar day.</li>
-        <li>Dates are only as precise as the source: “Fall 2027”, “2027” or “Release date TBA” never become a made-up day or a countdown.</li>
+        <li>Dates are only as precise as the source: “Fall 2027”, “2027” or “Release date TBA” never become a made-up day. When only a month, season or year is announced, the countdown shows whole days to the start of that window, marked approximate, because the release can fall anywhere in it. “Release date TBA” gets no countdown at all.</li>
         <li>The home-page countdown runs to an announced time when there is one. When only the date is known, it runs to the start of that day in the release’s own timezone (for a Japanese broadcast, midnight in Japan), showing just the date. On the day itself it says what happens, such as “Airs today” for a TV broadcast, never “out now”: airing in Japan does not mean it can be watched everywhere.</li>
         <li>A Japanese TV broadcast, a streaming release in one country and a cinema opening are separate events. A broadcast airing does not mean the episode can be streamed where you are.</li>
         <li>When a date changes, the old date is kept and shown with the source that changed it.</li>

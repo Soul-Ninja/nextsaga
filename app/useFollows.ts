@@ -43,7 +43,9 @@ function subscribe(listener: () => void) {
 const getSnapshot = () => (state ??= read());
 const getServerSnapshot = () => SERVER_STATE;
 
-function toggle(animeId: string, label?: { title: string; slug: string }) {
+type Label = FollowTitles[string];
+
+function toggle(animeId: string, label?: Label) {
   const ids = toggleFollow(getSnapshot().ids, animeId);
   const titles = Object.fromEntries(Object.entries({ ...getSnapshot().titles, ...(label ? { [animeId]: label } : {}) }).filter(([id]) => ids.includes(id)));
   try {
@@ -53,6 +55,23 @@ function toggle(animeId: string, label?: { title: string; slug: string }) {
     // Storage unavailable: the follow still works for this session.
   }
   publish({ ids, titles, ready: true });
+}
+
+/**
+ * Refreshes a followed title's stored label (title, link, poster) from the page being viewed, so follows saved before
+ * posters were stored, or whose poster changed, show the current one in My Universe. Writes only when something differs.
+ */
+function remember(animeId: string, label: Label) {
+  const { ids, titles } = getSnapshot();
+  const old = titles[animeId];
+  if (!ids.includes(animeId) || (old && old.title === label.title && old.slug === label.slug && old.posterPath === label.posterPath)) return;
+  const next = { ...titles, [animeId]: label };
+  try {
+    localStorage.setItem(FOLLOW_TITLES_KEY, JSON.stringify(next));
+  } catch {
+    // Storage unavailable: the label still shows for this visit.
+  }
+  publish({ ids, titles: next, ready: true });
 }
 
 /** Replaces the follow list wholesale, for restoring a backup (already merged with what is here). */
@@ -68,5 +87,5 @@ function restore(ids: string[], titles: FollowTitles) {
 
 /** One shared follow list for every component, kept in this browser's localStorage. */
 export function useFollows() {
-  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle, restore };
+  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle, remember, restore };
 }

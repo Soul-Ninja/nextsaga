@@ -2,9 +2,9 @@
 
 import { useSyncExternalStore } from 'react';
 import { countdownPhase, countdownTarget, type CountdownTarget } from '../lib/countdown';
-import { daysUntil } from '../lib/showcase';
+import { daysUntil, windowCountdown } from '../lib/showcase';
 import type { ReleaseEvent } from '../lib/types';
-import { whenLabel } from '../lib/universe';
+import { whenLabel, windowLabel } from '../lib/universe';
 
 // One shared clock that ticks on each whole second while something is subscribed. The server has no clock to offer
 // (null), so pre-rendered HTML never shows seconds that are already wrong by the time the page arrives.
@@ -34,6 +34,9 @@ function Part({ value, label }: { value: string; label: string }) {
 // What happens today, in words that stay true: a Japan TV broadcast "airs", it is not "out" for everyone (AGENTS.md).
 const TODAY: Partial<Record<ReleaseEvent['kind'], string>> = { TV_BROADCAST: 'Airs today', STREAMING_RELEASE: 'Streams today', THEATRICAL_RELEASE: 'In cinemas today' };
 
+const ONLY = { MONTH: 'Only the month is announced', SEASON: 'Only the season is announced', YEAR: 'Only the year is announced' } as const;
+const SEASON_START = { WINTER: 'January', SPRING: 'April', SUMMER: 'July', FALL: 'October' } as const;
+
 const Sep = () => <span className="cd-sep" aria-hidden="true">:</span>;
 
 /** "Thu, Feb 4, 2027": the line under the clock that says what it counts to. The region is in the
@@ -54,13 +57,38 @@ function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, 
  * The featured-title countdown, for any release event. It runs DAYS : HOURS : MINUTES : SECONDS to an announced time,
  * or to the start of the listed day in the release's own zone when only the date is known, and says which. On the day
  * it switches to a release-day state; after it, to a neutral "reached" state. It never declares a title released.
- * Windows with no single day (month, season, year, TBA) get the window itself, never a fabricated clock.
+ * A month, season or year counts whole days to the window's first day, marked approximate (windowCountdown); TBA
+ * gets no count at all. None of these ever shows hours or seconds, which would invent a time.
  */
 export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseEvent; zone: string; local: boolean; now: string }) {
   const target = countdownTarget(event);
   const second = useSecond(target !== null);
 
   if (!target) {
+    const approx = windowCountdown(event, now, zone);
+    const label = windowLabel(event.window, zone);
+    if (approx?.phase === 'BEFORE') {
+      // Days only: hours and seconds would claim a precision the source never gave.
+      return (
+        <div className="cd">
+          <div className="cd-clock" role="timer" aria-label={`About ${plural(approx.days, 'day')} until ${label} begins. ${ONLY[approx.precision]}.`}>
+            <span className="cd-clock-digits" aria-hidden="true">
+              <Part value={String(approx.days)} label={approx.days === 1 ? 'Day' : 'Days'} />
+            </span>
+          </div>
+          <p className="cd-line">Approximate · counting to the start of {label}{event.window.precision === 'SEASON' && `, ${SEASON_START[event.window.season]} ${event.window.year}`}</p>
+          <p className="cd-note">{ONLY[approx.precision]}, so it can arrive any time {approx.precision === 'YEAR' ? 'that year' : `in ${label}`}.</p>
+        </div>
+      );
+    }
+    if (approx?.phase === 'DURING') {
+      return (
+        <div className="cd">
+          <p className="cd-word">{label}</p>
+          <p className="cd-line">Expected {approx.precision === 'MONTH' ? 'this month' : approx.precision === 'SEASON' ? 'this season' : 'this year'} · {ONLY[approx.precision].toLowerCase()}</p>
+        </div>
+      );
+    }
     const days = daysUntil(event, now, zone);
     if (days !== null && days >= 0) {
       return (
