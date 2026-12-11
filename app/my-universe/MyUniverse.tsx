@@ -1,15 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { useRef, useState } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { episodeLabel, titleOf, upcomingFor, whenLabel, type UniverseItem } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
 import { calendarFor } from '../../lib/calendar';
 import { SITE_URL } from '../../lib/site';
 import { mergeBackup, onShelf, parseBackup, SHELF_LABEL, SHELVES, toBackup, withSavedTitles, type Shelf } from '../../lib/lists';
 import { AnticipatedRail } from '../Discover';
+import { FollowButton } from '../FollowButton';
 import { Poster } from '../Poster';
-import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
 import { ShelfPicker } from '../ShelfPicker';
 import { useFollows } from '../useFollows';
@@ -68,7 +68,12 @@ function Following() {
   return (
     <>
       <h2 className="sr-only">Titles you follow</h2>
-      <ul className="cards">{items.map((item) => <ReleaseCard key={item.anime.id} item={item} zone={zone()} />)}</ul>
+      <ul className="poster-grid shelf-grid">
+        {items.map((item) => {
+          const title = titleOf(item.anime);
+          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="No upcoming release listed yet." action={<FollowButton animeId={item.anime.id} title={title} />} />;
+        })}
+      </ul>
       <CalendarExport ids={ids} />
     </>
   );
@@ -82,9 +87,9 @@ const EMPTY: Record<Shelf, string> = {
   dropped: 'Anime you stopped. Open a title and choose “Dropped”.',
 };
 
-/** One saved title in the library: poster, title, what comes next for it (a new season shows here), and its list. */
-function ShelfTile({ item, title }: { item: UniverseItem; title: string }) {
-  const next = item.next;
+/** One saved title in the library: poster, title, what comes next for it (a new season shows here), and its action. */
+function UniverseTile({ item, title, emptyWhen, action }: { item: UniverseItem; title: string; emptyWhen: string; action: ReactNode }) {
+  const { next, dateChanged } = item;
   return (
     <li className="tile shelf-tile">
       <Link href={`/anime/${item.anime.slug}`} className="tile-link">
@@ -92,9 +97,14 @@ function ShelfTile({ item, title }: { item: UniverseItem; title: string }) {
         <span className="tile-title">{title}</span>
       </Link>
       <p className={next ? 'tile-when' : 'meta tile-meta'}>
-        {next ? ['Next: ' + whenLabel(next, zone()), episodeLabel(next)].filter(Boolean).join(' · ') : 'Nothing new announced'}
+        {next ? (
+          <>
+            {['Next: ' + whenLabel(next, zone()), episodeLabel(next)].filter(Boolean).join(' · ')}
+            {dateChanged && <span className="badge">Date changed</span>}
+          </>
+        ) : emptyWhen}
       </p>
-      <ShelfPicker anime={item.anime} title={title} />
+      {action}
     </li>
   );
 }
@@ -108,7 +118,10 @@ function ShelfList({ shelf }: { shelf: Shelf }) {
     <>
       <h2 className="sr-only">{SHELF_LABEL[shelf]}</h2>
       <ul className="poster-grid shelf-grid">
-        {items.map((item) => <ShelfTile key={item.anime.id} item={item} title={lists[item.anime.id]?.title ?? titleOf(item.anime)} />)}
+        {items.map((item) => {
+          const title = lists[item.anime.id]?.title ?? titleOf(item.anime);
+          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<ShelfPicker anime={item.anime} title={title} />} />;
+        })}
       </ul>
     </>
   );
