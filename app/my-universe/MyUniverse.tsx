@@ -1,20 +1,25 @@
 'use client';
 
 import Link from 'next/link';
+import { useRef, useState } from 'react';
 import { upcomingFor } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
+import { mergeBackup, onShelf, parseBackup, SHELF_LABEL, SHELVES, toBackup, withSavedTitles, type Shelf } from '../../lib/lists';
 import { AnticipatedRail } from '../Discover';
 import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
+import { ShelfPicker } from '../ShelfPicker';
 import { useFollows } from '../useFollows';
+import { useLists } from '../useLists';
 
-function List() {
+type Tab = 'following' | Shelf;
+
+// Only rendered in the browser (both stores are ready only there), so the viewer's zone and clock are safe to read.
+const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
+
+function Following() {
   const seed = useSeed();
-  const { ids, titles, ready } = useFollows();
-  if (!ready) return <p className="empty">Loading your follows…</p>;
-
-  // Only reached in the browser (ready is false on the server), so the viewer's zone and clock are safe to read here.
-  const zone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const { ids, titles } = useFollows();
   const items = upcomingFor(withFollowTitles(seed, titles), ids, new Date().toISOString());
   if (items.length === 0) {
     // An empty list is the first visit for most people, so offer titles to follow right here instead of a dead end.
@@ -28,13 +33,94 @@ function List() {
       </>
     );
   }
-
   return (
     <>
       <h2 className="sr-only">Titles you follow</h2>
+      <ul className="cards">{items.map((item) => <ReleaseCard key={item.anime.id} item={item} zone={zone()} />)}</ul>
+    </>
+  );
+}
+
+function ShelfList({ shelf }: { shelf: Shelf }) {
+  const seed = useSeed();
+  const { lists } = useLists();
+  const items = upcomingFor(withSavedTitles(seed, lists), onShelf(lists, shelf), new Date().toISOString());
+  if (items.length === 0) {
+    return <p className="empty">Nothing in {SHELF_LABEL[shelf]} yet. Open any title and choose “Add to list”.</p>;
+  }
+  return (
+    <>
+      <h2 className="sr-only">{SHELF_LABEL[shelf]}</h2>
       <ul className="cards">
-        {items.map((item) => <ReleaseCard key={item.anime.id} item={item} zone={zone} />)}
+        {items.map((item) => (
+          <ReleaseCard key={item.anime.id} item={item} zone={zone()} extra={<ShelfPicker anime={item.anime} title={lists[item.anime.id]!.title} />} />
+        ))}
       </ul>
+    </>
+  );
+}
+
+/** Save everything to a file and bring it back: the only copy lives in this browser, so this is how it moves or survives. */
+function Backup() {
+  const { ids, titles, restore } = useFollows();
+  const { lists, replace } = useLists();
+  const [status, setStatus] = useState('');
+  const input = useRef<HTMLInputElement>(null);
+
+  const download = () => {
+    const url = URL.createObjectURL(new Blob([toBackup({ follows: ids, followTitles: titles, lists })], { type: 'application/json' }));
+    const a = Object.assign(document.createElement('a'), { href: url, download: `nextsaga-backup-${new Date().toISOString().slice(0, 10)}.json` });
+    a.click();
+    URL.revokeObjectURL(url);
+    setStatus('Backup saved to your downloads.');
+  };
+
+  const upload = async (file: File | undefined) => {
+    if (!file) return;
+    const restored = file.size <= 1_000_000 ? parseBackup(await file.text()) : null; // a real backup is a few kilobytes
+    if (input.current) input.current.value = '';
+    if (!restored) { setStatus('That file is not a Nextsaga backup. Nothing was changed.'); return; }
+    const merged = mergeBackup({ follows: ids, followTitles: titles, lists }, restored);
+    restore(merged.follows, merged.followTitles);
+    replace(merged.lists);
+    setStatus(`Restored: ${merged.follows.length} followed, ${Object.keys(merged.lists).length} in your lists. Anything already here was kept.`);
+  };
+
+  return (
+    <section className="backup" aria-labelledby="backup-heading">
+      <h2 id="backup-heading">Back up your lists</h2>
+      <p>Your follows and lists are saved only in this browser. Save a backup file to keep them safe or move them to another device.</p>
+      <div className="backup-actions">
+        <button type="button" className="btn" onClick={download}>Save backup</button>
+        <input ref={input} id="restore-file" type="file" accept="application/json,.json" onChange={(e) => upload(e.target.files?.[0])} />
+        <label htmlFor="restore-file" className="btn">Restore from a file</label>
+      </div>
+      <p className="backup-status" role="status">{status}</p>
+    </section>
+  );
+}
+
+function Universe() {
+  const follows = useFollows();
+  const { lists, ready } = useLists();
+  const [tab, setTab] = useState<Tab>('following');
+  if (!follows.ready || !ready) return <p className="empty">Loading your lists…</p>;
+
+  const counts: Record<Tab, number> = { following: follows.ids.length, plan: 0, watched: 0, dropped: 0 };
+  for (const s of Object.values(lists)) counts[s.shelf]++;
+  const tabs: Array<[Tab, string]> = [['following', 'Following'], ...SHELVES.map((s): [Tab, string] => [s, SHELF_LABEL[s]])];
+
+  return (
+    <>
+      <div className="segmented universe-tabs" role="group" aria-label="Your lists">
+        {tabs.map(([id, label]) => (
+          <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
+            {label}<span className="tab-count">{counts[id]}</span>
+          </button>
+        ))}
+      </div>
+      {tab === 'following' ? <Following /> : <ShelfList shelf={tab} />}
+      <Backup />
     </>
   );
 }
@@ -43,8 +129,8 @@ export function MyUniverse() {
   return (
     <section aria-labelledby="universe-heading">
       <h1 id="universe-heading">My Universe</h1>
-      <p className="zone">Follows are saved in this browser only.</p>
-      <List />
+      <p className="zone">What you follow, plan to watch, have watched or dropped. Saved in this browser only.</p>
+      <Universe />
     </section>
   );
 }

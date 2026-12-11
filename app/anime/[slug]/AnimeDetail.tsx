@@ -8,6 +8,7 @@ import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
 import { seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { FollowButton } from '../../FollowButton';
+import { ShelfPicker } from '../../ShelfPicker';
 import { HeroPinButton } from '../../HeroPinButton';
 import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
@@ -85,6 +86,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
           {anime.overview && <p className="title-overview">{anime.overview}</p>}
           <div className="title-actions">
             <FollowButton animeId={anime.id} title={title} primary />
+            <ShelfPicker anime={anime} title={title} />
             {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
             {trailer && (
               <a className="btn" href={`https://www.youtube.com/watch?v=${trailer}`} target="_blank" rel="noopener noreferrer">

@@ -55,7 +55,18 @@ function toggle(animeId: string, label?: { title: string; slug: string }) {
   publish({ ids, titles, ready: true });
 }
 
+/** Replaces the follow list wholesale, for restoring a backup (already merged with what is here). */
+function restore(ids: string[], titles: FollowTitles) {
+  try {
+    localStorage.setItem(FOLLOWS_KEY, JSON.stringify(ids));
+    localStorage.setItem(FOLLOW_TITLES_KEY, JSON.stringify(titles));
+  } catch {
+    // Storage unavailable: the restored follows still show for this visit.
+  }
+  publish({ ids, titles, ready: true });
+}
+
 /** One shared follow list for every component, kept in this browser's localStorage. */
 export function useFollows() {
-  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle };
+  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle, restore };
 }

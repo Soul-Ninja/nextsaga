@@ -132,6 +132,16 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .follow-primary { border-color: var(--text); background: var(--text); color: #000; }
 .follow-primary:hover { border-color: var(--text); background: #e6e6ea; }
 .follow:focus-visible, .btn:focus-visible { outline-color: var(--text); }
+/* Save-to-list: a native select dressed as a button, with a drawn chevron; dark so the phone's own picker matches. */
+.shelf-picker { display: inline-flex; }
+.shelf-picker select { appearance: none; min-height: 44px; padding: 0 2.25rem 0 1rem; border: 1px solid var(--line); border-radius: 8px; color-scheme: dark;
+  background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1.5l5 5 5-5' fill='none' stroke='%23a6a6b2' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 0.9rem center;
+  color: var(--text); font: inherit; font-weight: 600; cursor: pointer; transition: background-color 0.15s, border-color 0.15s; }
+.shelf-picker select:hover { border-color: var(--muted); background-color: var(--raised); }
+.shelf-picker select:focus-visible { outline: 2px solid var(--text); outline-offset: 2px; }
+.shelf-picker select:disabled { opacity: 0.5; cursor: default; }
+.shelf-picker-set select { border-color: var(--text); }
+.shelf-picker option { background: var(--surface); color: var(--text); }
 
 .days, .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; list-style: none; padding: 0; margin: 0 0 1.5rem; }
 .days a, .chips a { display: flex; align-items: center; min-height: 44px; padding: 0 0.95rem; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
@@ -377,6 +387,25 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .release-row .follow { margin-top: 0; min-height: 40px; padding: 0 0.85rem; }
 .release-row .time { align-self: start; padding-top: 0.15rem; }
 @media (pointer: coarse) { .release-row .follow { min-height: 44px; } }
+.row-actions { display: flex; flex-wrap: wrap; justify-content: end; gap: 0.5rem; }
+.release-row .shelf-picker select { min-height: 40px; }
+@media (pointer: coarse) { .release-row .shelf-picker select { min-height: 44px; } }
+/* My Universe: one row of list tabs that scrolls sideways on a phone rather than wrapping. */
+.universe-tabs { display: flex; max-width: 100%; overflow-x: auto; margin: 0.25rem 0 1.5rem; scrollbar-width: none; }
+.universe-tabs button { flex: none; min-height: 44px; font-size: 0.95rem; }
+.universe-tabs .tab-count { margin-left: 0.4rem; font-variant-numeric: tabular-nums; opacity: 0.7; }
+.backup { margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 1.5rem; border-top: 1px solid var(--line); }
+.backup h2 { font-size: 1.25rem; }
+.backup p { margin: 0.4rem 0 1rem; color: var(--muted); max-width: 60ch; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
+.backup-actions input[type='file'] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.backup-actions input[type='file']:focus-visible + .btn { outline: 2px solid var(--text); outline-offset: 2px; }
+.backup-status { margin-top: 0.75rem; font-weight: 600; }
+/* Phones: the list and follow buttons move under the title, so the title keeps the row's full width. */
+@media (max-width: 40rem) {
+  .release-row:has(.row-actions) { grid-template-columns: 3.5rem minmax(0, 1fr); row-gap: 0.75rem; }
+  .row-actions { grid-column: 1 / -1; justify-content: start; }
+}
 
 .radar-head { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 0.75rem 1.5rem; margin-bottom: 1rem; }
 .radar-head .zone { margin: 0.35rem 0 0; }

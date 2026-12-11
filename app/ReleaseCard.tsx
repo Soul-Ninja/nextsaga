@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { ReactNode } from 'react';
 import { episodeLabel, shortWhere, STATUS_LABEL, titleOf, whenLabel, type UniverseItem } from '../lib/universe';
 import { FollowButton } from './FollowButton';
 import { Poster } from './Poster';
@@ -10,7 +11,7 @@ import { Poster } from './Poster';
  * where, and Follow at the end of the row. The same shape as a Radar row, so every list on the site reads alike.
  * `compact` drops the poster for narrow spots such as the home page sidebar.
  */
-export function ReleaseCard({ item, zone, compact }: { item: UniverseItem; zone: string; compact?: boolean }) {
+export function ReleaseCard({ item, zone, compact, extra }: { item: UniverseItem; zone: string; compact?: boolean; extra?: ReactNode }) {
   const { anime, next, dateChanged } = item;
   const title = titleOf(anime);
   return (
@@ -30,7 +31,7 @@ export function ReleaseCard({ item, zone, compact }: { item: UniverseItem; zone:
           <p className="row-meta">No upcoming release listed yet.</p>
         )}
       </div>
-      <FollowButton animeId={anime.id} title={title} />
+      {extra ? <div className="row-actions">{extra}<FollowButton animeId={anime.id} title={title} /></div> : <FollowButton animeId={anime.id} title={title} />}
     </li>
   );
 }
