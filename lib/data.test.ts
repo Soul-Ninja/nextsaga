@@ -1,22 +1,24 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadAnimeSeed, loadSearch, loadSeed } from './data';
+import { loadAniList, loadAnimeSeed, loadSearch, loadSeed } from './data';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb } from './tmdb';
-import { fetchAniListUpcoming, parseUpcoming } from './anilist';
+import { fetchAniList, fetchAniListUpcoming, parseUpcoming } from './anilist';
 import { seed } from './seed';
 
 // Outside Next.js there is no data cache; the wrapper itself is Next's, tested by Next.
-vi.mock('next/cache', () => ({ unstable_cache: <T,>(fn: T) => fn }));
+// Records which cache entries a test touched, by key, so the AniList retry marker can be checked.
+const touched: string[] = [];
+vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown, keys: string[]) => (...a: unknown[]) => { touched.push(keys[0]!); return fn(...a); } }));
 
 vi.mock('./tmdb', async (importOriginal) => ({
   ...await importOriginal<typeof import('./tmdb')>(),
   fetchTmdbSeed: vi.fn(), fetchTmdbTitle: vi.fn(), searchTmdb: vi.fn(),
 }));
-vi.mock('./anilist', async (importOriginal) => ({ ...await importOriginal<typeof import('./anilist')>(), fetchAniListUpcoming: vi.fn() }));
+vi.mock('./anilist', async (importOriginal) => ({ ...await importOriginal<typeof import('./anilist')>(), fetchAniListUpcoming: vi.fn(), fetchAniList: vi.fn() }));
 
 // Provider data is shared within the process for up to 10 minutes (`shared` in lib/http.ts); each test starts later
 // on a fake clock so nothing one test loaded or failed carries over to the next.
 let later = 0;
-beforeEach(() => { later += 11 * 60_000; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + later); vi.mocked(fetchAniListUpcoming).mockResolvedValue([]); });
+beforeEach(() => { later += 11 * 60_000; vi.useFakeTimers({ toFake: ['Date'] }); vi.setSystemTime(Date.now() + later); vi.mocked(fetchAniListUpcoming).mockResolvedValue([]); touched.length = 0; });
 afterEach(() => { vi.useRealTimers(); vi.unstubAllEnvs(); vi.resetAllMocks(); });
 
 describe('server data selection', () => {
@@ -73,5 +75,22 @@ describe('server data selection', () => {
     const sequel = expect.objectContaining({ animeId: 'tmdb-tv-1', season: 3, window: { precision: 'SEASON', year: 2027, season: 'FALL' } });
     expect((await loadAnimeSeed('tmdb-tv-1'))?.events).toEqual([sequel]);
     expect((await loadSearch('example warriors', 1)).seed.events).toEqual([sequel]);
+  });
+
+  it('asks for a quick rebuild only when a page has to go without AniList', async () => {
+    vi.stubEnv('TMDB_TOKEN', 'test');
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); })); // Wikidata: none, so titles are matched
+    const anime = { id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example Warriors' }, format: 'TV' as const };
+    vi.mocked(fetchAniList).mockResolvedValue({ anilistId: 1, characters: [], seasons: [] });
+    expect(await loadAniList(anime)).toEqual({ anilistId: 1, characters: [], seasons: [] });
+    expect(touched).not.toContain('page-retry');
+    vi.mocked(fetchAniList).mockRejectedValue(new Error('AniList failed: HTTP 429'));
+    expect(await loadAniList(anime)).toBeNull();
+    expect(touched).toContain('page-retry');
+    touched.length = 0;
+    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
+    expect(await loadAniList(anime)).toBeNull();
+    expect(touched).toEqual(['page-retry']); // built pages never ask AniList, and retry soon after the deploy
+    vi.unstubAllGlobals();
   });
 });

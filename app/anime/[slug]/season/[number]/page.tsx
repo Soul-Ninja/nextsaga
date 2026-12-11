@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
-import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
+import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras, retryPageSoon } from '../../../../../lib/data';
 import type { SeasonDetail } from '../../../../../lib/extras';
 import { stillUrl } from '../../../../../lib/poster';
 import type { Anime } from '../../../../../lib/types';
@@ -104,6 +104,7 @@ export default async function SeasonPage({ params }: Props) {
   try {
     [view, a] = await Promise.all([load(slug, number), anime(slug)]);
   } catch {
+    await retryPageSoon(); // an outage must not stay on the cached page for hours
     return <main><h1>Episodes unavailable</h1><p role="alert">The episode list could not be loaded. <Link href={`${back}/season/${number}`}>Try again</Link> or <Link href={back}>go back to the title</Link>.</p></main>;
   }
   if (!view || !a) notFound();

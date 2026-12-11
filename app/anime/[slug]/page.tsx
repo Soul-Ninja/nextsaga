@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { withAnnouncedSeasons } from '../../../lib/anilist';
-import { loadAnimeSeed, loadAniList, loadSeed, loadTitleExtras, loadTrending, loadWikidata } from '../../../lib/data';
+import { loadAnimeSeed, loadAniList, loadSeed, loadTitleExtras, loadTrending, loadWikidata, retryPageSoon } from '../../../lib/data';
 import { titleOf } from '../../../lib/universe';
 import { AnimeDetail } from './AnimeDetail';
 import { SeedProvider } from '../../SeedProvider';
@@ -25,6 +25,7 @@ export default async function AnimePage({ params }: Props) {
   try {
     seed = await loadAnimeSeed(slug);
   } catch {
+    await retryPageSoon(); // an outage must not stay on the cached page for hours
     return <main><h1>Release details unavailable</h1><p role="alert">Release details could not be loaded. <Link href={`/anime/${encodeURIComponent(slug)}`}>Try again</Link>. Your saved follows have not changed.</p></main>;
   }
   const anime = seed?.anime.find((a) => a.slug === slug);

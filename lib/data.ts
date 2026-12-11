@@ -174,17 +174,28 @@ export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
   }
 }
 
+// A page that rendered with a gap (no AniList, or TMDB down) calls this to be rebuilt soon: a cached value with a short
+// life lowers the whole page's refresh time (Next's ISR takes the shortest), so it retries in 10 minutes, not 6 hours.
+const quickRetry = unstable_cache(async () => true, ['page-retry'], { revalidate: 600 });
+export const retryPageSoon = async () => { await quickRetry(); };
+
 /**
  * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build
- * renders ~200 title pages at once and AniList allows 30 requests a minute, so built pages get them at their next refresh.
+ * renders ~200 title pages at once and AniList allows 30 requests a minute. A page built without them, or whose
+ * request was turned away, is refreshed again within 10 minutes and gets them once AniList answers.
  */
 export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
-  if (!process.env.TMDB_TOKEN || process.env.NEXT_PHASE === 'phase-production-build') return null;
+  if (!process.env.TMDB_TOKEN) return null;
+  if (process.env.NEXT_PHASE === 'phase-production-build') {
+    await retryPageSoon();
+    return null;
+  }
   try {
     const { anilistId } = await loadWikidata(anime);
     return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV', anilistId);
   } catch (error) {
-    console.warn('AniList: characters and seasons skipped:', anime.id, String(error));
+    console.warn('AniList: characters and seasons skipped, retrying within 10 minutes:', anime.id, String(error));
+    await retryPageSoon();
     return null;
   }
 }
