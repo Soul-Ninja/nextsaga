@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
 import type { ReleaseEvent, Seed } from './types';
-import { dateMoved, episodeLabel, narrows, seasonFacts, shortWhere, upcomingFor, windowLabel } from './universe';
+import { dateMoved, episodeLabel, isUpcoming, narrows, seasonFacts, shortWhere, upcomingFor, windowLabel } from './universe';
 
 const NOW = '2026-11-16T03:00:00Z';
 const nextId = (s: Seed, animeId: string, now = NOW) => upcomingFor(s, [animeId], now)[0]?.next?.id;
@@ -118,5 +118,17 @@ describe('date announced versus date changed', () => {
     expect(dateMoved({ ...base, window: day('2027-07-03'), history: [step({ precision: 'TBA' }), step(july)] })).toBe(false);
     expect(dateMoved({ ...base, window: day('2027-07-10'), history: [step(july), step(day('2027-07-03'))] })).toBe(true);
     expect(dateMoved({ ...base, window: day('2027-07-03') })).toBe(false);
+  });
+});
+
+describe('isUpcoming for a dated release', () => {
+  const day = { precision: 'DAY', localDate: '2026-12-11', timezone: 'Asia/Tokyo' } as const;
+  const ev = { id: 'x', animeId: 'a', kind: 'TV_BROADCAST' as const, window: day, status: 'SCHEDULED' as const, evidenceIds: [], updatedAt: NOW };
+  it('stays upcoming through its day in its own zone and ends when that day ends there, not in UTC', () => {
+    expect(isUpcoming(ev, '2026-12-11T14:59:00Z')).toBe(true); // 23:59 in Tokyo
+    expect(isUpcoming(ev, '2026-12-11T15:00:00Z')).toBe(false); // midnight in Tokyo, still Dec 11 in UTC
+  });
+  it('uses UTC for a date with no zone', () => {
+    expect(isUpcoming({ ...ev, window: { precision: 'DAY', localDate: '2026-12-11' } }, '2026-12-11T23:00:00Z')).toBe(true);
   });
 });

@@ -3,8 +3,7 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isPosterPath, posterUrl } from '../lib/poster';
-import { heroSlides, pinnedHighlight, releaseType, RELEASE_TYPE_LABEL } from '../lib/showcase';
-import type { ReleaseEvent } from '../lib/types';
+import { heroSlides, pinnedHighlight, releaseLabel } from '../lib/showcase';
 import { titleOf, whereLabel } from '../lib/universe';
 import { FeaturedCountdown } from './Countdown';
 import { FollowButton } from './FollowButton';
@@ -15,13 +14,6 @@ import { useViewer } from './useViewer';
 
 const ROTATE_MS = 20_000; // slow on purpose: the hero changes rarely enough to read, and pinning stops it
 
-// "Season 3 premiere" rather than "New season · Season 3 · Episode 1".
-const premiereLabel = (type: ReturnType<typeof releaseType>, e: ReleaseEvent) => {
-  if (type === 'NEW_SEASON') return e.season !== undefined ? `Season ${e.season} premiere` : `${e.seasonName ?? 'New season'} premiere`;
-  if (type === 'NEW_SERIES') return 'Series premiere';
-  if (type === 'MOVIE') return RELEASE_TYPE_LABEL.MOVIE;
-  return [e.season !== undefined && `Season ${e.season}`, e.episode !== undefined && `Episode ${e.episode}`].filter(Boolean).join(' · ');
-};
 
 // The server and the first render assume reduced motion, so nothing rotates before the browser has said otherwise.
 const REDUCE = '(prefers-reduced-motion: reduce)';
@@ -88,7 +80,7 @@ export function Apex({ builtAt, trending }: { builtAt: string; trending: string[
 
   const { anime, next } = item;
   const title = titleOf(anime);
-  const facts = [premiereLabel(releaseType(item), next), whereLabel(next)].filter(Boolean).join(' · ');
+  const facts = [releaseLabel(item), whereLabel(next)].filter(Boolean).join(' · ');
   const go = (to: number) => {
     const n = (to + count) % count;
     setMoved(true);

@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { catalogLabel, fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras, parseSeason, parseSeasons } from './extras';
+import { parseWatch, catalogLabel, fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, linkedTitle, parseExtras, parseSeason, parseSeasons } from './extras';
 
 const anime = (id: number, extra: Record<string, unknown> = {}) => ({ id, name: `Show ${id}`, original_language: 'ja', genre_ids: [16], poster_path: `/p${id}.jpg`, ...extra });
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
@@ -68,7 +68,7 @@ describe('parseExtras', () => {
   });
   it('survives a malformed payload with empty sections instead of throwing', () => {
     for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc', seasons: 'x' }]) {
-      expect(parseExtras(bad, 'tv')).toEqual({ trailers: [], crew: [], cast: [], keywords: [], recommendations: [], seasons: [] });
+      expect(parseExtras(bad, 'tv')).toEqual({ trailers: [], crew: [], cast: [], keywords: [], recommendations: [], seasons: [], watch: {} });
     }
   });
 });
@@ -216,5 +216,26 @@ describe('stills and ratings', () => {
     expect(parseExtras({ vote_average: 9.5, vote_count: 0 }, 'tv').rating).toBeUndefined();
     expect(parseExtras({ vote_average: 0, vote_count: 500 }, 'tv').rating).toBeUndefined();
     expect(parseExtras({ vote_average: '9', vote_count: 500 }, 'tv').rating).toBeUndefined();
+  });
+});
+
+describe('parseWatch (JustWatch data via TMDB)', () => {
+  const p = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ provider_id: id, provider_name: name, logo_path: `/l${id}.jpg`, display_priority: id, ...extra });
+  it('keeps each country with its services, streaming first, in TMDB’s display order and without repeats', () => {
+    const out = parseWatch({ results: {
+      IN: { link: 'https://www.themoviedb.org/tv/1/watch?locale=IN', flatrate: [p(8, 'Netflix'), p(283, 'Crunchyroll', { display_priority: 1 })], free: [p(8, 'Netflix')], rent: [p(2, 'Apple TV')] },
+      US: { link: 'https://www.themoviedb.org/tv/1/watch?locale=US', buy: [p(3, 'Google Play', { logo_path: 'https://evil.example/x.png' })] },
+    } });
+    expect(out.IN!.stream.map((s) => s.name)).toEqual(['Crunchyroll', 'Netflix']);
+    expect(out.IN!.rent).toEqual([{ id: 2, name: 'Apple TV', logoPath: '/l2.jpg' }]);
+    expect(out.US!.buy).toEqual([{ id: 3, name: 'Google Play' }]); // a logo that is not a TMDB path is dropped
+  });
+  it('drops bad country codes, foreign links and countries with nothing listed', () => {
+    expect(parseWatch({ results: {
+      in: { link: 'https://www.themoviedb.org/x', flatrate: [p(1, 'A')] },
+      GB: { link: 'https://evil.example/', flatrate: [p(1, 'A')] },
+      FR: { link: 'https://www.themoviedb.org/x', flatrate: [] },
+    } })).toEqual({});
+    expect(parseWatch('oops')).toEqual({});
   });
 });

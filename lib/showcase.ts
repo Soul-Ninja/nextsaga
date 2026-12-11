@@ -18,6 +18,16 @@ export function releaseType({ anime, next }: Highlight): ReleaseType | null {
 
 export const RELEASE_TYPE_LABEL: Record<ReleaseType, string> = { MOVIE: 'Movie', NEW_SEASON: 'New season', NEW_SERIES: 'New series' };
 
+/** "Season 3 premiere", "Series premiere", "Movie" or "Season 2 · Episode 5": what the release is, in a few words. */
+export function releaseLabel(h: Highlight): string {
+  const type = releaseType(h);
+  const e = h.next;
+  if (type === 'NEW_SEASON') return e.season !== undefined ? `Season ${e.season} premiere` : `${e.seasonName ?? 'New season'} premiere`;
+  if (type === 'NEW_SERIES') return 'Series premiere';
+  if (type === 'MOVIE') return RELEASE_TYPE_LABEL.MOVIE;
+  return [e.season !== undefined && `Season ${e.season}`, e.episode !== undefined && `Episode ${e.episode}`].filter(Boolean).join(' · ');
+}
+
 /** Every title's soonest upcoming release. */
 export function upcomingHighlights(seed: Seed, now: string): Highlight[] {
   return upcomingFor(seed, seed.anime.map((a) => a.id), now).filter((i): i is Highlight => i.next !== undefined);

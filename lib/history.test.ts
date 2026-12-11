@@ -70,3 +70,13 @@ describe('parseSnapshot', () => {
     expect(Object.keys(parseSnapshot({ version: 1, events: { a: { window: {}, lastSeen: T1, history: [] }, b: 'junk' } }).events)).toEqual(['a']);
   });
 });
+
+describe('a date gaining its time zone', () => {
+  it('is not recorded as a date change', async () => {
+    const { updateSnapshot } = await import('./history');
+    const ev = (window: import('./types').ReleaseWindow) => ({ id: 'm', animeId: 'a', kind: 'THEATRICAL_RELEASE' as const, window, status: 'SCHEDULED' as const, evidenceIds: ['e'], updatedAt: 'x' });
+    const before = { version: 1 as const, events: { m: { window: { precision: 'DAY' as const, localDate: '2027-03-12' }, lastSeen: '2026-12-01T00:00:00Z', history: [] } } };
+    const seed = { fictional: false, anime: [], evidence: [], events: [ev({ precision: 'DAY', localDate: '2027-03-12', timezone: 'Asia/Tokyo' })] };
+    expect(updateSnapshot(before, seed, '2026-12-12T00:00:00Z').changes).toBe(0);
+  });
+});

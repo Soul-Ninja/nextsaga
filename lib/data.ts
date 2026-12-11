@@ -98,7 +98,7 @@ const liveSeed = unstable_cache(
     return withHistory(await withSequels(tmdb), await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v8'], // v8: AniList announced sequels
+  ['live-seed-v9'], // v9: film dates carry their country's time zone
   { revalidate: 6 * 3600 },
 );
 
@@ -142,7 +142,7 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
 // ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
 // Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
 
-const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v5'], { revalidate: 6 * 3600 }); // v5: every YouTube trailer, not just one
+const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v6'], { revalidate: 6 * 3600 }); // v6: watch providers (JustWatch via TMDB)
 
 export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
   if (!process.env.TMDB_TOKEN) return null;

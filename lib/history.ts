@@ -16,9 +16,10 @@ export const emptySnapshot = (): HistorySnapshot => ({ version: 1, events: {} })
 
 const KEEP_DAYS = 30; // drop releases not seen for a month so the file stays small
 
-// Key order differs between sources, so compare windows field by field rather than by JSON text.
+// Key order differs between sources, so compare windows field by field rather than by JSON text. The zone a date is
+// read in is not part of the date: gaining one (as film dates did on 2026-12-12) must not log a date change.
 const sameWindow = (a: ReleaseWindow, b: ReleaseWindow) => {
-  const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
+  const keys = new Set([...Object.keys(a), ...Object.keys(b)].filter((k) => k !== 'timezone'));
   return [...keys].every((k) => (a as Record<string, unknown>)[k] === (b as Record<string, unknown>)[k]);
 };
 

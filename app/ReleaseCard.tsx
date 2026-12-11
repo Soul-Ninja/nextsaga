@@ -28,7 +28,7 @@ export function ReleaseCard({ item, zone, compact, extra }: { item: UniverseItem
             <p className="row-meta">{shortWhere(next)}{next.status !== 'SCHEDULED' && ` · ${STATUS_LABEL[next.status]}`}</p>
           </>
         ) : (
-          <p className="row-meta">No upcoming release listed yet.</p>
+          <p className="row-meta">Nothing new announced</p>
         )}
       </div>
       {extra ? <div className="row-actions">{extra}<FollowButton animeId={anime.id} title={title} /></div> : <FollowButton animeId={anime.id} title={title} />}

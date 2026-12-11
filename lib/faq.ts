@@ -11,6 +11,7 @@ export interface FaqInput {
   seasons: FaqSeason[];
   directors: string[];
   zone: string;
+  watch?: { country: string; services: string[] }; // JustWatch's streaming services for the visitor's country, via TMDB
 }
 
 export interface FaqItem { q: string; a: string }
@@ -54,10 +55,11 @@ function whenSentence(e: ReleaseEvent, subject: string, zone: string): string {
 
 /**
  * Questions fans ask about a title, answered only from data the page already holds. A question whose answer is not
- * known is left out, and nothing is ever guessed: no streaming services, no dates finer than the source, no
+ * known is left out, and nothing is ever guessed: streaming services only as JustWatch lists them for the visitor's
+ * country, no dates finer than the source, no
  * "yes" to a new season unless a release for one is listed.
  */
-export function titleFaq({ anime, title, next, seasons, directors, zone }: FaqInput): FaqItem[] {
+export function titleFaq({ anime, title, next, seasons, directors, zone, watch }: FaqInput): FaqItem[] {
   const items: FaqItem[] = [];
   const isFilm = anime.format === 'MOVIE';
 
@@ -77,7 +79,13 @@ export function titleFaq({ anime, title, next, seasons, directors, zone }: FaqIn
 
   items.push({
     q: `Where can I watch ${title}?`,
-    a: `${next ? `The next release is listed ${whereClause(next)}. ` : ''}Nextsaga doesn’t list streaming services yet, so check the services available where you live. A broadcast in Japan doesn’t mean it can be watched everywhere.`,
+    a: [
+      watch && watch.services.length > 0 && `In ${watch.country}, JustWatch lists ${title} for streaming on ${list(watch.services)}.`,
+      watch && watch.services.length === 0 && `JustWatch lists no streaming service for ${title} in ${watch.country} yet.`,
+      !watch && 'Choose your country under “Where to watch” to see the streaming services JustWatch lists there.',
+      next && `The next release is listed ${whereClause(next)}.`,
+      'A broadcast in Japan doesn’t mean it can be watched everywhere.',
+    ].filter(Boolean).join(' '),
   });
 
   if (!isFilm) {

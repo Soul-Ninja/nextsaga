@@ -4,10 +4,11 @@ import Link from 'next/link';
 import { useEffect } from 'react';
 import { tagsOf } from '../../lib/genres';
 import { horizonGroups, type Bucket } from '../../lib/horizon';
-import { genreCounts, releaseType, type Highlight, type ReleaseType } from '../../lib/showcase';
+import { daysUntil, genreCounts, regionName, releaseLabel, releaseType, tileWhen, type Highlight, type ReleaseType } from '../../lib/showcase';
 import type { Anime } from '../../lib/types';
-import { upcomingFor } from '../../lib/universe';
-import { ReleaseTile } from '../Rail';
+import { titleOf, upcomingFor } from '../../lib/universe';
+import { FollowButton } from '../FollowButton';
+import { Poster } from '../Poster';
 import { ReleaseCard } from '../ReleaseCard';
 import { useSeed } from '../SeedProvider';
 import { useViewer } from '../useViewer';
@@ -18,7 +19,7 @@ const FORMAT_LABELS: Record<NonNullable<Anime['format']>, string> = {
 // The season strip's two lines for groups that have no "This season"-style name of their own.
 const STRIP: Partial<Record<Bucket, [kicker: string, name: string]>> = { LATER: ['Later', 'Further out'], TBA: ['Date not announced', 'TBA'] };
 
-// Inside a season: premieres first, as posters (the part fans browse for), then ongoing weekly episodes as a short list.
+// Inside a season: premieres first, as a detailed list (the part fans browse for), then ongoing weekly episodes as a short list.
 const KINDS: Array<{ key: ReleaseType | 'EPISODE'; label: string }> = [
   { key: 'NEW_SERIES', label: 'New series' },
   { key: 'NEW_SEASON', label: 'New seasons' },
@@ -28,11 +29,72 @@ const KINDS: Array<{ key: ReleaseType | 'EPISODE'; label: string }> = [
 const EPISODE_PREVIEW = 6;
 const GENRE_CHIPS = 14;
 
+const SEASON_SHORT = { WINTER: 'Winter', SPRING: 'Spring', SUMMER: 'Summer', FALL: 'Fall' } as const;
+
+/**
+ * The release date as a calendar badge, exactly as precise as the source: "DEC 23" for a day, "JUL" over 2027 for a
+ * month, the season or the year alone, or TBA. Never a day the source did not give.
+ */
+function DateBadge({ item, zone, now }: { item: Highlight; zone: string; now: string }) {
+  const w = item.next.window;
+  const fmt = (date: Date, tz: string, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('en-US', { timeZone: tz, ...o }).format(date);
+  let top = '';
+  let big = '';
+  if (w.precision === 'EXACT' || w.precision === 'DAY') {
+    const [date, tz] = w.precision === 'EXACT' ? [new Date(w.instantUtc), zone] : [new Date(`${w.localDate}T00:00Z`), 'UTC'];
+    top = fmt(date, tz, { month: 'short' });
+    big = fmt(date, tz, { day: 'numeric' });
+  } else if (w.precision === 'MONTH') {
+    top = String(w.year);
+    big = fmt(new Date(Date.UTC(w.year, w.month - 1, 1)), 'UTC', { month: 'short' });
+  } else if (w.precision === 'SEASON') {
+    top = String(w.year);
+    big = SEASON_SHORT[w.season];
+  } else {
+    big = w.precision === 'YEAR' ? String(w.year) : 'TBA';
+  }
+  const days = daysUntil(item.next, now, zone);
+  const soon = days === null || days < 0 ? null : days === 0 ? 'Today' : days === 1 ? 'Tomorrow' : `in ${days} days`;
+  return (
+    <span className={`date-badge date-${w.precision.toLowerCase()}`} aria-hidden="true">
+      {top && <span className="date-top">{top}</span>}
+      <span className="date-big">{big}</span>
+      {soon && <span className="date-soon">{soon}</span>}
+    </span>
+  );
+}
+
+/** A premiere on Horizon: date badge, poster, title, studio and synopsis, what it is and its genres, then Follow. */
+function HorizonRow({ item, zone, now }: { item: Highlight; zone: string; now: string }) {
+  const { anime, next } = item;
+  const title = titleOf(anime);
+  const studio = anime.studios?.[0];
+  return (
+    <li className="horizon-row">
+      <DateBadge item={item} zone={zone} now={now} />
+      <span className="horizon-poster"><Poster anime={anime} size="w154" title={title} /></span>
+      <div className="horizon-body">
+        <h4 className="horizon-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h4>
+        <p className="sr-only">{tileWhen(next, zone)}</p>
+        {(studio || anime.overview) && (
+          <p className="horizon-overview">{studio && <span className="horizon-studio">{studio}</span>}{studio && anime.overview && ' — '}{anime.overview}</p>
+        )}
+        <ul className="horizon-tags" aria-label="About this release">
+          <li className="tag-kind">{releaseLabel(item)}</li>
+          <li>{next.kind === 'THEATRICAL_RELEASE' ? 'Cinemas' : 'TV'} in {regionName(next)}</li>
+          {tagsOf(anime).slice(0, 3).map((g) => <li key={g}>{g}</li>)}
+        </ul>
+      </div>
+      <FollowButton animeId={anime.id} title={title} />
+    </li>
+  );
+}
+
 const plural = (n: number) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
 /**
  * Everything coming up, by when it can happen. A strip of seasons to jump between, filters for format and genre, then
- * each season as its own section: new series, new seasons and films as poster grids, weekly episodes as a list.
+ * each season as its own section: new series, new seasons and films as dated rows, weekly episodes as a compact list.
  * Dates stay exactly as precise as the source, and the filters are plain links, so all of it works without JavaScript.
  */
 export function Horizon({ format: param, genre: genreParam, builtAt }: { format?: string; genre?: string; builtAt: string }) {
@@ -140,7 +202,7 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
                       )}
                     </>
                   ) : (
-                    <ul className="poster-grid">{list.map((item) => <ReleaseTile key={item.anime.id} item={item} zone={view.zone} />)}</ul>
+                    <ul className="horizon-list">{list.map((item) => <HorizonRow key={item.anime.id} item={item} zone={view.zone} now={view.now} />)}</ul>
                   )}
                 </section>
               );

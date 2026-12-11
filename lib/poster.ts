@@ -13,6 +13,8 @@ export const posterUrl = (path: string, size: PosterSize) => `https://image.tmdb
 // TMDB's own sizes, hotlinked, never rehosted. They use the same path check.
 export type BackdropSize = 'w780' | 'w1280';
 export const backdropUrl = (path: string, size: BackdropSize) => `https://image.tmdb.org/t/p/${size}${path}`;
+// Streaming service logos from TMDB's watch-provider data (JustWatch), at TMDB's 92 px logo size.
+export const logoUrl = (path: string) => `https://image.tmdb.org/t/p/w92${path}`;
 export const profileUrl = (path: string) => `https://image.tmdb.org/t/p/w185${path}`;
 // Episode stills too (owner-requested 2026-12-09), at TMDB's 300 px still size.
 export const stillUrl = (path: string) => `https://image.tmdb.org/t/p/w300${path}`;

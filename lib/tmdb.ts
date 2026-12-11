@@ -10,6 +10,8 @@ const API = 'https://api.themoviedb.org/3';
 const ANIMATION = 16;
 // shortcut: theatrical dates are kept for these countries only (Japan first, then likely audiences); widen when real users ask.
 export const MOVIE_REGIONS = ['JP', 'IN', 'US'];
+// A cinema date is that country's calendar day; the US spans several zones, so its dates keep none (read as UTC).
+const REGION_ZONE: Record<string, string> = { JP: 'Asia/Tokyo', IN: 'Asia/Kolkata' };
 
 // ---- Response shapes (only the fields we read). Everything is checked at runtime: TMDB is an external source.
 // poster_path, overview and genres are unchecked here: details() validates them.
@@ -225,7 +227,7 @@ export function mapMovie(movie: MovieSummary & { status?: string }, dates: Relea
     if (first && first >= today) {
       events.push({
         id: `${id}-${country.iso_3166_1.toLowerCase()}`, animeId: id, kind: 'THEATRICAL_RELEASE', region: country.iso_3166_1,
-        window: { precision: 'DAY', localDate: first }, status: 'SCHEDULED', evidenceIds: [evidence.id], lastVerifiedAt: now, updatedAt: now,
+        window: { precision: 'DAY', localDate: first, ...(REGION_ZONE[country.iso_3166_1] && { timezone: REGION_ZONE[country.iso_3166_1] }) }, status: 'SCHEDULED', evidenceIds: [evidence.id], lastVerifiedAt: now, updatedAt: now,
       });
     }
   }

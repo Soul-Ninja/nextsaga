@@ -19,8 +19,11 @@ describe('titleFaq', () => {
     expect(items[0]).toEqual({ q: 'When does the next episode of Example air?', a: 'Episode 5 is listed for Sun, Dec 13, 2026, as a TV broadcast in Japan on TV Tokyo.' });
     expect(answer(items, 'Will there be')).toBe('No new season has been announced yet. Follow Example and any announcement shows up in My Universe.');
   });
-  it('never names a streaming service, and says a Japan broadcast is not worldwide', () => {
-    expect(answer(faq(), 'Where can I watch')).toMatch(/doesn’t list streaming services yet.*doesn’t mean it can be watched everywhere/);
+  it('names streaming services only as JustWatch lists them for the visitor’s country, and says a Japan broadcast is not worldwide', () => {
+    expect(answer(faq({ watch: { country: 'India', services: ['Crunchyroll', 'Netflix'] } }), 'Where can I watch'))
+      .toBe('In India, JustWatch lists Example for streaming on Crunchyroll and Netflix. A broadcast in Japan doesn’t mean it can be watched everywhere.');
+    expect(answer(faq({ watch: { country: 'India', services: [] } }), 'Where can I watch')).toMatch(/^JustWatch lists no streaming service for Example in India yet\./);
+    expect(answer(faq(), 'Where can I watch')).toMatch(/^Choose your country.*doesn’t mean it can be watched everywhere\.$/);
   });
   it('says nothing is listed rather than guessing, and mentions an earlier date when the date moved', () => {
     expect(answer(faq(), 'When does')).toMatch(/^No upcoming release is listed/);

@@ -16,7 +16,9 @@ import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
 import { TitleRail } from '../../TitleRail';
 import { TrailerLink, TrailerPlayer } from '../../TrailerPlayer';
+import { useRegion } from '../../useRegion';
 import { useViewer } from '../../useViewer';
+import { countryPhrase, WhereToWatch } from '../../WhereToWatch';
 
 const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: string, from: string]> = {
   SEQUEL: ['Sequel to', 'Has a sequel:'],
@@ -42,6 +44,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
 }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
+  const { region } = useRegion();
   const animeById = new Map(seed.anime.map((a) => [a.id, a]));
   const anime = animeById.get(animeId);
   if (!anime) return null;
@@ -72,6 +75,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
       ? characters.seasons.map((s) => ({ name: s.name, episodes: s.episodes }))
       : (extras?.seasons ?? []).filter((s) => s.number > 0).map((s) => ({ name: s.name, episodes: s.episodeCount })),
     directors: staff.find((c) => c.role === 'Director')?.names ?? [],
+    ...(extras && region && { watch: { country: countryPhrase(region), services: (extras.watch[region]?.stream ?? []).map((p) => p.name) } }),
   });
 
   const startOf = (w: Parameters<typeof span>[0]) => span(w)?.[0] ?? '\uffff';
@@ -101,11 +105,6 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
             <FollowButton animeId={anime.id} title={title} primary />
             <ShelfPicker anime={anime} title={title} />
             {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
-            {trailers[0] && (
-              <TrailerLink className="btn" youtubeKey={trailers[0].youtubeKey}>
-                Watch trailer<span className="sr-only"> for {title}</span>
-              </TrailerLink>
-            )}
           </div>
         </div>
       </div>
@@ -234,6 +233,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
         </div>
 
         <aside className="title-aside" aria-label="About this title">
+          {extras && <WhereToWatch watch={extras.watch} />}
           {(staff.length > 0 || (anime.studios?.length ?? 0) > 0 || rating) && (
             <dl className="facts">
               {rating && (

@@ -19,12 +19,17 @@ export function span(w: ReleaseWindow): [start: string, end: string] | null {
   }
 }
 
+const dayIn = (instant: string, timeZone: string) =>
+  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
+
 const DONE = new Set<ReleaseEvent['status']>(['RELEASED', 'BROADCAST_AIRED']);
 
 export function isUpcoming(event: ReleaseEvent, now: string): boolean {
   if (DONE.has(event.status)) return false;
   const w = event.window;
   if (w.precision === 'EXACT') return Date.parse(w.instantUtc) >= Date.parse(now);
+  // A dated release is over when its day has ended where it happens (Japan for a Japan TV date), not in UTC.
+  if (w.precision === 'DAY') return dayIn(now, w.timezone ?? 'UTC') <= w.localDate;
   const s = span(w);
   return s === null || s[1] > new Date(now).toISOString().slice(0, 10); // window not yet over (UTC date)
 }
@@ -50,8 +55,6 @@ export function upcomingFor(seed: Seed, animeIds: string[], now: string): Univer
 }
 
 const RANK: Record<ReleaseWindow['precision'], number> = { TBA: 0, YEAR: 1, SEASON: 2, MONTH: 3, DAY: 4, EXACT: 5 };
-const dayIn = (instant: string, timeZone: string) =>
-  new Intl.DateTimeFormat('en-CA', { timeZone, year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(instant));
 
 /**
  * True when a newer window only makes an older one more precise and stays inside it (TBA -> a date, July 2027 ->

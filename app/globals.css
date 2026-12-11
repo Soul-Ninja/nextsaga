@@ -24,7 +24,8 @@
 
 * { box-sizing: border-box; }
 html { scrollbar-color: #33333d var(--bg); }
-body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.55 var(--font-body), system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.55 var(--font-body), system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+  overflow-x: clip; } /* the hero's blurred backdrop bleeds past the edges by design; never let it scroll the page sideways */
 ::selection { background: var(--violet); color: #fff; }
 a { color: var(--radar); text-underline-offset: 0.2em; text-decoration-thickness: 1px; }
 :focus-visible { outline: 2px solid var(--radar); outline-offset: 2px; }
@@ -791,3 +792,69 @@ html[data-navigating] body > main { display: none; }
 .faq-item[open] summary h3 { color: var(--text); }
 .faq-item p { margin: 0 0 1.1rem; padding: 0 2.5rem 0 0.25rem; color: var(--muted); line-height: 1.6; max-width: 70ch; }
 @media (prefers-reduced-motion: reduce) { .faq-sign::before, .faq-sign::after { transition: none; } }
+
+/* Your next releases (home sidebar): the Top 10's row shape, with the date on the right instead of a button. */
+.preview-list { list-style: none; padding: 0; margin: 0; }
+.preview-link { display: grid; grid-template-columns: 2.75rem minmax(0, 1fr) auto; gap: 0.85rem; align-items: center; padding: 0.7rem 0; border-bottom: 1px solid var(--line); color: var(--text); text-decoration: none; }
+.preview-link .poster { width: 2.75rem; border-radius: 4px; }
+.preview-text { display: grid; gap: 0.15rem; min-width: 0; justify-items: start; }
+.preview-title { font-weight: 600; line-height: 1.25; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.preview-meta { color: var(--muted); font-size: 0.85rem; line-height: 1.35; }
+.preview-badge { margin: 0.2rem 0 0; font-size: 0.75rem; }
+.preview-when { display: grid; justify-items: end; gap: 0.1rem; text-align: right; white-space: nowrap; }
+.preview-date { font-weight: 600; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.preview-soon { color: var(--radar); font-size: 0.8rem; font-weight: 600; }
+.preview-link:hover .preview-title { text-decoration: underline; text-underline-offset: 0.2em; }
+.preview-link:focus-visible { outline-offset: 4px; border-radius: 4px; }
+
+/* Horizon premieres: a dated list. The badge on the left carries the date at the source's precision; the row reads
+   left to right as when, what, why it matters, follow. */
+.horizon-list { list-style: none; margin: 0.5rem 0 0; padding: 0; }
+.horizon-row { position: relative; display: grid; grid-template-columns: 4.5rem 4.75rem minmax(0, 1fr) auto; gap: 1.1rem; align-items: center;
+  padding: 1rem 0.75rem; margin: 0 -0.75rem; border-radius: 10px; transition: background-color 0.15s; }
+.horizon-row + .horizon-row::before { content: ''; position: absolute; top: 0; left: 0.75rem; right: 0.75rem; border-top: 1px solid var(--line); }
+@media (hover: hover) and (pointer: fine) { .horizon-row:hover { background: var(--surface); } .horizon-row:hover::before, .horizon-row:hover + .horizon-row::before { border-color: transparent; } }
+.date-badge { display: grid; justify-items: center; align-content: center; gap: 0.1rem; text-align: center; line-height: 1; font-variant-numeric: tabular-nums; }
+.date-top { color: var(--muted); font-size: 0.72rem; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; }
+.date-big { font-family: var(--display); font-weight: 700; font-size: 2.1rem; text-transform: uppercase; color: var(--text); }
+.date-season .date-big, .date-year .date-big, .date-tba .date-big { font-size: 1.35rem; }
+.date-tba .date-big { color: var(--muted); }
+.date-soon { margin-top: 0.3rem; color: var(--radar); font-size: 0.74rem; font-weight: 600; white-space: nowrap; }
+.horizon-poster .poster { width: 4.75rem; border-radius: 6px; }
+.horizon-body { display: grid; gap: 0.35rem; min-width: 0; }
+.horizon-title { margin: 0; font-size: 1.1rem; font-weight: 700; line-height: 1.25; }
+.horizon-title a { color: var(--text); text-decoration: none; }
+.horizon-title a::after { content: ''; position: absolute; inset: 0; border-radius: 10px; } /* the whole row opens the title */
+.horizon-title a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.horizon-title a:focus-visible { outline: none; }
+.horizon-title a:focus-visible::after { outline: 2px solid var(--radar); outline-offset: -2px; }
+.horizon-overview { color: var(--muted); font-size: 0.92rem; line-height: 1.5; max-width: 75ch; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
+.horizon-studio { color: var(--text); font-weight: 600; }
+.horizon-tags { display: flex; flex-wrap: wrap; gap: 0.4rem; list-style: none; margin: 0.15rem 0 0; padding: 0; }
+.horizon-tags li { display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.2rem 0.55rem; border: 1px solid var(--line); border-radius: 6px; background: var(--surface); font-size: 0.78rem; font-weight: 600; color: #c9c9d3; }
+.horizon-tags .tag-kind { border-color: rgb(79 224 204 / 0.35); color: var(--radar); }
+.horizon-row .follow { position: relative; z-index: 1; } /* above the row-wide link */
+@media (max-width: 40rem) {
+  .horizon-row { grid-template-columns: 3.5rem 3.75rem minmax(0, 1fr); gap: 0.8rem; align-items: start; }
+  .horizon-poster .poster { width: 3.75rem; }
+  .date-big { font-size: 1.6rem; }
+  .horizon-overview { -webkit-line-clamp: 3; line-clamp: 3; }
+  .horizon-row .follow { grid-column: 3; justify-self: start; }
+}
+
+/* Where to watch (title page aside): one row per service with its logo, name and kind; country picker and credit below. */
+.watch { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
+.watch-list { display: grid; gap: 0.5rem; list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.watch-service { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.4rem 0.75rem 0.4rem 0.45rem;
+  border: 1px solid var(--line); border-radius: 9px; background: #000; color: var(--text); text-decoration: none; transition: border-color 0.15s, background-color 0.15s; }
+.watch-service img, .watch-logo-empty { width: 2.25rem; height: 2.25rem; border-radius: 7px; object-fit: cover; }
+.watch-logo-empty { display: grid; place-items: center; background: var(--line); font-weight: 700; }
+.watch-name { font-weight: 600; overflow-wrap: anywhere; }
+.watch-kind { color: var(--radar); font-size: 0.82rem; font-weight: 600; }
+@media (hover: hover) and (pointer: fine) { .watch-service:hover { border-color: #3a3a46; background: #08080b; } }
+.watch-empty { margin-top: 0.6rem; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
+.watch-country { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.85rem; color: var(--muted); font-size: 0.85rem; }
+.watch-country select { min-height: 40px; max-width: 12rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: #000; color: var(--text); font: inherit; font-size: 0.9rem; color-scheme: dark; }
+@media (pointer: coarse) { .watch-country select { min-height: 44px; } }
+.watch-credit { margin-top: 0.6rem; color: var(--muted); font-size: 0.78rem; }
+.watch-credit a { color: var(--text); }

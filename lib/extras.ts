@@ -15,7 +15,16 @@ export interface TitleExtras {
   keywords: string[];
   recommendations: LinkedTitle[];
   seasons: SeasonSummary[]; // TV only, in order, specials (season 0) last
+  watch: Record<string, WatchOptions>; // by ISO 3166-1 country code; data from JustWatch via TMDB (credit required)
 }
+
+/** One streaming or store service, as TMDB's watch-provider data (from JustWatch) lists it for a country. */
+export interface WatchProvider { id: number; name: string; logoPath?: string }
+/**
+ * Where a title can be watched in one country: `link` is TMDB's page for it (which links on to each service), and the
+ * lists hold subscription or free streaming, renting and buying. Only what JustWatch lists; absence means unknown.
+ */
+export interface WatchOptions { link: string; stream: WatchProvider[]; rent: WatchProvider[]; buy: WatchProvider[] }
 
 /** A YouTube video to play in the trailer player: its 11-character ID and the name its uploader gave it. */
 export interface Trailer { youtubeKey: string; name: string }
@@ -158,7 +167,29 @@ export async function fetchSeason(token: string, animeId: string, season: number
   }
 }
 
-/** Parses a TMDB title response fetched with append_to_response=videos,credits|aggregate_credits,keywords,recommendations. */
+const PROVIDERS_MAX = 6;
+const COUNTRY = /^[A-Z]{2}$/;
+const providers = (...lists: unknown[]): WatchProvider[] => {
+  const seen = new Set<number>();
+  return lists.flatMap((l) => rows(l))
+    .filter((p) => Number.isSafeInteger(p.provider_id) && text(p.provider_name))
+    .sort((a, b) => (Number(a.display_priority) || 99) - (Number(b.display_priority) || 99))
+    .filter((p) => !seen.has(p.provider_id as number) && seen.add(p.provider_id as number))
+    .slice(0, PROVIDERS_MAX)
+    .map((p) => ({ id: p.provider_id as number, name: (p.provider_name as string).trim(), ...(isPosterPath(p.logo_path) && { logoPath: p.logo_path }) }));
+};
+
+/** TMDB's watch providers (JustWatch data) per country; a country with nothing listed is left out. */
+export function parseWatch(data: unknown): Record<string, WatchOptions> {
+  const results = row(data) && row(data.results) ? data.results : {};
+  return Object.fromEntries(Object.entries(results).flatMap(([country, v]): Array<[string, WatchOptions]> => {
+    if (!COUNTRY.test(country) || !row(v) || typeof v.link !== 'string' || !v.link.startsWith('https://www.themoviedb.org/')) return [];
+    const options = { link: v.link, stream: providers(v.flatrate, v.free, v.ads), rent: providers(v.rent), buy: providers(v.buy) };
+    return options.stream.length + options.rent.length + options.buy.length > 0 ? [[country, options]] : [];
+  }));
+}
+
+/** Parses a TMDB title response fetched with append_to_response=videos,credits|aggregate_credits,keywords,recommendations,watch/providers. */
 export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
   const d = row(data) ? data : {};
   const rated = typeof d.vote_average === 'number' && d.vote_average > 0 && d.vote_average <= 10 && count(d.vote_count) && d.vote_count > 0;
@@ -172,6 +203,7 @@ export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
     recommendations: rows(row(d.recommendations) ? d.recommendations.results : undefined)
       .flatMap((r) => linkedTitle(r, kind) ?? []).slice(0, LIST_MAX),
     seasons: kind === 'tv' ? parseSeasons(d.seasons) : [],
+    watch: parseWatch(d['watch/providers']),
   };
 }
 
@@ -180,7 +212,7 @@ export async function fetchTitleExtras(token: string, animeId: string, fetchImpl
   const identity = tmdbIdentity(animeId);
   if (!identity) return null;
   const credits = identity.kind === 'tv' ? 'aggregate_credits' : 'credits';
-  const data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US&append_to_response=videos,${credits},keywords,recommendations`, token, fetchImpl);
+  const data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US&append_to_response=videos,${credits},keywords,recommendations,watch/providers`, token, fetchImpl);
   return parseExtras(data, identity.kind);
 }
 

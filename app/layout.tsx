@@ -93,7 +93,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
                   <img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} className="tmdb-logo-img" />
                 </a>
-                <span>Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>. Artwork © its rights holders.</span>
+                <span>Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>; streaming data from <a href="https://www.justwatch.com" rel="noopener noreferrer">JustWatch</a>. Artwork © its rights holders.</span>
               </p>
             )}
           </div>

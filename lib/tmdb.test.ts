@@ -85,7 +85,7 @@ describe('catalog title lookup', () => {
     const fetchImpl = vi.fn().mockResolvedValue(new Response(JSON.stringify({ id: 7, title: 'Film', original_language: 'ja', genres: [{ id: 16 }],
       release_dates: { results: [null, { iso_3166_1: 'JP', release_dates: [null, { type: 3, release_date: '2027-03-12T00:00:00Z' }] }] } })));
     const seed = await fetchTmdbTitle('t', 'tmdb-movie-7', NOW, fetchImpl);
-    expect(seed?.events[0]?.window).toEqual({ precision: 'DAY', localDate: '2027-03-12' });
+    expect(seed?.events[0]?.window).toEqual({ precision: 'DAY', localDate: '2027-03-12', timezone: 'Asia/Tokyo' });
     expect(seedProblems(seed!)).toEqual([]);
   });
 
@@ -162,8 +162,8 @@ describe('mapMovie', () => {
     const m = mapMovie({ id: 7, title: 'Example Film', original_title: 'Example Film' }, dates, NOW)!;
     expect(m.anime).toMatchObject({ id: 'tmdb-movie-7', titles: { en: 'Example Film' }, format: 'MOVIE' });
     expect(m.events.map((e) => [e.id, e.region, e.window])).toEqual([
-      ['tmdb-movie-7-jp', 'JP', { precision: 'DAY', localDate: '2027-03-12' }],
-      ['tmdb-movie-7-in', 'IN', { precision: 'DAY', localDate: '2027-04-02' }],
+      ['tmdb-movie-7-jp', 'JP', { precision: 'DAY', localDate: '2027-03-12', timezone: 'Asia/Tokyo' }],
+      ['tmdb-movie-7-in', 'IN', { precision: 'DAY', localDate: '2027-04-02', timezone: 'Asia/Kolkata' }],
     ]);
   });
 
