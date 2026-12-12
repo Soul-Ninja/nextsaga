@@ -91,6 +91,26 @@ const aliases = (title: string) => [title, title.split(/:\s|\s[-–—]/)[0]!].m
 
 export const mentions = (headline: string, title: string) => { const h = words(headline); return aliases(title).some((a) => h.includes(a)); };
 
+// Where the title ends in "Dead Account Manga Enters Hiatus" or "Blue Box Season 2 Adds Cast".
+const AFTER_TITLE = /\s(?:(?:TV|Short|Original|Mini-)\s?Anime|Anime|Manga|Manhwa|Webtoon|(?:Light )?Novels?|Films?|Movie|Stage|Live-Action|Spinoff|Side Story|Stop-Motion|CG|\d+(?:st|nd|rd|th) Season|Season|Series|Creator|Author|Gets?|Reveals?|Unveils?|Adds?|Ends?|Enters?|Delayed|Debuts?|Premieres?|Screens|Streams?|Launches|Casts?|Joins|Returns)\b/i;
+
+/** What a headline's title might be, to look it up: the words before the news itself, then without "Author's" in front. */
+export function titleGuesses(headline: string): string[] {
+  const start = headline.replace(/^(?:(?:\d{4}|New|Live-Action|Web Novel,?|Webtoon|Manga)\s+)+/i, '');
+  const guess = start.split(AFTER_TITLE)[0]!.replace(/^['"‘“]|['"’”]$|['’]s$/g, '').trim();
+  if (guess === headline || guess.length < 3) return []; // no news word found: the headline is not about one title
+  const afterAuthor = guess.match(/^\S+ \S+['’]s (.{5,})$/)?.[1];
+  return afterAuthor ? [guess, afterAuthor] : [guess];
+}
+
+/** The titles at the front of a section: from its newest stories, those with art first. */
+export const frontPage = (items: NewsItem[], size: number) =>
+  items.slice(0, size * 2).sort((a, b) => Number(Boolean(b.posterPath)) - Number(Boolean(a.posterPath))).slice(0, size);
+
+/** Whether a looked-up title is the one meant: the headline contains it, or it is the long form of a name of three words or more. */
+export const isMeant = (headline: string, guess: string, title: string) =>
+  mentions(headline, title) || (words(guess).trim().split(' ').length >= 3 && words(title).startsWith(words(guess)));
+
 /** Ties each story to the anime in its headline, and borrows that title's poster. */
 export function linkNews(items: NewsItem[], anime: Anime[]): NewsItem[] {
   return items.map((n) => {

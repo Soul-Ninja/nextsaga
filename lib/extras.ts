@@ -267,6 +267,13 @@ export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
   };
 }
 
+/** Anime and anime films TMDB finds for a name, with a poster, best match first. One request. */
+export async function searchTitles(token: string, query: string, fetchImpl: Fetch = fetch): Promise<LinkedTitle[]> {
+  const data = await tmdbGet<unknown>(`/search/multi?${new URLSearchParams({ query: query.slice(0, 100), language: 'en-US', include_adult: 'false' })}`, token, fetchImpl);
+  if (!row(data) || !Array.isArray(data.results)) throw new Error('Invalid TMDB search response');
+  return data.results.flatMap((r) => linkedTitle(r) ?? []).filter((t) => t.posterPath);
+}
+
 /** One request per title. Null when the ID is not a TMDB title. */
 export async function fetchTitleExtras(token: string, animeId: string, fetchImpl: Fetch = fetch): Promise<TitleExtras | null> {
   const identity = tmdbIdentity(animeId);

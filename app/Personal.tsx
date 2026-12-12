@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import type { NewsItem } from '../lib/news';
+import { frontPage, type NewsItem } from '../lib/news';
 import { daysUntil, releaseLabel, tileWhen } from '../lib/showcase';
 import { shortWhere, titleOf, type UniverseItem } from '../lib/universe';
 import { NewsGrid } from './NewsCard';
@@ -109,7 +109,7 @@ export function LatestNews({ builtAt, news }: { builtAt: string; news: NewsItem[
         <h2 id="latest-news-heading">Latest news</h2>
         <Link className="section-more" href="/news">All news</Link>
       </div>
-      <NewsGrid items={news.slice(0, 6)} zone={view.zone} />
+      <NewsGrid items={frontPage(news, 6)} zone={view.zone} />
     </section>
   );
 }

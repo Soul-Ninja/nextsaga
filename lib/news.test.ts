@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { leadStory, linkNews, mentions, mergeNews, parseAnn, releaseNews, type NewsItem } from './news';
+import { frontPage, isMeant, leadStory, linkNews, mentions, mergeNews, parseAnn, releaseNews, titleGuesses, type NewsItem } from './news';
 import type { Anime, ReleaseEvent, Seed } from './types';
 
 const rss = (items: string) => `<?xml version="1.0"?><rss><channel>${items}</channel></rss>`;
@@ -66,5 +66,34 @@ describe('mergeNews and leadStory', () => {
     const items = linkNews([story('1', 'Example Adds Cast'), story('2', 'Big Show Gets Film'), story('3', 'Big Show Sequel?', { status: 'RUMOUR', note: 'One post' })], titles);
     expect(leadStory(items, titles)?.id).toBe('2');
     expect(leadStory([story('4', 'No art here')], titles)).toBeUndefined();
+  });
+});
+
+describe('titleGuesses', () => {
+  it('takes the words before the news, without a year, quotes or the author in front', () => {
+    expect(titleGuesses('Dead Account Manga Enters Hiatus Due to Parental Leave')).toEqual(['Dead Account']);
+    expect(titleGuesses("2027 Doraemon Film Reveals back number's Theme Song")).toEqual(['Doraemon']);
+    expect(titleGuesses("The Fable Season 2 Anime's Main Trailer Reveals Song")).toEqual(['The Fable']);
+    expect(titleGuesses("'Are You a Landmine, Chihara-san?' Anime Unveils New Video")).toEqual(['Are You a Landmine, Chihara-san?']);
+    expect(titleGuesses("Hikaru Nakamura's Black Night Parade Manga Gets TV Anime")).toEqual(["Hikaru Nakamura's Black Night Parade", 'Black Night Parade']);
+  });
+  it('guesses nothing when the headline is not about one title', () => expect(titleGuesses('Voice Actor Jun Hazumi Dies at 92')).toEqual([]));
+});
+
+describe('isMeant', () => {
+  const headline = "I Got a Cheat Skill in Another World Season 2's 2nd Video Reveals Songs";
+  const guess = 'I Got a Cheat Skill in Another World';
+  it('accepts the long form of a distinctive name, but not of a short one or another title', () => {
+    expect(isMeant(headline, guess, 'I Got a Cheat Skill in Another World and Became Unrivaled in the Real World, Too')).toBe(true);
+    expect(isMeant(headline, guess, 'The Rising of the Shield Hero')).toBe(false);
+    expect(isMeant('Bless TV Anime Reveals Song', 'Bless', 'Bless the Harts')).toBe(false);
+  });
+});
+
+describe('frontPage', () => {
+  it('puts illustrated stories first without reaching back to old ones', () => {
+    const items = [1, 2, 3, 4, 5].map((i) => story(String(i), `Story ${i}`, i % 2 === 0 || i === 5 ? { posterPath: '/p.jpg' } : {}));
+    expect(frontPage(items, 2).map((n) => n.id)).toEqual(['2', '4']); // 5 is illustrated but too old
+    expect(items.map((n) => n.id)).toEqual(['1', '2', '3', '4', '5']); // the list itself keeps its order
   });
 });

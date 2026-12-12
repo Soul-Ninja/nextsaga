@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { isSpeculation, leadStory, STATUS, type NewsItem } from '../../lib/news';
+import { frontPage, isSpeculation, leadStory, STATUS, type NewsItem } from '../../lib/news';
 import { NewsCard, NewsGrid } from '../NewsCard';
 import { useSeed } from '../SeedProvider';
 import { useMine } from '../useMine';
@@ -79,7 +79,7 @@ export function News({ news, category, builtAt }: { news: NewsItem[]; category?:
                   <h2 id={`news-${s.key}`}>{s.label}</h2>
                   {items.length > PREVIEW && <Link className="section-more" href={`/news?category=${s.key}`}>All {news.filter(s.has).length}</Link>}
                 </div>
-                <NewsGrid items={items.slice(0, PREVIEW)} zone={view.zone} mine={aboutIds} />
+                <NewsGrid items={frontPage(items, PREVIEW)} zone={view.zone} mine={aboutIds} />
               </section>
             );
           })}

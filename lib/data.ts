@@ -6,12 +6,12 @@ import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcomingSeasons } from './mal';
 import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
 import { searchAnime } from './search';
-import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
+import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, searchTitles, type LinkedTitle, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
 import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
 import type { Anime, Seed } from './types';
 import { shared } from './http';
 import { fetchPerson, fetchStudioTitles, fetchTheme, kindOf, rankSimilar, titleTrivia, type PersonWork, type SimilarTitle, type TriviaItem } from './discovery';
-import { fetchAnn, linkNews, mergeNews, releaseNews, type NewsItem } from './news';
+import { fetchAnn, isMeant, linkNews, mergeNews, releaseNews, titleGuesses, type NewsItem } from './news';
 import { EDITORIAL } from './newsEditorial';
 import { titleOf } from './universe';
 import { playable } from './youtube';
@@ -24,6 +24,7 @@ import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 // Requests every page needs are shared within the process for this long (`shared`), so a build or a burst of visitors
 // sends each once instead of once per page; freshness still comes from the 6-hour data cache underneath.
 const BURST_MS = 10 * 60_000;
+const WEEK = 7 * 24 * 3600;
 
 /**
  * Keeps a source's last good list (for 6 hours unless it moves faster). A failed or empty refresh throws inside the data cache, so Next keeps
@@ -127,6 +128,17 @@ export const loadSeed = cache(async (): Promise<Seed> => {
 const ann = lastGood(() => fetchAnn(), 'ann-news-v1', 3600); // one request an hour, however many people read the news
 const NEWS_DAYS = 10;
 
+// The anime a headline names, for its poster. Each name is looked up once a week, so an hour's new stories cost a few requests.
+const cachedSearch = unstable_cache((query: string) => searchTitles(process.env.TMDB_TOKEN!, query), ['headline-title-v1'], { revalidate: WEEK });
+/** Only a title the headline really contains: TMDB's search also returns loose matches, and a wrong poster is worse than none. */
+async function titleInHeadline(headline: string): Promise<Pick<LinkedTitle, 'id' | 'posterPath'> | null> {
+  for (const guess of titleGuesses(headline)) {
+    const hit = (await cachedSearch(guess).catch(() => [])).find((t) => isMeant(headline, guess, t.title));
+    if (hit) return { id: hit.id, posterPath: hit.posterPath };
+  }
+  return null;
+}
+
 /** Every current story, newest first: the newsfeed, changes in the release data and hand-added ones. The feed failing costs only its own. */
 export const loadNews = cache(async (): Promise<NewsItem[]> => {
   const seed = await loadSeed();
@@ -136,7 +148,12 @@ export const loadNews = cache(async (): Promise<NewsItem[]> => {
   // The trending and all-time lists are loaded for the home page anyway; they add posters for shows with nothing scheduled.
   const famous = (await Promise.all([loadTrending(), loadAllTime()])).flat().map((t): Anime => ({ id: t.id, slug: t.id, titles: { en: t.title }, ...(t.posterPath && { posterPath: t.posterPath }) }));
   const known = new Set(seed.anime.map((a) => a.id));
-  return mergeNews(linkNews([...feed, ...EDITORIAL], [...seed.anime, ...famous.filter((a) => !known.has(a.id))]), releaseNews(seed)).filter((n) => n.publishedAt >= since || EDITORIAL.some((e) => e.id === n.id));
+  const linked = linkNews([...feed, ...EDITORIAL], [...seed.anime, ...famous.filter((a) => !known.has(a.id))]);
+  const illustrated = (await inBatches(linked, 8, async (n) => {
+    const hit = n.posterPath ? null : await titleInHeadline(n.title);
+    return hit ? { ...n, animeIds: [...(n.animeIds ?? []), hit.id], posterPath: hit.posterPath } : n;
+  })).map((n, i) => n ?? linked[i]!);
+  return mergeNews(illustrated, releaseNews(seed)).filter((n) => n.publishedAt >= since || EDITORIAL.some((e) => e.id === n.id));
 });
 
 export async function loadSearch(query: string, page: number): Promise<CatalogSearch> {
@@ -180,7 +197,6 @@ export async function loadTitleExtras(animeId: string): Promise<TitleExtras | nu
 
 // Similar anime and trivia look up keywords, people and studios that many titles share, and that rarely change: each is
 // kept for a week and fetched once per process burst, so a page costs about a dozen requests a week, not per refresh.
-const WEEK = 7 * 24 * 3600;
 const cachedTheme = unstable_cache((kind: 'tv' | 'movie', id: number, name: string) => fetchTheme(process.env.TMDB_TOKEN!, kind, { id, name }), ['theme-v2'], { revalidate: WEEK });
 const cachedPerson = unstable_cache((id: number) => fetchPerson(process.env.TMDB_TOKEN!, id), ['person-v3'], { revalidate: WEEK });
 const cachedStudio = unstable_cache((kind: 'tv' | 'movie', id: number) => fetchStudioTitles(process.env.TMDB_TOKEN!, kind, id), ['studio-v3'], { revalidate: WEEK });
