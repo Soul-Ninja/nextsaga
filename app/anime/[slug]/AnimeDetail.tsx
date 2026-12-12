@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { aniSeasonFacts, combinedRating, officialSite, type AniListTitle } from '../../../lib/anilist';
+import type { Discovery } from '../../../lib/data';
 import type { TitleExtras, Trailer } from '../../../lib/extras';
 import { titleFaq } from '../../../lib/faq';
 import { tagsOf } from '../../../lib/genres';
@@ -14,11 +15,10 @@ import { HeroPinButton } from '../../HeroPinButton';
 import { Poster } from '../../Poster';
 import { useSeed } from '../../SeedProvider';
 import { Sources } from '../../Sources';
-import { TitleRail } from '../../TitleRail';
+import { SimilarAnime } from '../../SimilarAnime';
 import { TrailerLink, TrailerPlayer } from '../../TrailerPlayer';
-import { useRegion } from '../../useRegion';
 import { useViewer } from '../../useViewer';
-import { countryPhrase, WhereToWatch } from '../../WhereToWatch';
+import { WhereToWatch } from '../../WhereToWatch';
 
 const RELATION: Record<NonNullable<Anime['relations']>[number]['type'], [to: string, from: string]> = {
   SEQUEL: ['Sequel to', 'Has a sequel:'],
@@ -39,12 +39,11 @@ const External = () => (
  * staff, studio, genres and tags beside it. Every section beyond the release facts is optional (`extras` is null with
  * fictional data or when TMDB is unavailable) and simply does not render without data.
  */
-export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite: wikiSite, trendingRank }: {
-  animeId: string; builtAt: string; extras: TitleExtras | null; characters: AniListTitle | null; officialSite?: string; trendingRank: number | null;
+export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, officialSite: wikiSite, trendingRank }: {
+  animeId: string; builtAt: string; extras: TitleExtras | null; discovery: Discovery; characters: AniListTitle | null; officialSite?: string; trendingRank: number | null;
 }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
-  const { region } = useRegion();
   const animeById = new Map(seed.anime.map((a) => [a.id, a]));
   const anime = animeById.get(animeId);
   if (!anime) return null;
@@ -68,15 +67,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
   ].filter((r): r is readonly [string, Anime] => r[1] !== undefined);
 
   // Answers come only from what this page already shows (lib/faq.ts), in the viewer's own time zone.
-  const faq = titleFaq({
-    anime, title, zone: view.zone,
-    next: upcomingFor(seed, [anime.id], view.now)[0]?.next,
-    seasons: characters && characters.seasons.length > 0
-      ? characters.seasons.map((s) => ({ name: s.name, episodes: s.episodes }))
-      : (extras?.seasons ?? []).filter((s) => s.number > 0).map((s) => ({ name: s.name, episodes: s.episodeCount })),
-    directors: staff.find((c) => c.role === 'Director')?.names ?? [],
-    ...(extras && region && { watch: { country: countryPhrase(region), services: (extras.watch[region]?.stream ?? []).map((p) => p.name) } }),
-  });
+  const faq = titleFaq({ anime, title, zone: view.zone, next: upcomingFor(seed, [anime.id], view.now)[0]?.next });
 
   const startOf = (w: Parameters<typeof span>[0]) => span(w)?.[0] ?? '\uffff';
   const events = seed.events
@@ -218,7 +209,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
           )}
 
           <section aria-labelledby="faq-heading" className="title-section faq">
-            <h2 id="faq-heading">{title} FAQ</h2>
+            <h2 id="faq-heading">Release questions</h2>
             <div className="faq-list">
               {faq.map((item) => (
                 <details key={item.q} className="faq-item">
@@ -229,11 +220,26 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
             </div>
           </section>
 
-          {extras && <TitleRail id="similar-heading" title="More like this" items={extras.recommendations} />}
+          {discovery.trivia.length > 0 && (
+            <section aria-labelledby="trivia-heading" className="title-section faq trivia">
+              <h2 id="trivia-heading">How well do you know {title}?</h2>
+              <div className="faq-list">
+                {discovery.trivia.map((item) => (
+                  <details key={item.q} className="faq-item">
+                    <summary>
+                      <h3>{item.q}<span className="trivia-level">{item.level}{item.spoiler && ' · Spoiler'}</span></h3>
+                      <span className="faq-sign" aria-hidden="true" />
+                    </summary>
+                    <p>{item.a}{item.source && <> <a href={item.source} rel="noopener noreferrer">Source</a></>}</p>
+                  </details>
+                ))}
+              </div>
+            </section>
+          )}
         </div>
 
         <aside className="title-aside" aria-label="About this title">
-          {extras && <WhereToWatch watch={extras.watch} />}
+          {extras?.watch && <WhereToWatch watch={extras.watch} />}
           {(staff.length > 0 || (anime.studios?.length ?? 0) > 0 || rating) && (
             <dl className="facts">
               {rating && (
@@ -292,6 +298,7 @@ export function AnimeDetail({ animeId, builtAt, extras, characters, officialSite
           )}
         </aside>
       </div>
+      <SimilarAnime title={title} items={discovery.similar} />
     </article>
   );
 }

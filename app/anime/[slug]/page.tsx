@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import Link from 'next/link';
 import { withAnnouncedSeasons } from '../../../lib/anilist';
-import { loadAnimeSeed, loadAniList, loadSeed, loadTitleExtras, loadTrending, loadWikidata, retryPageSoon } from '../../../lib/data';
+import { loadAnimeSeed, loadAniList, loadDiscovery, loadSeed, loadTitleExtras, loadTrending, loadWikidata, retryPageSoon } from '../../../lib/data';
 import { titleOf } from '../../../lib/universe';
 import { AnimeDetail } from './AnimeDetail';
 import { SeedProvider } from '../../SeedProvider';
@@ -32,10 +32,11 @@ export default async function AnimePage({ params }: Props) {
   if (!seed || !anime) notFound();
   // Banner, trailer, staff, cast, tags and similar anime; both loaders return empty rather than fail the page.
   const [extras, trending, characters, wikidata] = await Promise.all([loadTitleExtras(anime.id), loadTrending(), loadAniList(anime), loadWikidata(anime)]);
+  const discovery = await loadDiscovery(anime, extras);
   const trendingRank = trending.find((t) => t.id === anime.id)?.rank ?? null;
   return (
     <main className="title-page">
-      <SeedProvider seed={characters ? withAnnouncedSeasons(seed, anime.id, characters.seasons) : seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} extras={extras} characters={characters} officialSite={wikidata.officialSite} trendingRank={trendingRank} /></SeedProvider>
+      <SeedProvider seed={characters ? withAnnouncedSeasons(seed, anime.id, characters.seasons) : seed}><AnimeDetail animeId={anime.id} builtAt={new Date().toISOString()} extras={extras} discovery={discovery} characters={characters} officialSite={wikidata.officialSite} trendingRank={trendingRank} /></SeedProvider>
     </main>
   );
 }

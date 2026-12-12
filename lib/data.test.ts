@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadAniList, loadAnimeSeed, loadSearch, loadSeed } from './data';
+import { loadAniList, loadAnimeSeed, loadSearch, loadSeed, loadTitleExtras } from './data';
 import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb } from './tmdb';
 import { fetchAniList, fetchAniListUpcoming, parseUpcoming } from './anilist';
 import { seed } from './seed';
@@ -91,6 +91,16 @@ describe('server data selection', () => {
     vi.stubEnv('NEXT_PHASE', 'phase-production-build');
     expect(await loadAniList(anime)).toBeNull();
     expect(touched).toEqual(['page-retry']); // built pages never ask AniList, and retry soon after the deploy
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('a title page built while TMDB was failing', () => {
+  it('is rebuilt soon instead of staying without its extras for hours', async () => {
+    vi.stubEnv('TMDB_TOKEN', 'test');
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(null, { status: 404 })));
+    expect(await loadTitleExtras('tmdb-tv-1')).toBeNull();
+    expect(touched).toContain('page-retry');
     vi.unstubAllGlobals();
   });
 });

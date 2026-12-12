@@ -10,6 +10,9 @@ import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTr
 import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
 import type { Anime, Seed } from './types';
 import { shared } from './http';
+import { fetchPerson, fetchStudioTitles, fetchTheme, kindOf, rankSimilar, titleTrivia, type PersonWork, type SimilarTitle, type TriviaItem } from './discovery';
+import { titleOf } from './universe';
+import { playable } from './youtube';
 import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 
 /**
@@ -142,16 +145,61 @@ export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> =>
 // ---- Extras: banner, trailer, staff, cast, keywords, recommendations, trending, catalog size.
 // Each is optional: if TMDB is slow or down the pages render exactly as before, without the extra sections.
 
-const cachedExtras = unstable_cache(async (animeId: string) => fetchTitleExtras(process.env.TMDB_TOKEN!, animeId), ['title-extras-v6'], { revalidate: 6 * 3600 }); // v6: watch providers (JustWatch via TMDB)
+const cachedExtras = unstable_cache(async (animeId: string) => {
+  const extras = await fetchTitleExtras(process.env.TMDB_TOKEN!, animeId);
+  return extras && { ...extras, trailers: await playable(extras.trailers, (t) => t.youtubeKey) };
+}, ['title-extras-v11'], { revalidate: 6 * 3600 }); // v11: playable trailers, India's services, themes, people and studio
 
 export async function loadTitleExtras(animeId: string): Promise<TitleExtras | null> {
   if (!process.env.TMDB_TOKEN) return null;
   try {
     return await cachedExtras(animeId);
   } catch (error) {
-    console.warn('TMDB: title extras skipped:', animeId, String(error));
+    console.warn('TMDB: title extras skipped, retrying within 10 minutes:', animeId, String(error));
+    await retryPageSoon(); // or the page would stay without its trailers, cast and suggestions for hours
     return null;
   }
+}
+
+// Similar anime and trivia look up keywords, people and studios that many titles share, and that rarely change: each is
+// kept for a week and fetched once per process burst, so a page costs about a dozen requests a week, not per refresh.
+const WEEK = 7 * 24 * 3600;
+const cachedTheme = unstable_cache((kind: 'tv' | 'movie', id: number, name: string) => fetchTheme(process.env.TMDB_TOKEN!, kind, { id, name }), ['theme-v2'], { revalidate: WEEK });
+const cachedPerson = unstable_cache((id: number) => fetchPerson(process.env.TMDB_TOKEN!, id), ['person-v3'], { revalidate: WEEK });
+const cachedStudio = unstable_cache((kind: 'tv' | 'movie', id: number) => fetchStudioTitles(process.env.TMDB_TOKEN!, kind, id), ['studio-v3'], { revalidate: WEEK });
+const inFlight = new Map<string, Promise<unknown>>();
+/** One lookup for everyone asking at the same time; null when it fails, so one bad lookup costs one line, not the page. */
+function once<T>(key: string, fn: () => Promise<T>): Promise<T | null> {
+  const running = (inFlight.get(key) ?? fn().finally(() => inFlight.delete(key))) as Promise<T>;
+  inFlight.set(key, running);
+  return running.catch(async (error) => {
+    console.warn('TMDB: discovery lookup skipped, retrying within 10 minutes:', key, String(error));
+    await retryPageSoon();
+    return null;
+  });
+}
+
+export interface Discovery { similar: SimilarTitle[]; trivia: TriviaItem[] }
+
+/** Anime that share this title's themes, and trivia about it. Empty without live data. */
+export async function loadDiscovery(anime: Anime, extras: TitleExtras | null): Promise<Discovery> {
+  const kind = kindOf(anime.id);
+  if (!extras || !kind) return { similar: [], trivia: [] };
+  const title = titleOf(anime);
+  const { studio, creator } = extras;
+  const ids = [...new Set([...extras.leads.map((l) => l.id), ...[extras.director, creator].flatMap((p) => p?.id ?? [])])];
+  const [themes, people, studioTitles] = await Promise.all([
+    Promise.all(extras.themes.map((t) => once(`theme-${kind}-${t.id}`, () => cachedTheme(kind, t.id, t.name)))),
+    Promise.all(ids.map(async (id) => [id, await once(`person-${id}`, () => cachedPerson(id))] as const)),
+    studio ? once(`studio-${kind}-${studio.id}`, () => cachedStudio(kind, studio.id)) : null,
+  ]);
+  const known = new Map(people.filter((p): p is readonly [number, PersonWork] => p[1] !== null));
+  const similar = rankSimilar({
+    self: { id: anime.id, titles: Object.values(anime.titles), genres: extras.genres }, themes: themes.filter((t) => t !== null), recommended: extras.recommendations,
+    ...(creator && { creator: { name: creator.name, titles: known.get(creator.id)?.created ?? [] } }),
+    ...(studio && { studio: { name: studio.name, titles: studioTitles ?? [] } }),
+  });
+  return { similar, trivia: titleTrivia({ animeId: anime.id, title, extras, people: known, studioTitles: (studioTitles ?? []).map((t) => t.title) }) };
 }
 
 const cachedSeason = unstable_cache(
@@ -167,8 +215,13 @@ export async function loadSeason(animeId: string, season: number): Promise<{ sea
 }
 
 const cachedAniList = unstable_cache(
-  (titles: string[], format: 'TV' | 'MOVIE', anilistId?: number) => fetchAniList(titles, format, fetch, anilistId),
-  ['anilist-v7'], { revalidate: 6 * 3600 }, // v7: seasons linked through an OVA or film between them
+  async (titles: string[], format: 'TV' | 'MOVIE', anilistId?: number) => {
+    const title = await fetchAniList(titles, format, fetch, anilistId);
+    if (!title) return null;
+    const ok = new Set(await playable(title.seasons.flatMap((s) => s.trailer ?? []), (key) => key));
+    return { ...title, seasons: title.seasons.map(({ trailer, ...s }) => ({ ...s, ...(trailer && ok.has(trailer) && { trailer }) })) };
+  },
+  ['anilist-v8'], { revalidate: 6 * 3600 }, // v8: only playable season trailers
 );
 
 // Wikidata's TMDB -> AniList ID and official-site table: one request a day; none (title matching only) if it fails.

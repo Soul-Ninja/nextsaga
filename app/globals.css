@@ -518,8 +518,6 @@ main.title-page > * { max-width: none; }
 .title-body { display: grid; grid-template-columns: minmax(0, 1fr) 18rem; gap: clamp(2rem, 5vw, 4.5rem); align-items: start; margin-top: clamp(1.5rem, 4vw, 2.5rem); }
 .title-main { min-width: 0; }
 .title-section { margin-top: 2.5rem; }
-.title-main .rail-section { margin-block: 2.5rem 0; }
-.title-main .rail { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; }
 /* Phones: one column, with staff and genres straight after the release dates rather than below the cast. */
 @media (max-width: 62rem) {
   .title-body { display: flex; flex-direction: column; align-items: stretch; gap: 0; }
@@ -528,8 +526,6 @@ main.title-page > * { max-width: none; }
   .title-main > .day { order: 1; }
   .title-aside { order: 2; margin-top: 2rem; }
   .title-main > .title-section { order: 3; }
-  .title-main > .rail-section { order: 4; }
-  .title-main .rail { margin-inline: calc(-1 * var(--gutter)); padding-inline: var(--gutter); scroll-padding-inline: var(--gutter); }
 }
 
 .cast { list-style: none; padding: 0; margin: 1rem 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 9.5rem), 1fr)); gap: 0.85rem 1rem; }
@@ -842,7 +838,7 @@ html[data-navigating] body > main { display: none; }
   .horizon-row .follow { grid-column: 3; justify-self: start; }
 }
 
-/* Where to watch (title page aside): one row per service with its logo, name and kind; country picker and credit below. */
+/* Where to watch (title page aside): one row per service with its logo, name and kind; JustWatch credit below. */
 .watch { padding: 1rem; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); }
 .watch-list { display: grid; gap: 0.5rem; list-style: none; margin: 0.75rem 0 0; padding: 0; }
 .watch-service { display: grid; grid-template-columns: 2.25rem minmax(0, 1fr) auto; align-items: center; gap: 0.75rem; min-height: 52px; padding: 0.4rem 0.75rem 0.4rem 0.45rem;
@@ -852,9 +848,17 @@ html[data-navigating] body > main { display: none; }
 .watch-name { font-weight: 600; overflow-wrap: anywhere; }
 .watch-kind { color: var(--radar); font-size: 0.82rem; font-weight: 600; }
 @media (hover: hover) and (pointer: fine) { .watch-service:hover { border-color: #3a3a46; background: #08080b; } }
-.watch-empty { margin-top: 0.6rem; color: var(--muted); font-size: 0.92rem; line-height: 1.5; }
-.watch-country { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; margin-top: 0.85rem; color: var(--muted); font-size: 0.85rem; }
-.watch-country select { min-height: 40px; max-width: 12rem; padding: 0 0.6rem; border: 1px solid var(--line); border-radius: 8px; background: #000; color: var(--text); font: inherit; font-size: 0.9rem; color-scheme: dark; }
-@media (pointer: coarse) { .watch-country select { min-height: 44px; } }
 .watch-credit { margin-top: 0.6rem; color: var(--muted); font-size: 0.78rem; }
 .watch-credit a { color: var(--text); }
+
+/* While YouTube starts (or turns out to be blocked), the title's art stays over its player. */
+.trailer-cover { position: absolute; inset: 0; display: grid; place-items: end start; padding: 1rem 1.1rem; background: #08080b; font-weight: 600; }
+.trailer-cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; filter: brightness(0.5); }
+.trailer-cover span { position: relative; }
+
+/* Trivia level beside the question, and why a similar title is there. */
+.trivia-level { display: block; margin-top: 0.2rem; color: var(--muted); font-size: 0.82rem; font-weight: 500; }
+.similar { margin-top: clamp(2.5rem, 6vw, 4rem); }
+.similar .poster-grid { margin-top: 1.25rem; }
+.similar-label { margin: 0; color: var(--radar); font-size: 0.85rem; font-weight: 600; }
+.similar-why::first-letter { text-transform: uppercase; }

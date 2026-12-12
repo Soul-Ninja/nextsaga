@@ -1,23 +1,15 @@
 import type { Anime, ReleaseEvent } from './types';
 import { dateMoved, whenLabel, windowLabel } from './universe';
 
-/** A season as the FAQ needs it: its name and episode count when known. */
-export interface FaqSeason { name: string; episodes?: number }
-
 export interface FaqInput {
   anime: Anime;
   title: string;
   next?: ReleaseEvent; // the soonest upcoming release, if any is listed
-  seasons: FaqSeason[];
-  directors: string[];
   zone: string;
-  watch?: { country: string; services: string[] }; // JustWatch's streaming services for the visitor's country, via TMDB
 }
 
 export interface FaqItem { q: string; a: string }
 
-const list = (names: string[]) =>
-  names.length <= 1 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`;
 const ONLY = { MONTH: 'the month', SEASON: 'the season', YEAR: 'the year' } as const;
 const regionNames = new Intl.DisplayNames(['en'], { type: 'region' });
 
@@ -54,12 +46,10 @@ function whenSentence(e: ReleaseEvent, subject: string, zone: string): string {
 }
 
 /**
- * Questions fans ask about a title, answered only from data the page already holds. A question whose answer is not
- * known is left out, and nothing is ever guessed: streaming services only as JustWatch lists them for the visitor's
- * country, no dates finer than the source, no
- * "yes" to a new season unless a release for one is listed.
+ * The two release questions fans ask most, answered only from listed releases: no dates finer than the source, and no
+ * "yes" to a new season unless a release for one is listed. Facts already on the page (studio, episodes) are not repeated.
  */
-export function titleFaq({ anime, title, next, seasons, directors, zone, watch }: FaqInput): FaqItem[] {
+export function titleFaq({ anime, title, next, zone }: FaqInput): FaqItem[] {
   const items: FaqItem[] = [];
   const isFilm = anime.format === 'MOVIE';
 
@@ -77,17 +67,6 @@ export function titleFaq({ anime, title, next, seasons, directors, zone, watch }
     });
   }
 
-  items.push({
-    q: `Where can I watch ${title}?`,
-    a: [
-      watch && watch.services.length > 0 && `In ${watch.country}, JustWatch lists ${title} for streaming on ${list(watch.services)}.`,
-      watch && watch.services.length === 0 && `JustWatch lists no streaming service for ${title} in ${watch.country} yet.`,
-      !watch && 'Choose your country under “Where to watch” to see the streaming services JustWatch lists there.',
-      next && `The next release is listed ${whereClause(next)}.`,
-      'A broadcast in Japan doesn’t mean it can be watched everywhere.',
-    ].filter(Boolean).join(' '),
-  });
-
   if (!isFilm) {
     const announced = next && !(next.episode !== undefined && next.episode > 1) && (next.seasonName || (next.season !== undefined && next.season > 1));
     items.push({
@@ -95,26 +74,6 @@ export function titleFaq({ anime, title, next, seasons, directors, zone, watch }
       a: announced
         ? `Yes. ${what(next!, anime, title)} has been announced${next!.window.precision === 'TBA' ? ', without a date yet' : ` for ${windowLabel(next!.window, zone)}`}.`
         : `No new season has been announced yet. Follow ${title} and any announcement shows up in My Universe.`,
-    });
-  }
-
-  const counted = seasons.filter((s): s is Required<FaqSeason> => (s.episodes ?? 0) > 0);
-  if (counted.length === 1) {
-    items.push({ q: `How many episodes does ${title} have?`, a: `${counted[0]!.name} has ${counted[0]!.episodes} episodes.` });
-  } else if (counted.length > 1) {
-    const total = counted.reduce((n, s) => n + s.episodes, 0);
-    const shown = counted.slice(0, 6).map((s) => `${s.name} (${s.episodes})`);
-    items.push({
-      q: `How many episodes does ${title} have?`,
-      a: `${total} episodes across ${counted.length} seasons and parts: ${list(shown)}${counted.length > 6 ? ' and more' : ''}.`,
-    });
-  }
-
-  const studios = anime.studios ?? [];
-  if (studios.length > 0 || directors.length > 0) {
-    items.push({
-      q: `Who makes ${title}?`,
-      a: [studios.length > 0 && `${title} is made by ${list(studios)}.`, directors.length > 0 && `Directed by ${list(directors)}.`].filter(Boolean).join(' '),
     });
   }
 

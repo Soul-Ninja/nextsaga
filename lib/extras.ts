@@ -1,4 +1,5 @@
 import { isPosterPath } from './poster';
+import { isAnimationStudio } from './studios';
 import { isAnime, tmdbGet, tmdbIdentity } from './tmdb';
 
 /**
@@ -13,15 +14,26 @@ export interface TitleExtras {
   crew: Array<{ role: string; names: string[] }>;
   cast: Array<{ name: string; character: string; profilePath?: string }>;
   keywords: string[];
-  recommendations: LinkedTitle[];
+  recommendations: GenredTitle[];
+  genres: string[]; // every TMDB genre but Animation, to compare with other titles
   seasons: SeasonSummary[]; // TV only, in order, specials (season 0) last
-  watch: Record<string, WatchOptions>; // by ISO 3166-1 country code; data from JustWatch via TMDB (credit required)
+  watch: WatchOptions | null; // in India, the audience the site is for; data from JustWatch via TMDB (credit required)
+  // What lib/discovery.ts looks up further: distinctive keywords, main voices, director, studio, and what it adapts.
+  themes: Theme[];
+  leads: Array<{ id: number; name: string; character: string }>;
+  director?: { id: number; name: string };
+  creator?: { id: number; name: string }; // of the manga, novel or concept it comes from
+  studio?: { id: number; name: string }; // only a company known to animate (lib/studios.ts)
+  source?: string; // "manga", "light novel"... from TMDB's "based on" keyword
 }
 
-/** One streaming or store service, as TMDB's watch-provider data (from JustWatch) lists it for a country. */
+/** A TMDB keyword that says something about the story. */
+export interface Theme { id: number; name: string }
+
+/** One streaming or store service, as TMDB's watch-provider data (from JustWatch) lists it. */
 export interface WatchProvider { id: number; name: string; logoPath?: string }
 /**
- * Where a title can be watched in one country: `link` is TMDB's page for it (which links on to each service), and the
+ * Where a title can be watched in India: `link` is TMDB's page for it (which links on to each service), and the
  * lists hold subscription or free streaming, renting and buying. Only what JustWatch lists; absence means unknown.
  */
 export interface WatchOptions { link: string; stream: WatchProvider[]; rent: WatchProvider[]; buy: WatchProvider[] }
@@ -42,6 +54,9 @@ export interface SeasonDetail {
 
 /** Enough to show and link a title that may not be in the upcoming schedule. */
 export interface LinkedTitle { id: string; title: string; posterPath?: string; format: 'TV' | 'MOVIE' }
+
+/** A title with its TMDB genres, for judging whether two are the same kind of show. */
+export interface GenredTitle extends LinkedTitle { genres: string[] }
 
 /** A title on TMDB's weekly trending list, ranked among anime only. */
 export interface TrendingTitle extends LinkedTitle { rank: number }
@@ -99,7 +114,9 @@ function pickCrew(credits: unknown): TitleExtras['crew'] {
   const crew = rows(row(credits) ? credits.crew : undefined);
   const jobsOf = (c: Row): string[] => (Array.isArray(c.jobs) ? rows(c.jobs).map((j) => j.job).filter(text) : text(c.job) ? [c.job] : []);
   return ROLES.flatMap(([role, jobs]) => {
-    const names = [...new Set(crew.filter((c) => text(c.name) && jobsOf(c).some((j) => jobs.includes(j))).map((c) => (c.name as string).trim()))].slice(0, 3);
+    // On a series "Director" can mean one episode, so whoever TMDB names as series director comes before anyone else.
+    const wanted = jobs.includes('Series Director') && crew.some((c) => jobsOf(c).includes('Series Director')) ? ['Series Director'] : jobs;
+    const names = [...new Set(crew.filter((c) => text(c.name) && jobsOf(c).some((j) => wanted.includes(j))).map((c) => (c.name as string).trim()))].slice(0, 3);
     return names.length > 0 ? [{ role, names }] : [];
   });
 }
@@ -168,7 +185,6 @@ export async function fetchSeason(token: string, animeId: string, season: number
 }
 
 const PROVIDERS_MAX = 6;
-const COUNTRY = /^[A-Z]{2}$/;
 const providers = (...lists: unknown[]): WatchProvider[] => {
   const seen = new Set<number>();
   return lists.flatMap((l) => rows(l))
@@ -179,14 +195,56 @@ const providers = (...lists: unknown[]): WatchProvider[] => {
     .map((p) => ({ id: p.provider_id as number, name: (p.provider_name as string).trim(), ...(isPosterPath(p.logo_path) && { logoPath: p.logo_path }) }));
 };
 
-/** TMDB's watch providers (JustWatch data) per country; a country with nothing listed is left out. */
-export function parseWatch(data: unknown): Record<string, WatchOptions> {
-  const results = row(data) && row(data.results) ? data.results : {};
-  return Object.fromEntries(Object.entries(results).flatMap(([country, v]): Array<[string, WatchOptions]> => {
-    if (!COUNTRY.test(country) || !row(v) || typeof v.link !== 'string' || !v.link.startsWith('https://www.themoviedb.org/')) return [];
-    const options = { link: v.link, stream: providers(v.flatrate, v.free, v.ads), rent: providers(v.rent), buy: providers(v.buy) };
-    return options.stream.length + options.rent.length + options.buy.length > 0 ? [[country, options]] : [];
-  }));
+/** TMDB's watch providers (JustWatch data) for India, or null when none is listed. Never a condition for showing a title. */
+export function parseWatch(data: unknown): WatchOptions | null {
+  const v = row(data) && row(data.results) ? data.results.IN : undefined;
+  if (!row(v) || typeof v.link !== 'string' || !v.link.startsWith('https://www.themoviedb.org/')) return null;
+  const options = { link: v.link, stream: providers(v.flatrate, v.free, v.ads), rent: providers(v.rent), buy: providers(v.buy) };
+  return options.stream.length + options.rent.length + options.buy.length > 0 ? options : null;
+}
+
+// TMDB's genre names by ID, as its title pages spell them; Animation is left out because everything here has it.
+const GENRES: Record<number, string> = {
+  10759: 'Action & Adventure', 10765: 'Sci-Fi & Fantasy', 10768: 'War & Politics', 10762: 'Kids', 9648: 'Mystery', 35: 'Comedy', 80: 'Crime', 18: 'Drama', 10751: 'Family',
+  28: 'Action', 12: 'Adventure', 14: 'Fantasy', 36: 'History', 27: 'Horror', 10402: 'Music', 10749: 'Romance', 878: 'Science Fiction', 53: 'Thriller', 10752: 'War',
+};
+/** A list row's genre IDs as names, Animation left out. */
+export const genreNames = (ids: unknown) => (Array.isArray(ids) ? ids.flatMap((id) => GENRES[id as number] ?? []) : []);
+
+const THEMES_MAX = 20;
+const NOT_A_THEME = /^(anime|japanese animation|sequel|prequel|remake|reboot|spin off|duringcreditsstinger|aftercreditsstinger|based on .*)$/;
+// True of a story, but never a reason to suggest it.
+const NOT_A_REASON = /abuse|suicide|rape|sexual|incest|self.?harm|gore|torture|nudity|pedophil|molest|ecchi|hentai/;
+const named = (v: Row) => Number.isSafeInteger(v.id) && text(v.name);
+const keywordRows = (keywords: unknown) => (row(keywords) ? rows(keywords.results ?? keywords.keywords) : []).filter(named)
+  .map((k) => ({ id: k.id as number, name: (k.name as string).trim().toLowerCase() }));
+// The most specific source wins: a manga keyword often sits beside the novel it came from.
+const SOURCES = ['light novel', 'web novel', 'visual novel', 'novel', 'manga', 'webtoon', 'manhwa', 'video game'];
+
+/** What lib/discovery.ts needs to find related anime and write trivia: TMDB IDs rather than display names. */
+function pickConnections(d: Row, kind: 'tv' | 'movie'): Pick<TitleExtras, 'themes' | 'leads' | 'director' | 'creator' | 'studio' | 'source'> {
+  const credits = kind === 'tv' ? d.aggregate_credits : d.credits;
+  const keywords = keywordRows(d.keywords);
+  const cast = pickCast(credits);
+  const leads = rows(row(credits) ? credits.cast : undefined).filter(named)
+    .flatMap((c) => { const role = cast.find((x) => x.name === (c.name as string).trim()); return role ? [{ id: c.id as number, name: role.name, character: role.character }] : []; }).slice(0, 2);
+  const crew = pickCrew(credits);
+  const person = (role: string) => {
+    const name = crew.find((c) => c.role === role)?.names[0];
+    const match = rows(row(credits) ? credits.crew : undefined).find((c) => named(c) && (c.name as string).trim() === name);
+    return match && { id: match.id as number, name: name! };
+  };
+  const director = person('Director');
+  const creator = person('Original creator');
+  const studio = rows(d.production_companies).find((c) => named(c) && isAnimationStudio(c.name as string));
+  const source = SOURCES.find((s) => keywords.some((k) => k.name === `based on ${s}`));
+  return {
+    // "japanese high school" already says "high school": the narrower keyword stands for both.
+    themes: keywords.filter((k) => !NOT_A_THEME.test(k.name) && !NOT_A_REASON.test(k.name) && !keywords.some((o) => o !== k && o.name.endsWith(` ${k.name}`))).slice(0, THEMES_MAX), leads,
+    ...(director && { director }), ...(creator && { creator }),
+    ...(studio && { studio: { id: studio.id as number, name: (studio.name as string).trim() } }),
+    ...(source && { source }),
+  };
 }
 
 /** Parses a TMDB title response fetched with append_to_response=videos,credits|aggregate_credits,keywords,recommendations,watch/providers. */
@@ -201,9 +259,11 @@ export function parseExtras(data: unknown, kind: 'tv' | 'movie'): TitleExtras {
     cast: pickCast(kind === 'tv' ? d.aggregate_credits : d.credits),
     keywords: pickKeywords(d.keywords),
     recommendations: rows(row(d.recommendations) ? d.recommendations.results : undefined)
-      .flatMap((r) => linkedTitle(r, kind) ?? []).slice(0, LIST_MAX),
+      .flatMap((r) => { const t = linkedTitle(r, kind); return t ? [{ ...t, genres: genreNames(r.genre_ids) }] : []; }).slice(0, LIST_MAX),
+    genres: genreNames(rows(d.genres).map((g) => g.id)),
     seasons: kind === 'tv' ? parseSeasons(d.seasons) : [],
     watch: parseWatch(d['watch/providers']),
+    ...pickConnections(d, kind),
   };
 }
 
@@ -212,7 +272,7 @@ export async function fetchTitleExtras(token: string, animeId: string, fetchImpl
   const identity = tmdbIdentity(animeId);
   if (!identity) return null;
   const credits = identity.kind === 'tv' ? 'aggregate_credits' : 'credits';
-  const data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US&append_to_response=videos,${credits},keywords,recommendations,watch/providers`, token, fetchImpl);
+  const data = await tmdbGet<unknown>(`/${identity.kind}/${identity.id}?language=en-US&append_to_response=videos,${credits},keywords,recommendations,watch/providers&include_video_language=en,ja,hi,null`, token, fetchImpl);
   return parseExtras(data, identity.kind);
 }
 

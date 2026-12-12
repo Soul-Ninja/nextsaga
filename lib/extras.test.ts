@@ -63,12 +63,12 @@ describe('parseExtras', () => {
   it('dedupes keywords, drops generic ones, and recommends anime only', () => {
     const extras = parseExtras(tv, 'tv');
     expect(extras.keywords).toEqual(['pirate', 'friendship']);
-    expect(extras.recommendations).toEqual([{ id: 'tmdb-tv-2', title: 'Show 2', format: 'TV', posterPath: '/p2.jpg' }]);
+    expect(extras.recommendations).toEqual([{ id: 'tmdb-tv-2', title: 'Show 2', format: 'TV', posterPath: '/p2.jpg', genres: [] }]);
     expect(extras.backdropPath).toBe('/wide.jpg');
   });
   it('survives a malformed payload with empty sections instead of throwing', () => {
     for (const bad of [null, 'oops', [], { videos: 'x', aggregate_credits: { cast: 'x', crew: [null, 4] }, keywords: 7, recommendations: { results: {} }, backdrop_path: '../../etc', seasons: 'x' }]) {
-      expect(parseExtras(bad, 'tv')).toEqual({ trailers: [], crew: [], cast: [], keywords: [], recommendations: [], seasons: [], watch: {} });
+      expect(parseExtras(bad, 'tv')).toEqual({ trailers: [], crew: [], cast: [], keywords: [], recommendations: [], genres: [], seasons: [], watch: null, themes: [], leads: [] });
     }
   });
 });
@@ -221,21 +221,31 @@ describe('stills and ratings', () => {
 
 describe('parseWatch (JustWatch data via TMDB)', () => {
   const p = (id: number, name: string, extra: Record<string, unknown> = {}) => ({ provider_id: id, provider_name: name, logo_path: `/l${id}.jpg`, display_priority: id, ...extra });
-  it('keeps each country with its services, streaming first, in TMDB’s display order and without repeats', () => {
-    const out = parseWatch({ results: {
-      IN: { link: 'https://www.themoviedb.org/tv/1/watch?locale=IN', flatrate: [p(8, 'Netflix'), p(283, 'Crunchyroll', { display_priority: 1 })], free: [p(8, 'Netflix')], rent: [p(2, 'Apple TV')] },
-      US: { link: 'https://www.themoviedb.org/tv/1/watch?locale=US', buy: [p(3, 'Google Play', { logo_path: 'https://evil.example/x.png' })] },
-    } });
-    expect(out.IN!.stream.map((s) => s.name)).toEqual(['Crunchyroll', 'Netflix']);
-    expect(out.IN!.rent).toEqual([{ id: 2, name: 'Apple TV', logoPath: '/l2.jpg' }]);
-    expect(out.US!.buy).toEqual([{ id: 3, name: 'Google Play' }]); // a logo that is not a TMDB path is dropped
+  const at = (link: string, services: Record<string, unknown>) => ({ results: { IN: { link, ...services }, US: { link: 'https://www.themoviedb.org/x', flatrate: [p(9, 'US only')] } } });
+  it('keeps India’s services only, in TMDB’s display order and without repeats', () => {
+    const out = parseWatch(at('https://www.themoviedb.org/tv/1/watch?locale=IN', {
+      flatrate: [p(8, 'Netflix'), p(283, 'Crunchyroll', { display_priority: 1 })], free: [p(8, 'Netflix')], rent: [p(2, 'Apple TV', { logo_path: 'https://evil.example/x.png' })],
+    }));
+    expect(out?.stream.map((s) => s.name)).toEqual(['Crunchyroll', 'Netflix']);
+    expect(out?.rent).toEqual([{ id: 2, name: 'Apple TV' }]); // a logo that is not a TMDB path is dropped
   });
-  it('drops bad country codes, foreign links and countries with nothing listed', () => {
-    expect(parseWatch({ results: {
-      in: { link: 'https://www.themoviedb.org/x', flatrate: [p(1, 'A')] },
-      GB: { link: 'https://evil.example/', flatrate: [p(1, 'A')] },
-      FR: { link: 'https://www.themoviedb.org/x', flatrate: [] },
-    } })).toEqual({});
-    expect(parseWatch('oops')).toEqual({});
+  it('is null with nothing listed in India, a foreign link or a malformed response', () => {
+    expect(parseWatch(at('https://www.themoviedb.org/x', { flatrate: [] }))).toBeNull();
+    expect(parseWatch(at('https://evil.example/', { flatrate: [p(1, 'A')] }))).toBeNull();
+    expect(parseWatch('oops')).toBeNull();
+  });
+});
+
+describe('connections for similar anime and trivia', () => {
+  it('keeps story themes, the main voices, director, studio and the most specific source', () => {
+    const out = parseExtras({
+      keywords: { results: [{ id: 1, name: 'anime' }, { id: 2, name: 'Based on manga' }, { id: 3, name: 'based on light novel' }, { id: 4, name: 'Magic' }, { id: 5, name: 'high school' }, { id: 6, name: 'japanese high school' }, { id: 7, name: 'child abuse' }, { name: 'no id' }] },
+      aggregate_credits: {
+        cast: [{ id: 10, name: 'Lead', roles: [{ character: 'Hero (voice)' }] }, { id: 11, name: 'No role', roles: [] }],
+        crew: [{ id: 19, name: 'One Episode', jobs: [{ job: 'Director' }] }, { id: 20, name: 'Dir', jobs: [{ job: 'Series Director' }] }, { id: 21, name: 'Author', jobs: [{ job: 'Comic Book' }] }],
+      },
+      production_companies: [{ id: 29, name: 'Sotsu' }, { id: 30, name: 'Studio Clutch' }], // the ad agency is listed first
+    }, 'tv');
+    expect(out).toMatchObject({ themes: [{ id: 4, name: 'magic' }, { id: 6, name: 'japanese high school' }], leads: [{ id: 10, name: 'Lead', character: 'Hero' }], director: { id: 20, name: 'Dir' }, creator: { id: 21, name: 'Author' }, studio: { id: 30, name: 'Studio Clutch' }, source: 'light novel' });
   });
 });
