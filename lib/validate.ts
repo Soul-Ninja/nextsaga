@@ -73,6 +73,7 @@ export function seedProblems(seed: Seed): string[] {
     if (Object.keys(a.titles).length === 0) at('needs at least one title');
     if (a.posterPath !== undefined && !isPosterPath(a.posterPath)) at('poster must be a plain TMDB image file path');
     if (a.popularity !== undefined && !(Number.isFinite(a.popularity) && a.popularity >= 0)) at('popularity must be a non-negative number');
+    if (a.anticipation !== undefined && !(Number.isFinite(a.anticipation) && a.anticipation >= 0)) at('anticipation must be a non-negative number');
     for (const r of a.relations ?? []) if (!animeIds.has(r.animeId)) at(`unknown related anime ${r.animeId}`);
   }
 

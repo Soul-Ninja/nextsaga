@@ -1,4 +1,4 @@
-import { fold } from './mal';
+import { filmTitles, fold } from './mal';
 import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 import { span } from './universe';
 
@@ -96,7 +96,7 @@ function partialDate(v: unknown): PartialDate | undefined {
   return { year: v.year as number, ...(month && { month }), ...(day && { day }) };
 }
 
-const linked = (m: Row, type: 'SEQUEL' | 'PREQUEL') =>
+const linked = (m: Row, type: 'SEQUEL' | 'PREQUEL' | 'SOURCE') =>
   rows(row(m.relations) ? m.relations.edges : undefined).filter((e) => e.relationType === type && row(e.node)).map((e) => e.node as Row);
 const isSeries = (m: Row) => SERIES_FORMATS.includes(m.format as string);
 
@@ -313,18 +313,20 @@ export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSe
   return { ...seed, events: [...seed.events.filter((e) => !dateless(e)), ...added], evidence: [...seed.evidence, ...evidence] };
 }
 
-// ---- AniList's upcoming list: announced sequels for Horizon and the home page (owner-approved 2026-12-08).
+// ---- AniList's upcoming list: announced sequels and new series for Horizon and the home page (owner-approved 2026-12-08, 2026-12-12).
 
 const T = 'title { english romaji native }';
-const UPCOMING_QUERY = `query ($page: Int) {
-  Page(page: $page, perPage: 50) {
-    media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false, format_in: [TV, TV_SHORT, ONA]) {
-      id season seasonYear startDate { year month day } ${T}
-      relations { edges { relationType node { format ${T} relations { edges { relationType node { format ${T} } } } } } }
+const upcomingOf = (formats: string) => `Page(page: $page, perPage: 50) {
+    media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false, format_in: [${formats}]) {
+      id idMal format popularity season seasonYear startDate { year month day } ${T}
+      relations { edges { relationType(version: 2) node { type format countryOfOrigin ${T} relations { edges { relationType node { format ${T} } } } } } }
     }
-  }
+  }`;
+const UPCOMING_QUERY = `query ($page: Int) {
+  ${upcomingOf('TV, TV_SHORT, ONA')}
+  films: ${upcomingOf('MOVIE')}
 }`;
-// shortcut: the 100 most popular upcoming entries (2 requests per refresh); add pages if fans miss titles.
+// shortcut: the 100 most popular upcoming series and films (2 requests per refresh); add pages if fans miss titles.
 const UPCOMING_PAGES = 2;
 // "Season 2", "3rd Season", "Part 2", "Cour 2", "Final Season", possibly two ("Season 2 Part 2").
 const SUFFIX = /\s*[:\-–]?\s*(?:season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|(?:part|cour)\s*\d{1,2}|final\s+season)\s*$/i;
@@ -340,8 +342,15 @@ export function splitSeasonSuffix(title: string): { base: string; suffix: string
   return { base, suffix: title.trim().slice(base.length).replace(/^[\s:\-–]+/, '').trim() };
 }
 
-/** An announced sequel and the titles its series may go by: its own and its prequels', season suffixes removed. */
-export interface AniUpcoming { season: AniSeason; ownTitles: string[]; seriesTitles: string[] }
+/** An announced season and the titles its series may go by: its own and its prequels', season suffixes removed. */
+export interface AniUpcoming {
+  season: AniSeason; ownTitles: string[]; seriesTitles: string[];
+  isNew?: true; // a new series, not a sequel
+  isFilm?: true; // only ranked and looked up: film dates come from TMDB
+  malId?: number; // the same entry on MyAnimeList
+  fans?: number; // how many AniList users list it; only used to rank (lib/anticipation.ts)
+  manhwa?: true; // AniList links it to a Korean comic as its source
+}
 const latinTitlesOf = (m: Row) => {
   const t = row(m.title) ? m.title : {};
   return [t.english, t.romaji].filter(text).map((x) => x.trim());
@@ -357,20 +366,28 @@ const prequelOf = (m: Row): Row | undefined => {
   return prequels.find(isSeries) ?? prequels.flatMap((bridge) => linked(bridge, 'PREQUEL').filter(isSeries))[0];
 };
 
-/** One upcoming entry -> an announced sequel of a series, or null (a new series, a film, or an unusable entry). */
+/** Version 2 of AniList's relation types says which linked work is the source; novels are filed under MANGA too. */
+const fromManhwa = (m: Row) => linked(m, 'SOURCE').some((s) => s.type === 'MANGA' && s.format !== 'NOVEL' && s.countryOfOrigin === 'KR');
+const positive = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) > 0;
+
+/** One upcoming entry -> an announced sequel, new series or film, or null (unusable, or "Season 2" of nothing AniList links). */
 export function parseUpcoming(m: unknown): AniUpcoming | null {
   if (!row(m) || !Number.isSafeInteger(m.id) || (m.id as number) <= 0) return null;
-  const prequel = prequelOf(m);
-  if (!prequel) return null;
+  const isFilm = m.format === 'MOVIE';
+  const prequel = isFilm ? undefined : prequelOf(m);
   const ownTitles = latinTitlesOf(m); // names are shown in English or romaji, never as "第3期"
-  if (ownTitles.length === 0) return null;
-  const grand = prequelOf(prequel);
+  if (ownTitles.length === 0 || (!prequel && !isFilm && ownTitles.some((t) => splitSeasonSuffix(t).suffix))) return null;
+  const grand = prequel && prequelOf(prequel);
   // Earliest season first: an arc-named sequel's own title is not the series' title, and a TMDB lookup searches with the first.
-  const seriesTitles = [...new Set([...(grand ? titlesOf(grand) : []), ...titlesOf(prequel), ...titlesOf(m)].map((x) => splitSeasonSuffix(x).base))];
+  const seriesTitles = isFilm ? filmTitles(titlesOf(m)) : [...new Set([...(grand ? titlesOf(grand) : []), ...(prequel ? titlesOf(prequel) : []), ...titlesOf(m)].map((x) => splitSeasonSuffix(x).base))];
   const start = partialDate(m.startDate);
   const q = quarterOf(m);
   return {
     ownTitles, seriesTitles,
+    ...(isFilm ? { isFilm: true as const } : !prequel && { isNew: true as const }),
+    ...(positive(m.idMal) && { malId: m.idMal }),
+    ...(positive(m.popularity) && { fans: m.popularity }),
+    ...(fromManhwa(m) && { manhwa: true as const }),
     season: { anilistId: m.id as number, name: '', status: 'NOT_YET_RELEASED', ...(start && { start }), ...(q && { quarter: q }) },
   };
 }
@@ -387,12 +404,13 @@ export function sequelName(u: AniUpcoming, seriesTitles: string[]): string {
   return u.ownTitles.map((t) => splitSeasonSuffix(t).suffix).find(Boolean) ?? u.ownTitles[0]!;
 }
 
-/** The 100 most popular announced sequels on AniList: two requests per refresh. Throws if AniList fails. */
+/** The 100 most popular upcoming series (sequels and new ones) and films on AniList: two requests per refresh. Throws if AniList fails. */
 export async function fetchAniListUpcoming(fetchImpl: typeof fetch = fetch): Promise<AniUpcoming[]> {
   const found = new Map<number, AniUpcoming>();
   for (let page = 1; page <= UPCOMING_PAGES; page++) {
     const data = await post(UPCOMING_QUERY, { page }, fetchImpl);
-    for (const m of rows(row(data) && row(data.data) && row(data.data.Page) ? data.data.Page.media : undefined)) {
+    const lists = row(data) && row(data.data) ? [data.data.Page, data.data.films] : [];
+    for (const m of lists.flatMap((l) => rows(row(l) ? l.media : undefined))) {
       const u = parseUpcoming(m);
       if (u && !found.has(u.season.anilistId)) found.set(u.season.anilistId, u);
     }
@@ -400,19 +418,23 @@ export async function fetchAniListUpcoming(fetchImpl: typeof fetch = fetch): Pro
   return [...found.values()];
 }
 
-/** The one TV title in the seed whose title matches the sequel's series, or null. */
+/** The one TV title in the seed whose title matches the entry's series, or null; a new series never matches a show that has aired. */
 export function seriesFor(seed: Seed, u: AniUpcoming): Seed['anime'][number] | null {
   const wanted = new Set(u.seriesTitles.map(fold).filter(Boolean));
-  const hits = seed.anime.filter((a) => a.format !== 'MOVIE' && Object.values(a.titles).some((t) => wanted.has(fold(t))));
+  const hits = seed.anime.filter((a) => a.format !== 'MOVIE' && !(u.isNew && a.aired) && Object.values(a.titles).some((t) => wanted.has(fold(t))));
   return hits.length === 1 ? hits[0]! : null;
 }
 
-/** Adds each announced sequel to its series' releases, as on title pages (TMDB and MyAnimeList keep precedence). */
+/** Adds each announced season to its series' releases, as on title pages (TMDB and MyAnimeList keep precedence). */
 export function withUpcomingSequels(seed: Seed, upcoming: AniUpcoming[], now = new Date().toISOString()): Seed {
   let out = seed;
   for (const u of upcoming) {
-    const anime = seriesFor(out, u);
-    if (anime) out = withAnnouncedSeasons(out, anime.id, [{ ...u.season, name: sequelName(u, Object.values(anime.titles)) }], now);
+    const anime = u.isFilm ? null : seriesFor(out, u);
+    if (!anime) continue;
+    // A new series is left alone unless AniList knows more about its start than is already listed.
+    const dateless = windowOf(u.season.start, u.season.quarter).precision === 'TBA';
+    if (u.isNew && out.events.some((e) => e.animeId === anime.id && (dateless || e.window.precision !== 'TBA'))) continue;
+    out = withAnnouncedSeasons(out, anime.id, [{ ...u.season, name: u.isNew ? 'Season 1' : sequelName(u, Object.values(anime.titles)) }], now);
   }
   return out;
 }

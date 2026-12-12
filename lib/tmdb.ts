@@ -30,6 +30,8 @@ interface ReleaseDates { results: Array<{ iso_3166_1: string; release_dates: Arr
 const isDate = (s: unknown): s is string => typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s);
 const nonEmpty = (s: unknown): s is string => typeof s === 'string' && s.trim().length > 0;
 
+const airedBy = (date: unknown, today: string) => isDate(date) && date < today && { aired: true as const };
+
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const positiveId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
 
@@ -64,7 +66,8 @@ export async function searchTmdb(token: string, query: string, page = 1, fetchIm
       if (!nonEmpty(name)) continue;
       const original = kind === 'tv' ? item.original_name : item.original_title;
       anime.push({ id: `tmdb-${kind}-${item.id}`, slug: `tmdb-${kind}-${item.id}`,
-        titles: titles(name, nonEmpty(original) ? original : name), format: kind === 'tv' ? 'TV' : 'MOVIE' });
+        titles: titles(name, nonEmpty(original) ? original : name), format: kind === 'tv' ? 'TV' : 'MOVIE',
+        ...(kind === 'tv' && airedBy(item.first_air_date, new Date().toISOString().slice(0, 10))) });
     }
     return { anime, hasMore: typeof data.total_pages === 'number' && current < Math.min(data.total_pages, 500) };
   }));
@@ -77,18 +80,28 @@ export async function searchTmdb(token: string, query: string, page = 1, fetchIm
   return { seed, page: current, hasMore: responses.some((r) => r.hasMore), incomplete: details.some((s) => !s || s.anime.length === 0) };
 }
 
+/** A title to look up on TMDB. `unreleased`: it must not be out yet, so a remake never matches the old show of the same name. */
+export interface Lookup { titles: string[]; kind: 'tv' | 'movie'; unreleased: boolean }
+
 /**
- * The one TMDB anime series titled exactly like these titles (the series MAL lists a new season for), loaded like
- * any title; null when there is none or more than one. One search plus one detail request.
+ * The one TMDB anime titled exactly like these titles (one MAL or AniList lists as upcoming), loaded like any title;
+ * null when there is none or more than one. One search, a second by the last (Japanese) title if that finds nothing, and
+ * one detail request.
  */
-export async function findTmdbSeries(token: string, titles: string[], fetchImpl: Fetch = fetch): Promise<Seed | null> {
+export async function findTmdbTitle(token: string, { titles, kind, unreleased }: Lookup, fetchImpl: Fetch = fetch): Promise<Seed | null> {
   const wanted = new Set(titles.map(fold).filter(Boolean));
-  if (!titles[0] || wanted.size === 0) return null;
-  const params = new URLSearchParams({ query: titles[0].slice(0, 100), include_adult: 'false', language: 'en-US' });
-  const data = await tmdbGet<unknown>(`/search/tv?${params}`, token, fetchImpl);
-  const hits = (record(data) && Array.isArray(data.results) ? data.results : [])
-    .filter((r) => isAnime(r) && positiveId(r.id) && [r.name, r.original_name].some((t) => nonEmpty(t) && wanted.has(fold(t))));
-  return hits.length === 1 ? fetchTmdbTitle(token, `tmdb-tv-${hits[0]!.id}`, new Date().toISOString(), fetchImpl) : null;
+  const today = new Date().toISOString().slice(0, 10);
+  if (wanted.size === 0) return null;
+  for (const query of new Set([titles[0]!, titles.at(-1)!])) {
+    const params = new URLSearchParams({ query: query.slice(0, 100), include_adult: 'false', language: 'en-US' });
+    const data = await tmdbGet<unknown>(`/search/${kind}?${params}`, token, fetchImpl);
+    const hits = (record(data) && Array.isArray(data.results) ? data.results : [])
+      .filter((r) => isAnime(r) && positiveId(r.id) && [r.name, r.original_name, r.title, r.original_title].some((t) => nonEmpty(t) && wanted.has(fold(t))))
+      .filter((r) => !unreleased || !airedBy(kind === 'tv' ? r.first_air_date : r.release_date, today));
+    if (hits.length > 1) return null;
+    if (hits[0]) return fetchTmdbTitle(token, `tmdb-${kind}-${hits[0].id}`, new Date().toISOString(), fetchImpl);
+  }
+  return null;
 }
 
 /** Resolve a public ID even when a title was not present at build time or in the upcoming selection. */
@@ -148,7 +161,7 @@ const OVERVIEW_MAX = 300;
 const names = (list: unknown): string[] => (Array.isArray(list) ? list.flatMap((x: unknown) => (record(x) && nonEmpty(x.name) ? [x.name] : [])) : []);
 const keywordNames = (k: unknown): string[] => (record(k) ? names(k.results ?? k.keywords) : []);
 
-function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity' | 'tags'> {
+function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity' | 'tags' | 'manhwa'> {
   const text = nonEmpty(d.overview) ? d.overview.trim().replace(/\s+/g, ' ') : '';
   const overview = text.length > OVERVIEW_MAX ? `${text.slice(0, OVERVIEW_MAX + 1).replace(/\s+\S*$/, '')}…` : text;
   const genres = Array.isArray(d.genres)
@@ -160,6 +173,8 @@ function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' |
     ...(typeof d.popularity === 'number' && Number.isFinite(d.popularity) && d.popularity >= 0 && { popularity: d.popularity }),
     // Only with real genre names or keywords: a list row with genre IDs alone gets no tags rather than wrong ones.
     ...((Array.isArray(d.genres) || record(d.keywords)) && { tags: animeTags(names(d.genres), keywordNames(d.keywords)) }),
+    // Not "based on webcomic or webtoon": that one covers Japanese web comics too (checked 2026-12-12).
+    ...(keywordNames(d.keywords).includes('based on manhwa') && { manhwa: true as const }),
   };
 }
 
@@ -177,6 +192,7 @@ export function mapTv(tv: TvDetails, now: string): { anime: Anime; events: Relea
   const anime: Anime = {
     id, slug: slugFor(tv.name, tv.id), titles: titles(tv.name, tv.original_name), format: 'TV',
     studios: tv.production_companies?.map((c) => c.name).filter(nonEmpty).slice(0, 3), ...details(tv),
+    ...airedBy(tv.first_air_date, now.slice(0, 10)),
   };
   const today = now.slice(0, 10);
   const next = tv.next_episode_to_air;

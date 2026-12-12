@@ -219,12 +219,36 @@ describe('upcoming sequels', () => {
     expect(splitSeasonSuffix('Example: Golden Arc')).toEqual({ base: 'Example: Golden Arc', suffix: '' });
     expect(splitSeasonSuffix('Season 2')).toEqual({ base: 'Season 2', suffix: '' });
   });
-  it('keeps sequels with their series titles and AniList’s broadcast season; drops new series', () => {
+  it('keeps sequels with their series titles and AniList’s broadcast season', () => {
     const u = parseUpcoming(upcomingEntry());
     expect(u?.seriesTitles).toEqual(['Example Warriors', 'Reigai Senshi']); // the earliest season's titles first
     expect(u?.season).toEqual({ anilistId: 50, name: '', status: 'NOT_YET_RELEASED', start: { year: 2027 }, quarter: { year: 2027, season: 'FALL' } });
-    expect(parseUpcoming(upcomingEntry({ relations: { edges: [] } }))).toBeNull();
+    expect(parseUpcoming(upcomingEntry({ relations: { edges: [] } }))).toBeNull(); // "Season 3" of nothing: unusable
     expect(parseUpcoming(upcomingEntry({ id: -1 }))).toBeNull();
+  });
+  const source = (node: object) => ({ relations: { edges: [{ relationType: 'SOURCE', node: { type: 'MANGA', format: 'MANGA', ...node } }] } });
+  const fresh = (over: object = {}) => upcomingEntry({ title: { english: 'Example Hunter', romaji: 'Reigai Hunter' }, relations: { edges: [] }, ...over });
+  it('keeps new series and films with their list count and MAL entry', () => {
+    expect(parseUpcoming(fresh({ idMal: 7, popularity: 900 }))).toMatchObject({ isNew: true, malId: 7, fans: 900, seriesTitles: ['Example Hunter', 'Reigai Hunter'] });
+    const film = parseUpcoming(fresh({ format: 'MOVIE', popularity: 'many' }));
+    expect(film).toMatchObject({ isFilm: true });
+    expect(film?.isNew ?? film?.fans).toBeUndefined();
+  });
+  it('calls a title a manhwa adaptation only when AniList links a Korean comic as its source', () => {
+    expect(parseUpcoming(fresh(source({ countryOfOrigin: 'KR' })))?.manhwa).toBe(true);
+    expect(parseUpcoming(fresh(source({ countryOfOrigin: 'JP' })))?.manhwa).toBeUndefined();
+    expect(parseUpcoming(fresh(source({ countryOfOrigin: 'KR', format: 'NOVEL' })))?.manhwa).toBeUndefined();
+  });
+  it('adds a new series’ start only to a title that has not aired and has no date', () => {
+    const NOW = '2026-12-08T00:00:00Z';
+    const anime = { id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example Hunter' }, format: 'TV' as const };
+    const seed: Seed = { fictional: false, events: [], evidence: [], anime: [anime] };
+    const list = [parseUpcoming(fresh())!];
+    const out = withUpcomingSequels(seed, list, NOW);
+    expect(out.events).toEqual([expect.objectContaining({ season: 1, window: { precision: 'SEASON', year: 2027, season: 'FALL' } })]);
+    expect(withUpcomingSequels(out, list, NOW)).toBe(out); // already dated
+    const old: Seed = { ...seed, anime: [{ ...anime, aired: true }] };
+    expect(withUpcomingSequels(old, list, NOW)).toBe(old);
   });
   it('finds the series through a film between seasons (Season 2 -> film -> Season 3)', () => {
     const u = parseUpcoming(upcomingEntry({ relations: { edges: [
@@ -250,9 +274,9 @@ describe('upcoming sequels', () => {
     const twoSeries: Seed = { ...seed, anime: [...seed.anime, { id: 'tmdb-tv-3', slug: 'tmdb-tv-3', titles: { en: 'Reigai Senshi' }, format: 'TV' }] };
     expect(withUpcomingSequels(twoSeries, [parseUpcoming(upcomingEntry())!], NOW)).toBe(twoSeries); // ambiguous: left out
   });
-  it('reads two pages of the upcoming list', async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [upcomingEntry()] } } })));
-    expect((await fetchAniListUpcoming(fetchImpl as unknown as typeof fetch)).map((u) => u.season.anilistId)).toEqual([50]);
+  it('reads two pages of the upcoming list, series and films in the same requests', async () => {
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [upcomingEntry()] }, films: { media: [fresh({ id: 51, format: 'MOVIE' })] } } })));
+    expect((await fetchAniListUpcoming(fetchImpl as unknown as typeof fetch)).map((u) => u.season.anilistId)).toEqual([50, 51]);
     expect(fetchImpl).toHaveBeenCalledTimes(2);
   });
 });

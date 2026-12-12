@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useState, useSyncExternalStore } from 'react';
 import { horizonGroups } from '../lib/horizon';
-import { anticipated, genreCounts, heroSlides, releaseType, upcomingHighlights, type Highlight, type ReleaseType } from '../lib/showcase';
+import { anticipated, genreCounts, heroSlides, manhwaAdaptations, releaseType, upcomingHighlights, type Highlight, type ReleaseType } from '../lib/showcase';
 import type { Seed } from '../lib/types';
 import { Rail } from './Rail';
 import { useSeed } from './SeedProvider';
@@ -32,6 +32,14 @@ export function AnticipatedRail({ builtAt, trending = [] }: { builtAt: string; t
   const { top } = lists(seed, view.now, trending);
   // How it is ranked is explained on the About page (#ranking), not over the posters.
   return <Rail id="anticipated-heading" title="Most anticipated" items={top} zone={view.zone} more={{ href: '/horizon', label: 'All upcoming' }} />;
+}
+
+/** Upcoming adaptations of Korean comics, every one of them: titles may also be in the rows above. Hidden when there are none. */
+export function ManhwaRail({ builtAt }: { builtAt: string }) {
+  const seed = useSeed();
+  const view = useViewer(builtAt);
+  const items = manhwaAdaptations(upcomingHighlights(seed, view.now)).slice(0, RAIL_SIZE);
+  return <Rail id="manhwa-heading" title="From manhwa" items={items} zone={view.zone} />;
 }
 
 export function MoreRails({ builtAt, trending }: { builtAt: string; trending: string[] }) {

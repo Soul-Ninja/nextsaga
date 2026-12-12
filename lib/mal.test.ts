@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { fetchMalShows, fetchMalUpcoming, matchShow, parseMalNode, parseMalUpcoming, slotInstant, withBroadcastTimes, withUpcomingSeasons, type MalShow } from './mal';
+import { fetchMalShows, filmTitles, fetchMalUpcoming, matchShow, parseMalNode, parseMalUpcoming, slotInstant, withBroadcastTimes, withUpcomingSeasons, type MalShow } from './mal';
 import type { Seed } from './types';
 import { seedProblems } from './validate';
 
@@ -108,7 +108,7 @@ const sequel = (over: object = {}) => ({
 describe('parseMalUpcoming', () => {
   it('keeps the series titles without the season suffix, English first, and a year-only start as YEAR', () => {
     expect(parseMalUpcoming(sequel(), NOW)).toEqual({
-      id: 77, titles: ['Example Warriors', 'Reigai Senshi', '例外戦士'], season: 2, window: { precision: 'YEAR', year: 2027 }, listed: '2027',
+      id: 77, titles: ['Example Warriors', 'Reigai Senshi', '例外戦士'], format: 'TV', season: 2, window: { precision: 'YEAR', year: 2027 }, listed: '2027',
     });
   });
   it('uses exactly the precision MAL gives, never more', () => {
@@ -122,10 +122,24 @@ describe('parseMalUpcoming', () => {
   it('reads "3rd Season" too', () => {
     expect(parseMalUpcoming(sequel({ title: 'Reigai Senshi 3rd Season', alternative_titles: {} }), NOW)?.season).toBe(3);
   });
-  it('rejects films, aired shows, new series, past dates and titles that disagree on the season', () => {
-    expect(parseMalUpcoming(sequel({ media_type: 'movie' }), NOW)).toBeNull();
+  it('keeps new series and films with how many users list them', () => {
+    const fresh = { title: 'Reigai Senshi', alternative_titles: { en: 'Example Warriors' }, num_list_users: 4321 };
+    expect(parseMalUpcoming(sequel(fresh), NOW)).toMatchObject({ titles: ['Example Warriors', 'Reigai Senshi'], format: 'TV', season: 1, fans: 4321 });
+    expect(parseMalUpcoming(sequel({ ...fresh, media_type: 'movie' }), NOW)).toMatchObject({ format: 'MOVIE', season: 1 });
+    for (const num_list_users of [undefined, -1, 0, '9', Number.NaN]) expect(parseMalUpcoming(sequel({ ...fresh, num_list_users }), NOW)?.fans).toBeUndefined();
+  });
+  it('does not take a later season or part for a new series', () => {
+    for (const title of ['Reigai Senshi Season 3 Part 2', 'Reigai Senshi Season 2: Umi-hen', 'Reigai Senshi Final Season', '例外戦士 第3期 第2クール'])
+      expect(parseMalUpcoming(sequel({ title, alternative_titles: {} }), NOW)?.season).toBe(0);
+  });
+  it('writes a film’s number the one way, whole titles otherwise unchanged', () => {
+    expect(filmTitles(['Example Castle II'])).toContain('Example Castle 2');
+    expect(filmTitles(['Example Castle Part 2'])).toContain('Example Castle 2');
+    expect(filmTitles(['Example Castle'])).toEqual(['Example Castle']);
+  });
+  it('rejects aired shows, other formats, past dates and titles that disagree on the season', () => {
+    expect(parseMalUpcoming(sequel({ media_type: 'music' }), NOW)).toBeNull();
     expect(parseMalUpcoming(sequel({ status: 'currently_airing' }), NOW)).toBeNull();
-    expect(parseMalUpcoming(sequel({ title: 'Reigai Senshi', alternative_titles: {} }), NOW)).toBeNull();
     expect(parseMalUpcoming(sequel({ start_date: '2026-11' }), NOW)).toBeNull();
     expect(parseMalUpcoming(sequel({ alternative_titles: { en: 'Example Warriors Season 3' } }), NOW)).toBeNull();
     expect(parseMalUpcoming('nonsense', NOW)).toBeNull();
@@ -133,11 +147,12 @@ describe('parseMalUpcoming', () => {
 });
 
 describe('fetchMalUpcoming', () => {
-  it('makes one request and keeps only announced sequels', async () => {
+  it('makes one request, asks for the list counts and keeps sequels and new series', async () => {
     const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: [{ node: sequel() }, { node: sequel({ id: 78, title: 'New Show', alternative_titles: {} }) }] })));
     const found = await fetchMalUpcoming('client', NOW, fetchImpl as unknown as typeof fetch);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
-    expect(found.map((u) => u.id)).toEqual([77]);
+    expect(String((fetchImpl.mock.calls[0] as unknown as [string])[0])).toContain('num_list_users');
+    expect(found.map((u) => [u.id, u.season])).toEqual([[77, 2], [78, 1]]);
   });
 });
 
@@ -160,6 +175,18 @@ describe('withUpcomingSeasons', () => {
   it('leaves TMDB alone when it already dates that season', () => {
     const dated: Seed = { ...base, events: [{ ...base.events[0]!, id: 'tmdb-tv-1-s2-premiere', season: 2, window: { precision: 'DAY', localDate: '2027-04-05', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' }] };
     expect(withUpcomingSeasons(dated, upcoming, NOW)).toBe(dated);
+  });
+  it('dates a new series that has not aired, and never an old show of the same name', () => {
+    const fresh = [parseMalUpcoming(sequel({ title: 'Reigai Senshi', alternative_titles: { en: 'Example Warriors' } }), NOW)!];
+    const out = withUpcomingSeasons(base, fresh, NOW);
+    expect(out.events).toEqual([expect.objectContaining({ season: 1, episode: 1, window: { precision: 'YEAR', year: 2027 } })]);
+    expect(out.evidence.at(-1)?.claim).toBe('Listed as not yet aired, starting 2027');
+    expect(seedProblems(out)).toEqual([]);
+    const old: Seed = { ...base, anime: [{ ...base.anime[0]!, aired: true }], events: [] };
+    expect(withUpcomingSeasons(old, fresh, NOW)).toBe(old);
+    expect(withUpcomingSeasons(base, [...fresh, { ...fresh[0]!, id: 78 }], NOW)).toBe(base); // two entries claim it
+    const dated: Seed = { ...base, events: [{ ...base.events[0]!, episode: 1, window: { precision: 'DAY', localDate: '2027-04-05', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' }] };
+    expect(withUpcomingSeasons(dated, fresh, NOW)).toBe(dated); // TMDB's own date wins
   });
   it('ignores films and unmatched titles', () => {
     const film: Seed = { ...base, anime: [{ ...base.anime[0]!, format: 'MOVIE' }] };

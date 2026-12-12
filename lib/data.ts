@@ -4,10 +4,11 @@ import { seed as fictionalSeed } from './seed';
 import { emptySnapshot, withHistory } from './history';
 import { historyEnabled, readSnapshot } from './historyStore';
 import { fetchMalShows, fetchMalUpcoming, fold, withBroadcastTimes, withUpcomingSeasons } from './mal';
-import { fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch } from './tmdb';
+import { fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, inBatches, searchTmdb, tmdbIdentity, type CatalogSearch, type Lookup } from './tmdb';
 import { searchAnime } from './search';
 import { fetchAllTime, fetchCatalogCount, fetchSeason, fetchTitleExtras, fetchTrending, searchTitles, type LinkedTitle, type SeasonDetail, type TitleExtras, type TrendingTitle } from './extras';
 import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTitle, type AniUpcoming } from './anilist';
+import { withAnticipation } from './anticipation';
 import type { Anime, Seed } from './types';
 import { shared } from './http';
 import { fetchPerson, fetchStudioTitles, fetchTheme, kindOf, rankSimilar, titleTrivia, type PersonWork, type SimilarTitle, type TriviaItem } from './discovery';
@@ -36,40 +37,58 @@ const lastGood = <T,>(fetchList: () => Promise<T[]>, key: string, revalidate = 6
   return list;
 }, [key], { revalidate }), BURST_MS);
 
-// MAL adds expected times and announced sequels' dates; if it is missing or down, TMDB data is shown unchanged.
+// MAL adds expected times and announced titles' dates; if it is missing or down, TMDB data is shown unchanged.
 const malShows = lastGood(() => fetchMalShows(process.env.MAL_CLIENT_ID!), 'mal-shows-v1');
-const malUpcoming = lastGood(() => fetchMalUpcoming(process.env.MAL_CLIENT_ID!), 'mal-upcoming-v1');
+const malUpcoming = lastGood(() => fetchMalUpcoming(process.env.MAL_CLIENT_ID!), 'mal-upcoming-v2');
 const malData = cache(async () => {
   const clientId = process.env.MAL_CLIENT_ID;
   if (!clientId) return null;
   const [shows, upcoming] = await Promise.all([
     malShows().catch((error) => { console.warn('MAL: broadcast times skipped:', String(error)); return []; }),
-    malUpcoming().catch((error) => { console.warn('MAL: announced sequels skipped:', String(error)); return []; }),
+    malUpcoming().catch((error) => { console.warn('MAL: upcoming list skipped:', String(error)); return []; }),
   ]);
-  return { shows, upcoming };
+  // AniList links sequels to their series, so it also says which unnumbered MAL entries ("… Golden Land Arc") are not new series.
+  const sequels = new Set((await aniListUpcoming()).flatMap((u) => (u.isNew || u.isFilm ? [] : u.malId ?? [])));
+  return { shows, upcoming: upcoming.map((u) => (u.season === 1 && sequels.has(u.id) ? { ...u, season: 0 } : u)) };
 });
 const withMal = async (seed: Seed): Promise<Seed> => {
   const mal = await malData();
   return mal ? withUpcomingSeasons(withBroadcastTimes(seed, mal.shows), mal.upcoming) : seed;
 };
 
-// AniList's 100 most popular announced sequels (owner-approved 2026-12-08); none if AniList is down.
-const sharedAniListUpcoming = lastGood(() => fetchAniListUpcoming(), 'anilist-upcoming-v1');
+// AniList's 100 most popular upcoming series and films (owner-approved 2026-12-08, widened 2026-12-12); none if AniList is down.
+const sharedAniListUpcoming = lastGood(() => fetchAniListUpcoming(), 'anilist-upcoming-v2');
 const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
-  sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming sequels skipped:', String(error)); return []; }));
-/** MAL broadcast times and announced sequels, then AniList's: every page that shows a title's releases goes through this, so they agree. */
+  sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming list skipped:', String(error)); return []; }));
+/** MAL broadcast times and announced seasons, then AniList's: every page that shows a title's releases goes through this, so they agree. */
 const withSequels = async (seed: Seed): Promise<Seed> => withUpcomingSequels(await withMal(seed), await aniListUpcoming());
 
-// shortcut: per source, only the 40 most popular announced sequels missing from the feed are looked up (2 TMDB calls each); raise if fans miss titles.
-const SEQUEL_LOOKUPS = 40;
-/** Brings in series whose next season MAL or AniList lists but TMDB's upcoming feed misses (no date on TMDB yet). */
-async function withSequelSeries(seed: Seed, token: string): Promise<Seed> {
-  const known = new Set(seed.anime.flatMap((a) => Object.values(a.titles).map(fold)));
-  const missing = (sets: string[][]) => sets.filter((titles) => !titles.some((t) => known.has(fold(t)))).slice(0, SEQUEL_LOOKUPS);
+// shortcut: of each kind (sequels, new series, films) and source, only the 80 most listed ones missing from the feed are
+// looked up (1-3 TMDB calls each); raise if fans miss titles.
+const LOOKUPS = 80;
+/** Brings in titles MAL or AniList lists as upcoming but TMDB's upcoming feed misses (no date on TMDB yet). */
+async function withMissingTitles(seed: Seed, token: string): Promise<Seed> {
   const [mal, anilist] = await Promise.all([malData(), aniListUpcoming()]);
-  const lookups = [...missing((mal?.upcoming ?? []).map((u) => u.titles)), ...missing(anilist.map((u) => u.seriesTitles))];
+  const keys = (l: Lookup) => l.titles.map((t) => `${l.kind} ${l.unreleased} ${fold(t)}`);
+  // A show that has aired is already here as a sequel's series, but not as the new series of the same name.
+  const seen = new Set(seed.anime.flatMap((a) => [false, true].filter((unreleased) => !(unreleased && a.aired))
+    .flatMap((unreleased) => keys({ titles: Object.values(a.titles), kind: a.format === 'MOVIE' ? 'movie' : 'tv', unreleased }))));
+  const missing = (list: Lookup[]) => list.filter((l) => {
+    const known = keys(l).some((k) => seen.has(k));
+    keys(l).forEach((k) => seen.add(k)); // the other site usually lists it too
+    return !known;
+  }).slice(0, LOOKUPS);
+  const upcoming = mal?.upcoming ?? [];
+  const lookups = [
+    ...missing(upcoming.filter((u) => u.season > 1).map((u) => ({ titles: u.titles, kind: 'tv', unreleased: false }))),
+    ...missing(anilist.filter((u) => !u.isNew && !u.isFilm).map((u) => ({ titles: u.seriesTitles, kind: 'tv', unreleased: false }))),
+    ...missing(upcoming.filter((u) => u.format === 'TV' && u.season === 1).map((u) => ({ titles: u.titles, kind: 'tv', unreleased: true }))),
+    ...missing(anilist.filter((u) => u.isNew).map((u) => ({ titles: u.seriesTitles, kind: 'tv', unreleased: true }))),
+    ...missing(upcoming.filter((u) => u.format === 'MOVIE').map((u) => ({ titles: u.titles, kind: 'movie', unreleased: true }))),
+    ...missing(anilist.filter((u) => u.isFilm).map((u) => ({ titles: u.seriesTitles, kind: 'movie', unreleased: true }))),
+  ];
   if (lookups.length === 0) return seed;
-  const found = (await inBatches(lookups, 4, (titles) => findTmdbSeries(token, titles))).filter((s): s is Seed => s !== null);
+  const found = (await inBatches(lookups, 8, (l) => findTmdbTitle(token, l))).filter((s): s is Seed => s !== null);
   const ids = new Set(seed.anime.map((a) => a.id));
   const anime = found.flatMap((s) => s.anime).filter((a) => !ids.has(a.id) && ids.add(a.id));
   const added = new Set(anime.map((a) => a.id));
@@ -99,12 +118,13 @@ const storedHistory = unstable_cache(async () => {
 // The token is read inside, not passed in: arguments become part of the stored cache key.
 const liveSeed = unstable_cache(
   async () => {
-    const tmdb = await withSequelSeries(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!);
-    // MAL first, so AniList adds only the sequels TMDB and MAL do not already announce.
-    return withHistory(await withSequels(tmdb), await storedHistory());
+    const tmdb = await withMissingTitles(await fetchTmdbSeed(process.env.TMDB_TOKEN!), process.env.TMDB_TOKEN!);
+    // MAL first, so AniList adds only the seasons TMDB and MAL do not already announce.
+    const full = withAnticipation(await withSequels(tmdb), (await malData())?.upcoming ?? [], await aniListUpcoming());
+    return withHistory(full, await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v10'], // v10: when a release joined the schedule
+  ['live-seed-v11'], // v11: new series and films, how awaited each title is, manhwa adaptations
   { revalidate: 6 * 3600 },
 );
 

@@ -1,7 +1,7 @@
 import { countdownTarget } from './countdown';
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
-import { anticipated, daysUntil, genreCounts, heroSlides, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
+import { anticipated, daysUntil, genreCounts, heroSlides, manhwaAdaptations, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
 import type { ReleaseEvent, Seed } from './types';
 
 const NOW = '2026-11-16T03:00:00Z';
@@ -84,6 +84,19 @@ describe('anticipated', () => {
     const ids = anticipated(upcomingHighlights(s, NOW)).map((h) => h.anime.id);
     expect(ids.slice(0, 2)).toEqual(['a-lantern', 'a-paper-moon']);
     expect(ids).not.toContain('a-starfall'); // its next release is episode 5
+  });
+  it('ranks by how many fans list a title, with TMDB popularity only for titles on neither list', () => {
+    const s = copy();
+    Object.assign(s.anime.find((a) => a.id === 'a-paper-moon')!, { popularity: 0.5, anticipation: 2000 });
+    Object.assign(s.anime.find((a) => a.id === 'a-kitsune')!, { popularity: 1, anticipation: 1000 });
+    s.anime.find((a) => a.id === 'a-lantern')!.popularity = 999;
+    expect(anticipated(upcomingHighlights(s, NOW)).map((h) => h.anime.id).slice(0, 3)).toEqual(['a-paper-moon', 'a-kitsune', 'a-lantern']);
+  });
+  it('lists only manhwa adaptations in their row, and none when there are none', () => {
+    const s = copy();
+    expect(manhwaAdaptations(upcomingHighlights(s, NOW))).toEqual([]);
+    for (const a of s.anime) if (a.id === 'a-lantern' || a.id === 'a-starfall') a.manhwa = true; // Starfall only has episode 5 next
+    expect(manhwaAdaptations(upcomingHighlights(s, NOW)).map((h) => h.anime.id)).toEqual(['a-lantern']);
   });
 });
 

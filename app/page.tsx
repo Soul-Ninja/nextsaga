@@ -1,15 +1,15 @@
 import { loadAllTime, loadNews, loadTrending } from '../lib/data';
 import { Apex } from './Apex';
 import { HomeSplit } from './HomeSplit';
-import { AnticipatedRail, Explore, MoreRails } from './Discover';
+import { AnticipatedRail, Explore, ManhwaRail, MoreRails } from './Discover';
 import { ForYou, LatestNews, PickedForYou } from './Personal';
 import { Radar } from './Radar';
 import { Top10 } from './Top10';
 
 /**
  * The home page: what is coming next (the hero), the visitor's own follows, then what everyone is waiting for, what
- * airs this week (the Radar) beside what fans are into right now (the Top 10), picks based on their titles, news, and
- * ways into Horizon. The personal sections render only for someone who follows or has listed something.
+ * airs this week (the Radar) beside what fans are into right now (the Top 10), manhwa adaptations, picks based on their
+ * titles, news, and ways into Horizon. The personal sections render only for someone who follows or has listed something.
  */
 export default async function Home() {
   const builtAt = new Date().toISOString();
@@ -28,6 +28,7 @@ export default async function Home() {
         universe={null} // "For you" above already lists them
         hasTop10={week.length > 0 || allTime.length > 0}
       />
+      <ManhwaRail builtAt={builtAt} />
       <PickedForYou builtAt={builtAt} />
       <LatestNews builtAt={builtAt} news={news} />
       <Explore builtAt={builtAt} />

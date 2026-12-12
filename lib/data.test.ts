@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadAniList, loadAnimeSeed, loadSearch, loadSeed, loadTitleExtras } from './data';
-import { fetchTmdbSeed, fetchTmdbTitle, searchTmdb } from './tmdb';
+import { fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, searchTmdb } from './tmdb';
 import { fetchAniList, fetchAniListUpcoming, parseUpcoming } from './anilist';
 import { seed } from './seed';
 
@@ -11,7 +11,7 @@ vi.mock('next/cache', () => ({ unstable_cache: (fn: (...a: unknown[]) => unknown
 
 vi.mock('./tmdb', async (importOriginal) => ({
   ...await importOriginal<typeof import('./tmdb')>(),
-  fetchTmdbSeed: vi.fn(), fetchTmdbTitle: vi.fn(), searchTmdb: vi.fn(),
+  fetchTmdbSeed: vi.fn(), fetchTmdbTitle: vi.fn(), findTmdbTitle: vi.fn(), searchTmdb: vi.fn(),
 }));
 vi.mock('./anilist', async (importOriginal) => ({ ...await importOriginal<typeof import('./anilist')>(), fetchAniListUpcoming: vi.fn(), fetchAniList: vi.fn() }));
 
@@ -75,6 +75,20 @@ describe('server data selection', () => {
     const sequel = expect.objectContaining({ animeId: 'tmdb-tv-1', season: 3, window: { precision: 'SEASON', year: 2027, season: 'FALL' } });
     expect((await loadAnimeSeed('tmdb-tv-1'))?.events).toEqual([sequel]);
     expect((await loadSearch('example warriors', 1)).seed.events).toEqual([sequel]);
+  });
+
+  it('looks up new series and films TMDB’s feed misses, once each, and ranks and marks them', async () => {
+    vi.stubEnv('TMDB_TOKEN', 'test');
+    const entry = (id: number, english: string, over: object = {}) => parseUpcoming({ id, popularity: 100 * id, startDate: { year: 2027 }, title: { english },
+      relations: { edges: [{ relationType: 'SOURCE', node: { type: 'MANGA', format: 'MANGA', countryOfOrigin: 'KR' } }] }, ...over })!;
+    vi.mocked(fetchAniListUpcoming).mockResolvedValue([entry(1, 'Example Hunter'), entry(2, 'Example Hunter', { format: 'MOVIE' }), entry(3, 'Listed Already')]);
+    const one = (id: string, en: string, format: 'TV' | 'MOVIE') => ({ fictional: false, anime: [{ id, slug: id, titles: { en }, format }], events: [], evidence: [] });
+    vi.mocked(fetchTmdbSeed).mockResolvedValue(one('tmdb-tv-3', 'Listed Already', 'TV'));
+    vi.mocked(findTmdbTitle).mockImplementation(async (_, l) => one(`tmdb-${l.kind}-1`, 'Example Hunter', l.kind === 'tv' ? 'TV' : 'MOVIE'));
+    const { anime, events } = await loadSeed();
+    expect(vi.mocked(findTmdbTitle).mock.calls.map(([, l]) => [l.kind, l.unreleased, l.titles])).toEqual([['tv', true, ['Example Hunter']], ['movie', true, ['Example Hunter']]]);
+    expect(anime.map((a) => [a.id, a.anticipation, a.manhwa])).toEqual([['tmdb-tv-3', 300, true], ['tmdb-tv-1', 100, true], ['tmdb-movie-1', 200, true]]);
+    expect(events.map((e) => [e.animeId, e.season])).toEqual([['tmdb-tv-1', 1], ['tmdb-tv-3', 1]]); // a film's dates come from TMDB
   });
 
   it('asks for a quick rebuild only when a page has to go without AniList', async () => {

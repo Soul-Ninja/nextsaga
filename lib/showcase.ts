@@ -35,17 +35,25 @@ export function upcomingHighlights(seed: Seed, now: string): Highlight[] {
 
 const start = (h: Highlight) => span(h.next.window)?.[0] ?? '￿'; // TBA sorts last
 
-/** Premieres (series, seasons, films; not weekly episodes), most popular on TMDB first, then soonest. */
+/**
+ * Most awaited first: by how widely fans list the title on MAL and AniList before release (lib/anticipation.ts). Titles
+ * on neither list follow, by TMDB's popularity score; then the soonest.
+ */
+export const byAnticipation = (a: Highlight, b: Highlight): number =>
+  (b.anime.anticipation ?? -1) - (a.anime.anticipation ?? -1) || (b.anime.popularity ?? -1) - (a.anime.popularity ?? -1) || start(a).localeCompare(start(b));
+
+/** Premieres (series, seasons, films; not weekly episodes), most awaited first. */
 export function anticipated(items: Highlight[]): Highlight[] {
-  return items
-    .filter((i) => releaseType(i) !== null)
-    .sort((a, b) => (b.anime.popularity ?? -1) - (a.anime.popularity ?? -1) || start(a).localeCompare(start(b)));
+  return items.filter((i) => releaseType(i) !== null).sort(byAnticipation);
 }
+
+/** Upcoming premieres adapted from Korean comics, most awaited first. */
+export const manhwaAdaptations = (items: Highlight[]): Highlight[] => anticipated(items.filter((i) => i.anime.manhwa));
 
 export interface Featured { item: Highlight; reason: 'EDITORIAL' | 'POPULARITY' }
 
 /**
- * The home-page hero. An editor's pick wins while it is still upcoming; otherwise the most popular title in the hero
+ * The home-page hero. An editor's pick wins while it is still upcoming; otherwise the most awaited title in the hero
  * pool (heroPool), preferring one with art.
  */
 export function pickFeatured(seed: Seed, now: string, trending: string[] = []): Featured | null {
@@ -67,7 +75,7 @@ const EPISODE_WINDOW_MS = 7 * 86_400_000;
  * Who can be in the hero: anything upcoming with a running countdown (an exact time or a known day), so a year,
  * season or "TBA" never shows. That is premieres, new seasons and dated films, plus the next episode of a show in this
  * week's trending list (`trending`, anime IDs in rank order) when it airs within a week; long-running shows that are
- * merely popular stay out. Each kind is ordered trending first (rank order), then by TMDB's popularity score, and the
+ * merely popular stay out. Each kind is ordered trending first (rank order), then most awaited (byAnticipation), and the
  * two alternate. Only when nothing has a countdown does it fall back to the premieres.
  */
 function heroPool(items: Highlight[], now: string, trending: string[]): Highlight[] {
@@ -79,7 +87,7 @@ function heroPool(items: Highlight[], now: string, trending: string[]): Highligh
   });
   if (pool.length === 0) return anticipated(items);
   const order = (h: Highlight) => rank.get(h.anime.id) ?? trending.length;
-  pool.sort((a, b) => order(a) - order(b) || (b.anime.popularity ?? -1) - (a.anime.popularity ?? -1) || start(a).localeCompare(start(b)));
+  pool.sort((a, b) => order(a) - order(b) || byAnticipation(a, b));
   // Alternate airing shows and premieres/films, so neither fills the whole slideshow.
   const airing = pool.filter((h) => releaseType(h) === null);
   const premieres = pool.filter((h) => releaseType(h) !== null);
@@ -87,7 +95,7 @@ function heroPool(items: Highlight[], now: string, trending: string[]): Highligh
     .flat().filter((h): h is Highlight => h !== undefined);
 }
 
-// Titles with art first, then those with at least a window; a stable sort keeps popularity order within each.
+// Titles with art first, then those with at least a window; a stable sort keeps the pool's order within each.
 const heroScore = (h: Highlight) => (h.anime.posterPath ? 2 : 0) + (h.next.window.precision !== 'TBA' ? 1 : 0);
 const heroOrder = (items: Highlight[]) => [...items].sort((a, b) => heroScore(b) - heroScore(a));
 

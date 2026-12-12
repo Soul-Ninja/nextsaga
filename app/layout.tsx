@@ -20,6 +20,10 @@ const barlow = Barlow({ weight: ['400', '600', '700'], subsets: ['latin', 'latin
 // The condensed cut is for headings and the countdown: the marquee proportions of the wordmark.
 const barlowCondensed = Barlow_Condensed({ weight: ['600', '700'], subsets: ['latin', 'latin-ext'], display: 'swap', variable: '--font-display' });
 
+// Every page shows the schedule, so none may be kept longer than it. Without this, a page that reads data another page has just
+// loaded in the same process (`shared`, lib/http.ts) has no refresh time of its own and could stay as built for days.
+export const revalidate = 21600; // 6 hours; must be a plain number
+
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
   title: 'Nextsaga',

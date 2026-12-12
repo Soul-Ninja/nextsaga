@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbSeries, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity, assertComplete } from './tmdb';
+import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity, assertComplete } from './tmdb';
 import { seedProblems } from './validate';
 import { posterUrl } from './poster';
 
@@ -292,15 +292,53 @@ describe('popularity', () => {
   });
 });
 
-describe('findTmdbSeries', () => {
+describe('findTmdbTitle', () => {
   const result = (id: number, name: string) => ({ id, name, original_name: name, original_language: 'ja', genre_ids: [16] });
   const search = (results: object[]) => vi.fn(async () => new Response(JSON.stringify({ results })));
   it('returns nothing, after one search, when no title matches exactly or two do', async () => {
     for (const results of [[result(1, 'Example Warriors Zero')], [result(1, 'Example Warriors'), result(2, 'Example Warriors')]]) {
       const fetchImpl = search(results);
-      expect(await findTmdbSeries('t', ['Example Warriors'], fetchImpl as unknown as typeof fetch)).toBeNull();
+      expect(await findTmdbTitle('t', { titles: ['Example Warriors'], kind: 'tv', unreleased: false }, fetchImpl as unknown as typeof fetch)).toBeNull();
       expect(fetchImpl).toHaveBeenCalledTimes(1);
     }
+  });
+  const site = (results: object[]) => vi.fn(async (url: string) => {
+    const path = new URL(url).pathname;
+    const id = Number(path.split('/').pop());
+    return new Response(JSON.stringify(path.startsWith('/3/search/') ? { results } : { ...result(id, 'Example Warriors'), title: 'Example Warriors', genres: [{ id: 16 }], status: 'In Production' }));
+  });
+  const find = (kind: 'tv' | 'movie', unreleased: boolean, results: object[]) =>
+    findTmdbTitle('t', { titles: ['Example Warriors'], kind, unreleased }, site(results) as unknown as typeof fetch);
+  it('matches a new series only to the one that has not aired, never to the old show it remakes', async () => {
+    const old = { ...result(1, 'Example Warriors'), first_air_date: '1998-04-01' };
+    const remake = { ...result(2, 'Example Warriors'), first_air_date: '' };
+    expect((await find('tv', true, [old, remake]))?.anime[0]?.id).toBe('tmdb-tv-2');
+    expect(await find('tv', true, [old])).toBeNull();
+    expect(await find('tv', true, [remake, { ...remake, id: 3 }])).toBeNull(); // ambiguous
+    expect((await find('tv', false, [old]))?.anime[0]?.id).toBe('tmdb-tv-1'); // a sequel belongs to the show that aired
+  });
+  it('finds an undated film among films', async () => {
+    const film = { id: 9, title: 'Example Warriors', original_title: 'x', original_language: 'ja', genre_ids: [16], release_date: '' };
+    expect((await find('movie', true, [film]))?.anime[0]?.id).toBe('tmdb-movie-9');
+  });
+  it('searches again by the Japanese title when the first finds nothing', async () => {
+    const queries: string[] = [];
+    const fetchImpl = vi.fn(async (url: string) => { queries.push(new URL(url).searchParams.get('query')!); return new Response(JSON.stringify({ results: [] })); });
+    expect(await findTmdbTitle('t', { titles: ['Reigai Senshi', '例外戦士'], kind: 'tv', unreleased: true }, fetchImpl as unknown as typeof fetch)).toBeNull();
+    expect(queries).toEqual(['Reigai Senshi', '例外戦士']);
+  });
+});
+
+describe('facts used to rank and group', () => {
+  it('marks manhwa adaptations by TMDB’s own keyword, not by the webcomic one Japanese web comics share', () => {
+    const tagged = (name: string) => mapTv(tv({ keywords: { results: [{ name }] } }), NOW)!.anime.manhwa;
+    expect(tagged('based on manhwa')).toBe(true);
+    expect(tagged('based on webcomic or webtoon')).toBeUndefined();
+  });
+  it('marks a series that has started', () => {
+    expect(mapTv(tv(), NOW)!.anime.aired).toBe(true);
+    expect(mapTv(tv({ first_air_date: '2027-01-05' }), NOW)!.anime.aired).toBeUndefined();
+    expect(mapTv(tv({ first_air_date: undefined }), NOW)!.anime.aired).toBeUndefined();
   });
 });
 

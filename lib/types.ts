@@ -32,6 +32,9 @@ export interface Anime {
   posterPath?: string; // TMDB image file path, e.g. "/abc.jpg"; see lib/poster.ts
   overview?: string; // short synopsis from the source, at most ~300 characters
   popularity?: number; // TMDB's own popularity score (a relative trend signal, not a count of people)
+  anticipation?: number; // how widely fans list its unreleased title on MAL and AniList (lib/anticipation.ts); only orders titles, never shown
+  manhwa?: true; // adapted from a Korean comic, per TMDB's "based on manhwa" keyword or AniList's link to the source comic
+  aired?: true; // a series TMDB says has already started, so it is not the new series of the same name
   relations?: Array<{ animeId: string; type: 'SEQUEL' | 'PREQUEL' | 'ADAPTATION' | 'OTHER' }>;
 }
 

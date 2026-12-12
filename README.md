@@ -29,7 +29,7 @@ Nextsaga enforces a strict provenance and licensing gate documented in [`docs/DA
 | Source | Role | Notes |
 |---|---|---|
 | **TMDB** (`TMDB_TOKEN`) | Catalog, upcoming feed, search, trending (`This week` / `All time`), backdrops, cast/crew, YouTube trailer keys, hotlinked `image.tmdb.org` artwork | Non-commercial use only; attribution required. Without `TMDB_TOKEN`, the app falls back to clearly labelled fictional fixtures (`lib/seed.ts`). |
-| **MyAnimeList API v2** (`MAL_CLIENT_ID`) | Expected weekly Japan broadcast slots and announced `"Season N"` TV sequels (`/anime/ranking?ranking_type=upcoming`) | Optional. Matched to TMDB titles; no MAL images are used. |
+| **MyAnimeList API v2** (`MAL_CLIENT_ID`) | Expected weekly Japan broadcast slots and announced TV seasons, new series and films, with the list counts that rank them (`/anime/ranking?ranking_type=upcoming`) | Optional. Matched to TMDB titles; no MAL images are used. |
 | **AniList GraphQL** (`lib/anilist.ts`) | Title-page characters (hotlinked `s4.anilist.co` pictures) and season/sequel structure | Cached 6 hours; never called during builds; rate-limited to respect AniList's degraded 30 req/min limit. |
 
 ---

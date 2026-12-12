@@ -173,6 +173,7 @@ test.describe('with a fixed timezone', () => {
     await at(page, MONDAY);
     await page.goto('/');
     await expect(page.getByRole('heading', { name: 'For you', exact: true })).toHaveCount(0); // nobody to personalise for yet
+    await expect(page.getByRole('heading', { name: 'From manhwa' })).toHaveCount(0); // none in the sample: no empty row
     await page.addInitScript(() => localStorage.setItem('nextwatch:follows', JSON.stringify(['a-lantern', 'a-starfall'])));
     await page.reload();
     const mine = page.getByRole('region', { name: 'For you', exact: true });

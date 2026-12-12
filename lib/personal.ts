@@ -3,7 +3,7 @@ import { tagsOf } from './genres';
 import type { Lists } from './lists';
 import { mentions, type NewsItem } from './news';
 import { withFollowTitles } from './follows';
-import type { Highlight } from './showcase';
+import { byAnticipation, type Highlight } from './showcase';
 import type { Seed } from './types';
 import { span, titleOf, upcomingFor, type UniverseItem } from './universe';
 
@@ -58,7 +58,7 @@ export function suggest(items: Highlight[], tastes: Taste[], skip: Set<string>, 
       return { t, shared, score: shared.reduce((n, x) => n + weight(x), 0) };
     }).filter((m) => m.shared.length >= 2).sort((a, b) => b.score - a.score)[0];
     return best ? [{ item, because: best.t.title, shared: best.shared.slice(0, 3), score: best.score }] : [];
-  }).sort((a, b) => b.score - a.score || (b.item.anime.popularity ?? 0) - (a.item.anime.popularity ?? 0))
+  }).sort((a, b) => b.score - a.score || byAnticipation(a.item, b.item))
     .filter((p) => { const n = used.get(p.because) ?? 0; used.set(p.because, n + 1); return n < PER_TASTE; })
     .slice(0, limit).map(({ item, because, shared }) => ({ item, because, shared }));
 }

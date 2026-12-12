@@ -62,6 +62,14 @@ export async function fetchMalShows(clientId: string, now = new Date().toISOStri
 // Exact comparison after folding case, width and punctuation; no fuzzy matching, so a wrong show is never paired.
 export const fold = (s: string) => s.normalize('NFKC').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
 
+const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V'];
+/** Film titles, adding "Example 2" for "Example II" and "Example Part 2": sites number the same film differently. */
+export const filmTitles = (titles: string[]): string[] => titles.flatMap((t) => {
+  const m = /^(.+?)\s+(?:part\s+)?(II|III|IV|V|\d)$/i.exec(t.normalize('NFKC').trim());
+  const n = m && (ROMAN.indexOf(m[2]!.toUpperCase()) > 0 ? ROMAN.indexOf(m[2]!.toUpperCase()) : Number(m[2]));
+  return n ? [`${m[1]} ${n}`, t] : [t];
+});
+
 /** The single MAL show sharing a title with these titles, or null when there is none or more than one. */
 export function matchShow(titles: string[], shows: MalShow[]): MalShow | null {
   const wanted = new Set(titles.map(fold).filter(Boolean));
@@ -120,17 +128,21 @@ export function withBroadcastTimes(seed: Seed, shows: MalShow[], now = new Date(
   return { ...seed, events, evidence: [...seed.evidence, ...evidence] };
 }
 
-// ---- Announced sequels ("… Season 2") from MAL's upcoming list, with only the date precision MAL gives.
+// ---- Announced sequels ("… Season 2"), new series and films from MAL's upcoming list, with only the date precision MAL gives.
 
 export interface MalUpcoming {
   id: number;
   titles: string[]; // the series' own titles, English first, with the "Season N" suffix removed
-  season: number;
+  format: 'TV' | 'MOVIE';
+  season: number; // 1 for a new series or a film, 0 for a later season or part that is not simply numbered (its count still ranks)
+  fans?: number; // how many MAL users list it; only used to rank (lib/anticipation.ts)
   window: ReleaseWindow;
   listed: string; // how MAL states the start, for the evidence note
 }
 
 const SEQUEL = /\s*(?:season\s*(\d{1,2})|(\d{1,2})(?:st|nd|rd|th)\s+season)\s*$/i;
+// A season or part number anywhere in a title: not a new series, even when SEQUEL cannot tell which season it is.
+const LATER = /(?:season|part|cour)\s*(?:[2-9]|\d\d)|(?:[2-9]|\d\d)(?:nd|rd|th)\s+season|final\s+season|第\s*[2-9]\s*(?:期|クール)/i;
 const SEASON_END: Record<Season, string> = { WINTER: '03-31', SPRING: '06-30', SUMMER: '09-30', FALL: '12-31' };
 
 function malWindow(date: unknown, season: unknown): { window: ReleaseWindow; listed: string } | null {
@@ -162,14 +174,16 @@ function lastDay(w: ReleaseWindow): string | null {
   }
 }
 
-/** One entry of MAL's upcoming list -> an announced TV sequel, or null for anything else or anything already past. */
+/** One entry of MAL's upcoming list -> an announced TV series or film, or null for anything else or anything already past. */
 export function parseMalUpcoming(node: unknown, now = new Date().toISOString()): MalUpcoming | null {
   if (!record(node) || !Number.isSafeInteger(node.id) || (node.id as number) <= 0 || !text(node.title)) return null;
-  if (node.media_type !== 'tv' || node.status !== 'not_yet_aired') return null;
+  const format = node.media_type === 'tv' ? 'TV' : node.media_type === 'movie' ? 'MOVIE' : null;
+  if (!format || node.status !== 'not_yet_aired') return null;
   const alt = record(node.alternative_titles) ? node.alternative_titles : {};
   let season = 0;
+  const all = [alt.en, node.title, alt.ja].filter(text); // English first: the TMDB lookup searches with it
   const titles: string[] = [];
-  for (const t of [alt.en, node.title, alt.ja].filter(text)) { // English first: the TMDB lookup searches with it
+  for (const t of format === 'TV' ? all : []) {
     const m = SEQUEL.exec(t);
     if (!m || m.index === 0) continue;
     const n = Number(m[1] ?? m[2]);
@@ -178,35 +192,38 @@ export function parseMalUpcoming(node: unknown, now = new Date().toISOString()):
     titles.push(t.slice(0, m.index));
   }
   const start = malWindow(node.start_date, node.start_season);
-  if (season < 2 || !start) return null;
+  if (!start) return null;
   const end = lastDay(start.window);
   if (end && end < now.slice(0, 10)) return null; // MAL has not caught up: the date has passed
-  return { id: node.id as number, titles, season, ...start };
+  const fans = Number.isSafeInteger(node.num_list_users) && (node.num_list_users as number) > 0 ? node.num_list_users as number : undefined;
+  return { id: node.id as number, titles: season > 1 ? titles : format === 'MOVIE' ? filmTitles(all) : all, format, season: season > 1 ? season : format === 'TV' && all.some((t) => LATER.test(t)) ? 0 : 1, ...(fans && { fans }), ...start };
 }
 
 /** MAL's upcoming list, most popular first: one request per refresh. */
 export async function fetchMalUpcoming(clientId: string, now = new Date().toISOString(), fetchImpl: typeof fetch = fetch): Promise<MalUpcoming[]> {
   const page = await getJson<unknown>('MAL /anime/ranking upcoming',
-    `${API}/anime/ranking?ranking_type=upcoming&limit=500&nsfw=false&fields=alternative_titles,start_date,start_season,status,media_type`,
+    `${API}/anime/ranking?ranking_type=upcoming&limit=500&nsfw=false&fields=alternative_titles,start_date,start_season,status,media_type,num_list_users`,
     { 'X-MAL-CLIENT-ID': clientId }, fetchImpl);
   const found = new Map<number, MalUpcoming>();
   for (const item of record(page) && Array.isArray(page.data) ? page.data : []) {
-    const sequel = parseMalUpcoming(record(item) ? item.node : null, now);
-    if (sequel && !found.has(sequel.id)) found.set(sequel.id, sequel);
+    const u = parseMalUpcoming(record(item) ? item.node : null, now);
+    if (u && !found.has(u.id)) found.set(u.id, u);
   }
   return [...found.values()];
 }
 
-/** The announced sequel MAL lists for these titles (the earliest season when several are), or null. */
+/** The announced season MAL lists for these titles (the earliest when several are), or null; null too when two entries claim it. */
 export function matchUpcoming(titles: string[], upcoming: MalUpcoming[]): MalUpcoming | null {
   const wanted = new Set(titles.map(fold).filter(Boolean));
   const hits = upcoming.filter((u) => u.titles.some((t) => wanted.has(fold(t))));
-  return hits.reduce<MalUpcoming | null>((best, u) => (!best || u.season < best.season ? u : best), null);
+  const first = hits.filter((u) => u.season === Math.min(...hits.map((h) => h.season)));
+  return first.length === 1 ? first[0]! : null;
 }
 
 /**
- * Adds "Season N" announcements from MAL to TV titles that TMDB has no date for. TMDB's own date for that season
- * (or a later one) always wins; a dateless TMDB "announced" entry is replaced by MAL's more specific one.
+ * Adds "Season N" and new-series announcements from MAL to TV titles that TMDB has no date for. TMDB's own date for that
+ * season (or a later one) always wins; a dateless TMDB "announced" entry is replaced by MAL's more specific one. A new
+ * series is only ever a title that has not aired: a remake must not land on the old show of the same name.
  */
 export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = new Date().toISOString()): Seed {
   const added: ReleaseEvent[] = [];
@@ -214,16 +231,17 @@ export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = n
   const replaced = new Set<string>();
   for (const anime of seed.anime) {
     if (anime.format === 'MOVIE') continue;
-    const sequel = matchUpcoming(Object.values(anime.titles), upcoming);
+    const sequel = matchUpcoming(Object.values(anime.titles), upcoming.filter((u) => u.format === 'TV' && (u.season > 1 || (u.season === 1 && !anime.aired))));
     if (!sequel) continue;
     const own = seed.events.filter((e) => e.animeId === anime.id);
     if (own.some((e) => (e.season ?? 0) >= sequel.season)) continue;
+    if (sequel.season === 1 && own.some((e) => e.window.precision !== 'TBA' || sequel.window.precision === 'TBA')) continue; // nothing to add
     own.filter((e) => e.window.precision === 'TBA' && e.season === undefined).forEach((e) => replaced.add(e.id));
     const evidenceId = `ev-mal-upcoming-${sequel.id}`;
     if (!evidence.some((x) => x.id === evidenceId) && !seed.evidence.some((x) => x.id === evidenceId)) {
       evidence.push({
         id: evidenceId, sourceName: 'MyAnimeList', url: `https://myanimelist.net/anime/${sequel.id}`,
-        claim: `Season ${sequel.season} listed as not yet aired, starting ${sequel.listed}`, observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
+        claim: `${sequel.season > 1 ? `Season ${sequel.season} listed` : 'Listed'} as not yet aired, starting ${sequel.listed}`, observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
       });
     }
     added.push({
