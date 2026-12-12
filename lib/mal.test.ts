@@ -193,6 +193,18 @@ describe('withUpcomingSeasons', () => {
     const [event] = withUpcomingSeasons(korean, [parseMalUpcoming(sequel({ start_date: '2027-01-10' }), NOW)!], NOW).events;
     expect(event).toMatchObject({ region: 'KR', window: { localDate: '2027-01-10', timezone: 'Asia/Seoul' } });
   });
+  it('turns TMDB’s running episode number into the season premiere on the day MAL starts the season', () => {
+    const upcoming2 = [parseMalUpcoming(sequel({ start_date: '2027-01-10' }), NOW)!];
+    const weekly = (window: object): Seed => ({ ...base, events: [{ ...base.events[0]!, id: 'tmdb-tv-1-s1e25', season: 1, episode: 25, status: 'SCHEDULED', window: window as never }] });
+    const day = weekly({ precision: 'DAY', localDate: '2027-01-10', timezone: 'Asia/Tokyo' });
+    const out = withUpcomingSeasons(day, upcoming2, NOW);
+    expect(out.events).toEqual([{ ...day.events[0], season: 2, episode: 1, evidenceIds: ['ev-tmdb-tv-1', 'ev-mal-upcoming-77'] }]); // one release, TMDB's date
+    expect(seedProblems(out)).toEqual([]);
+    const lateNight = weekly({ precision: 'EXACT', instantUtc: '2027-01-10T16:00:00Z', timezone: 'Asia/Tokyo' }); // 01:00 on the 11th in Japan
+    expect(withUpcomingSeasons(lateNight, upcoming2, NOW).events).toEqual([expect.objectContaining({ id: 'tmdb-tv-1-s1e25', season: 2, episode: 1 })]);
+    const other = withUpcomingSeasons(weekly({ precision: 'DAY', localDate: '2027-01-03', timezone: 'Asia/Tokyo' }), upcoming2, NOW).events;
+    expect(other.map((e) => [e.id, e.episode])).toEqual([['tmdb-tv-1-s1e25', 25], ['tmdb-tv-1-s2-mal', 1]]); // a week earlier: still weekly
+  });
   it('ignores films and unmatched titles', () => {
     const film: Seed = { ...base, anime: [{ ...base.anime[0]!, format: 'MOVIE' }] };
     expect(withUpcomingSeasons(film, upcoming, NOW)).toBe(film);

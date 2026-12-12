@@ -1,5 +1,5 @@
 import { getJson } from './http';
-import { HOME_ZONE, homeOf } from './home';
+import { asOpener, HOME_ZONE, homeOf, seasonOpener } from './home';
 import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 
 // MyAnimeList supplies each show's weekly broadcast slot in Japan and the announced dates of upcoming sequels; never
@@ -223,13 +223,15 @@ export function matchUpcoming(titles: string[], upcoming: MalUpcoming[]): MalUpc
 
 /**
  * Adds "Season N" and new-series announcements from MAL to TV titles that TMDB has no date for. TMDB's own date for that
- * season (or a later one) always wins; a dateless TMDB "announced" entry is replaced by MAL's more specific one. A new
+ * season (or a later one) always wins; a dateless TMDB "announced" entry is replaced by MAL's more specific one, and a
+ * TMDB episode on the day the season starts becomes its premiere (seasonOpener). A new
  * series is only ever a title that has not aired: a remake must not land on the old show of the same name.
  */
 export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = new Date().toISOString()): Seed {
   const added: ReleaseEvent[] = [];
   const evidence: SourceEvidence[] = [];
   const replaced = new Set<string>();
+  const openers = new Map<string, ReleaseEvent>();
   for (const anime of seed.anime) {
     if (anime.format === 'MOVIE') continue;
     const sequel = matchUpcoming(Object.values(anime.titles), upcoming.filter((u) => u.format === 'TV' && (u.season > 1 || (u.season === 1 && !anime.aired))));
@@ -245,11 +247,16 @@ export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = n
         claim: `${sequel.season > 1 ? `Season ${sequel.season} listed` : 'Listed'} as not yet aired, starting ${sequel.listed}`, observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
       });
     }
+    const opener = sequel.season > 1 && seasonOpener(own, sequel.window, homeOf(anime));
+    if (opener) {
+      openers.set(opener.id, asOpener(opener, { season: sequel.season }, evidenceId));
+      continue;
+    }
     added.push({
       id: `${anime.id}-s${sequel.season}-mal`, animeId: anime.id, kind: 'TV_BROADCAST', region: homeOf(anime), season: sequel.season, episode: 1,
       window: sequel.window.precision === 'DAY' ? { ...sequel.window, timezone: HOME_ZONE[homeOf(anime)] } : sequel.window, status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
     });
   }
-  if (added.length === 0) return seed;
-  return { ...seed, events: [...seed.events.filter((e) => !replaced.has(e.id)), ...added], evidence: [...seed.evidence, ...evidence] };
+  if (added.length === 0 && openers.size === 0) return seed;
+  return { ...seed, events: [...seed.events.filter((e) => !replaced.has(e.id)).map((e) => openers.get(e.id) ?? e), ...added], evidence: [...seed.evidence, ...evidence] };
 }

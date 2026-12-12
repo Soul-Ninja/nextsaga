@@ -1,5 +1,5 @@
 import { filmTitles, fold } from './mal';
-import { firstShown, HOME_ZONE, homeOf } from './home';
+import { asOpener, firstShown, HOME_ZONE, homeOf, seasonOpener } from './home';
 import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 import { span } from './universe';
 
@@ -283,7 +283,8 @@ const lastDay = (d: PartialDate) => d.day ? earliestDay(d) : `${d.year}-${String
 /**
  * Adds the seasons AniList lists as not yet released to this title's releases, at AniList's own precision. A season
  * TMDB or MyAnimeList already announces is left to them: one with that season number or later, or, for a season
- * known only by name, any other new-season premiere. A dateless TMDB "announced" entry is replaced.
+ * known only by name, any other new-season premiere. A dateless TMDB "announced" entry is replaced, and a TMDB episode on
+ * the day the season starts becomes its premiere (seasonOpener).
  */
 export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSeason[], now = new Date().toISOString()): Seed {
   const home = homeOf(seed.anime.find((a) => a.id === animeId));
@@ -293,26 +294,33 @@ export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSe
   const latest = own.map((e) => span(e.window)?.[0]).filter((d): d is string => !!d).sort().at(-1);
   const added: ReleaseEvent[] = [];
   const evidence: SourceEvidence[] = [];
+  const openers = new Map<string, ReleaseEvent>();
   for (const s of seasons) {
     if (s.status !== 'NOT_YET_RELEASED' || (s.start && lastDay(s.start) < now.slice(0, 10))) continue;
     const n = seasonNumberOf(s.name);
     if (n !== undefined ? own.some((e) => (e.season ?? 0) >= n) : premieres.length > 0) continue;
-    if (s.start && latest && latest.slice(0, 10) >= earliestDay(s.start)) continue;
+    const window = windowOf(s.start, s.quarter, home);
+    const season = n !== undefined ? { season: n } : { seasonName: s.name };
+    const opener = n !== 1 && seasonOpener(own.filter((e) => !openers.has(e.id)), window, home);
+    if (!opener && s.start && latest && latest.slice(0, 10) >= earliestDay(s.start)) continue;
     const evidenceId = `ev-anilist-${s.anilistId}`;
     evidence.push({
       id: evidenceId, sourceName: 'AniList', url: `https://anilist.co/anime/${s.anilistId}`,
       claim: `${s.name} listed as not yet released${s.start ? `, starting ${partialLabel(s.start)}` : ''}`,
       observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
     });
+    if (opener) {
+      openers.set(opener.id, asOpener(opener, season, evidenceId));
+      continue;
+    }
     added.push({
       id: `${animeId}-al-${s.anilistId}`, animeId, kind: 'TV_BROADCAST', region: home, episode: 1,
-      ...(n !== undefined ? { season: n } : { seasonName: s.name }),
-      window: windowOf(s.start, s.quarter, home), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+      ...season, window, status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
     });
   }
-  if (added.length === 0) return seed;
+  if (added.length === 0 && openers.size === 0) return seed;
   const dateless = (e: ReleaseEvent) => e.animeId === animeId && e.window.precision === 'TBA' && e.season === undefined && !e.id.includes('-al-');
-  return { ...seed, events: [...seed.events.filter((e) => !dateless(e)), ...added], evidence: [...seed.evidence, ...evidence] };
+  return { ...seed, events: [...seed.events.filter((e) => !dateless(e)).map((e) => openers.get(e.id) ?? e), ...added], evidence: [...seed.evidence, ...evidence] };
 }
 
 // ---- AniList's upcoming list: announced sequels and new series for Horizon and the home page (owner-approved 2026-12-08, 2026-12-12).

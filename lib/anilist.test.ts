@@ -284,12 +284,17 @@ describe('upcoming sequels', () => {
 
 describe('announced-season fixes', () => {
   const NOW = '2026-12-08T00:00:00Z';
-  it('skips a named season TMDB already lists releases for from its start on', () => {
+  it('turns the TMDB episode on a season’s first day into its premiere, and adds a later season beside the weekly episode', () => {
     const seed: Seed = { fictional: false, anime: [{ id: 'tmdb-tv-1', slug: 'tmdb-tv-1', titles: { en: 'Example' }, format: 'TV' }], evidence: [], events: [
       { id: 'tmdb-tv-1-s1e25', animeId: 'tmdb-tv-1', kind: 'TV_BROADCAST', episode: 25, window: { precision: 'DAY', localDate: '2027-01-10', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED', evidenceIds: [], updatedAt: NOW },
     ] };
     const arc: AniSeason = { anilistId: 9, name: 'Final Exam Arc', status: 'NOT_YET_RELEASED', start: { year: 2027, month: 1, day: 10 } };
-    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [arc], NOW)).toBe(seed);
+    const out = withAnnouncedSeasons(seed, 'tmdb-tv-1', [arc], NOW);
+    expect(out.events).toEqual([{ ...seed.events[0], season: undefined, seasonName: 'Final Exam Arc', episode: 1, evidenceIds: ['ev-anilist-9'] }]);
+    expect(withAnnouncedSeasons(out, 'tmdb-tv-1', [arc], NOW)).toBe(out); // a title page applies it again: no change
+    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [{ ...arc, start: { year: 2027, month: 1, day: 3 } }], NOW)).toBe(seed); // a week off: an ordinary episode
+    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [{ ...arc, start: { year: 2027, month: 1 } }], NOW)).toBe(seed); // only a month: not enough to say
+    expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [{ ...arc, status: 'RELEASING' }], NOW)).toBe(seed);
     expect(withAnnouncedSeasons(seed, 'tmdb-tv-1', [{ ...arc, start: { year: 2027, month: 10 } }], NOW).events).toHaveLength(2); // later: added
   });
   it('names a sequel from English or romaji, never the Japanese title', () => {

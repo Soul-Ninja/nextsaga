@@ -124,7 +124,7 @@ const liveSeed = unstable_cache(
     return withHistory(full, await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v13'], // v13: Korean and Chinese manhwa adaptations; v12: AniList's top 200; v11: new series and films, how awaited each title is, manhwa adaptations
+  ['live-seed-v14'], // v14: new seasons TMDB counts as later episodes; v13: Korean and Chinese manhwa adaptations; v12: AniList's top 200; v11: new series and films, how awaited each title is, manhwa adaptations
   { revalidate: 6 * 3600 },
 );
 
