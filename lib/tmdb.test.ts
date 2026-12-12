@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { dropInvalid, fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity, assertComplete } from './tmdb';
+import { dropInvalid, isAnime, fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, mapMovie, mapTv, searchTmdb, tmdbGet, tmdbIdentity, assertComplete } from './tmdb';
 import { seedProblems } from './validate';
 import { posterUrl } from './poster';
 
@@ -234,7 +234,7 @@ describe('fetchTmdbSeed', () => {
     const requested: string[] = [];
     const fetchImpl = vi.fn(async (url: string) => {
       const u = new URL(url);
-      requested.push(u.pathname + '?page=' + u.searchParams.get('page'));
+      if (!u.searchParams.has('with_keywords')) requested.push(u.pathname + '?page=' + u.searchParams.get('page'));
       if (u.pathname === '/3/discover/tv' && u.searchParams.has('air_date.gte')) {
         const page = Number(u.searchParams.get('page'));
         return new Response(JSON.stringify({ total_pages: 4, results: [{ id: 200 + page }] }));
@@ -329,11 +329,63 @@ describe('findTmdbTitle', () => {
   });
 });
 
+describe('Korean and Chinese manhwa adaptations', () => {
+  const korean = (over: object = {}) => ({
+    ...tv({ original_name: '예시', original_language: 'ko', origin_country: ['KR'], networks: [{ name: 'Tokyo Net', origin_country: 'JP' }, { name: 'Seoul Net', origin_country: 'KR' }] }),
+    genres: [{ id: 16, name: 'Animation' }], keywords: { results: [{ name: 'based on manhwa' }] }, ...over,
+  });
+  const serve = (record: object) => (async () => new Response(JSON.stringify(record))) as unknown as typeof fetch;
+  it('accepts one only with TMDB’s manhwa tag and a country, never by language alone', () => {
+    expect(isAnime(korean())).toBe(true);
+    expect(isAnime(korean({ original_language: 'zh', origin_country: ['CN'] }))).toBe(true);
+    expect(isAnime(korean({ keywords: { results: [{ name: 'based on webcomic or webtoon' }] } }))).toBe(false);
+    expect(isAnime(korean({ keywords: undefined }))).toBe(false); // a list row
+    expect(isAnime(korean({ origin_country: [] }))).toBe(false);
+    expect(isAnime(korean({ genres: [{ id: 18, name: 'Drama' }] }))).toBe(false); // live action
+    expect(isAnime(korean({ adult: true }))).toBe(false);
+    expect(isAnime(korean({ original_language: 'en', origin_country: ['US'] }))).toBe(false);
+  });
+  it('gives its releases its own country, date zone and channel, never Japan’s', async () => {
+    const seed = (await fetchTmdbTitle('t', 'tmdb-tv-101', NOW, serve(korean())))!;
+    expect(seed.anime[0]).toMatchObject({ country: 'KR', manhwa: true, titles: { en: 'Example Series', ko: '예시' } });
+    expect(seed.events[0]).toMatchObject({ region: 'KR', platform: 'Seoul Net', window: { precision: 'DAY', timezone: 'Asia/Seoul' } });
+    expect(seedProblems(seed)).toEqual([]);
+    expect((await fetchTmdbTitle('t', 'tmdb-tv-101', NOW, serve(korean({ original_language: 'ja', origin_country: ['JP'] }))))!.events[0]).toMatchObject({ region: 'JP', platform: 'Tokyo Net', window: { timezone: 'Asia/Tokyo' } });
+  });
+  it('shows a Korean search hit only when its own record proves it', async () => {
+    const hit = (id: number, name: string) => ({ id, name, original_name: name, original_language: 'ko', genre_ids: [16] });
+    const fetchImpl = vi.fn(async (url: string) => {
+      const path = new URL(url).pathname;
+      if (path === '/3/search/tv') return new Response(JSON.stringify({ results: [hit(101, 'Proven'), hit(102, 'Not a manhwa')], total_pages: 1 }));
+      if (path === '/3/search/movie') return new Response(JSON.stringify({ results: [], total_pages: 1 }));
+      return new Response(JSON.stringify(path.endsWith('/101') ? korean() : korean({ id: 102, keywords: { results: [] } })));
+    });
+    const result = await searchTmdb('t', 'x', 1, fetchImpl as unknown as typeof fetch);
+    expect(result.seed.anime.map((a) => a.id)).toEqual(['tmdb-tv-101']);
+    expect(result.incomplete).toBe(false); // ruled out, not failed
+  });
+  it('adds tagged titles to the schedule only when something is ahead', async () => {
+    const fetchImpl = vi.fn(async (url: string) => {
+      const u = new URL(url);
+      if (u.pathname.startsWith('/3/discover/')) return new Response(JSON.stringify({ total_pages: 1, results: u.pathname.endsWith('/tv') && u.searchParams.has('with_keywords') ? [{ id: 1 }, { id: 2 }] : [] }));
+      return new Response(JSON.stringify(korean(u.pathname.endsWith('/1') ? { id: 1, first_air_date: '', next_episode_to_air: null, status: 'Planned' } : { id: 2, next_episode_to_air: null, status: 'Returning Series' })));
+    });
+    const seed = await fetchTmdbSeed('t', NOW, fetchImpl as unknown as typeof fetch);
+    expect(seed.events).toEqual([expect.objectContaining({ animeId: 'tmdb-tv-1', region: 'KR', window: { precision: 'TBA' } })]);
+    expect(seed.anime).toHaveLength(1);
+  });
+});
+
 describe('facts used to rank and group', () => {
   it('marks manhwa adaptations by TMDB’s own keyword, not by the webcomic one Japanese web comics share', () => {
     const tagged = (name: string) => mapTv(tv({ keywords: { results: [{ name }] } }), NOW)!.anime.manhwa;
     expect(tagged('based on manhwa')).toBe(true);
     expect(tagged('based on webcomic or webtoon')).toBeUndefined();
+  });
+  it('does not announce a series that has already aired, even if TMDB still says In Production', () => {
+    const status = { status: 'In Production', next_episode_to_air: null };
+    expect(mapTv(tv(status), NOW)!.events).toEqual([]);
+    expect(mapTv(tv({ ...status, first_air_date: undefined }), NOW)!.events).toHaveLength(1);
   });
   it('marks a series that has started', () => {
     expect(mapTv(tv(), NOW)!.anime.aired).toBe(true);

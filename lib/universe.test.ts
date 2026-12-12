@@ -91,6 +91,7 @@ describe('seasonFacts', () => {
   it('says how many episodes and when the season started or starts on Japan TV, without shifting the date', () => {
     expect(seasonFacts({ episodeCount: 12, airDate: '2024-07-02' }, '2026-12-07T23:00:00Z')).toBe('12 episodes · Japan TV from Jul 2, 2024');
     expect(seasonFacts({ episodeCount: 1, airDate: '2027-04-05' }, '2026-12-07T23:00:00Z')).toBe('1 episode · Starts on Japan TV Apr 5, 2027');
+    expect(seasonFacts({ episodeCount: 8, airDate: '2022-12-08' }, '2026-12-07T23:00:00Z', 'KR')).toBe('8 episodes · From Dec 8, 2022'); // not a Japanese broadcast
     expect(seasonFacts({ episodeCount: 0 }, '2026-12-07T23:00:00Z')).toBe('');
   });
 });

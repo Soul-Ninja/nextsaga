@@ -1,3 +1,4 @@
+import { HOME_ZONE } from './home';
 import type { ReleaseEvent } from './types';
 import { span } from './universe';
 
@@ -59,14 +60,14 @@ export function countdownTarget(event: ReleaseEvent): CountdownTarget | null {
 /**
  * An approximate countdown for a window with no single day (owner decision 2026-12-12): it runs to the first moment of
  * the announced month, season or year (start of July 2027, Spring = April, a year = January 1), in Japan time for a
- * Japan release and otherwise in the viewer's zone. WINDOW_START marks it so every display says it is approximate and
+ * Japan release (Korea's or China's for theirs) and otherwise in the viewer's zone. WINDOW_START marks it so every display says it is approximate and
  * never presents that moment as the release date. Null for TBA and for windows countdownTarget already handles.
  */
 export function approxTarget(event: ReleaseEvent, viewerZone: string): CountdownTarget | null {
   const w = event.window;
   if (w.precision !== 'MONTH' && w.precision !== 'SEASON' && w.precision !== 'YEAR') return null;
   const [start, end] = span(w)!;
-  const zone = event.region === 'JP' ? 'Asia/Tokyo' : viewerZone;
+  const zone = (event.region && HOME_ZONE[event.region]) || viewerZone;
   return { startUtc: zonedDayStart(start, zone), endUtc: zonedDayStart(end, zone), time: 'WINDOW_START', timezone: zone, precision: w.precision };
 }
 

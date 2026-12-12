@@ -1,4 +1,5 @@
 import { getJson } from './http';
+import { HOME_ZONE, homeOf } from './home';
 import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 
 // MyAnimeList supplies each show's weekly broadcast slot in Japan and the announced dates of upcoming sequels; never
@@ -245,8 +246,8 @@ export function withUpcomingSeasons(seed: Seed, upcoming: MalUpcoming[], now = n
       });
     }
     added.push({
-      id: `${anime.id}-s${sequel.season}-mal`, animeId: anime.id, kind: 'TV_BROADCAST', region: 'JP', season: sequel.season, episode: 1,
-      window: sequel.window, status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+      id: `${anime.id}-s${sequel.season}-mal`, animeId: anime.id, kind: 'TV_BROADCAST', region: homeOf(anime), season: sequel.season, episode: 1,
+      window: sequel.window.precision === 'DAY' ? { ...sequel.window, timezone: HOME_ZONE[homeOf(anime)] } : sequel.window, status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
     });
   }
   if (added.length === 0) return seed;

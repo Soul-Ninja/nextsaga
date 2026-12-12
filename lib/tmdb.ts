@@ -4,6 +4,7 @@ import { seedProblems } from './validate';
 import { isPosterPath } from './poster';
 import { animeTags } from './genres';
 import { fold } from './mal';
+import { HOME_ZONE, homeOf } from './home';
 
 // TMDB is a general film/TV database: episode dates come without times, so events are DAY precision at best.
 const API = 'https://api.themoviedb.org/3';
@@ -11,11 +12,12 @@ const ANIMATION = 16;
 // shortcut: theatrical dates are kept for these countries only (Japan first, then likely audiences); widen when real users ask.
 export const MOVIE_REGIONS = ['JP', 'IN', 'US'];
 // A cinema date is that country's calendar day; the US spans several zones, so its dates keep none (read as UTC).
-const REGION_ZONE: Record<string, string> = { JP: 'Asia/Tokyo', IN: 'Asia/Kolkata' };
+const REGION_ZONE: Record<string, string> = { ...HOME_ZONE, IN: 'Asia/Kolkata' };
+const MANHWA = { id: 323477, name: 'based on manhwa' }; // TMDB's keyword
 
 // ---- Response shapes (only the fields we read). Everything is checked at runtime: TMDB is an external source.
 // poster_path, overview and genres are unchecked here: details() validates them.
-interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown; popularity?: unknown; keywords?: unknown }
+interface Details { poster_path?: unknown; overview?: unknown; genres?: unknown; popularity?: unknown; keywords?: unknown; original_language?: unknown; origin_country?: unknown }
 interface TvSummary extends Details { id: number; name: string; original_name: string; first_air_date?: string }
 interface TvDetails extends TvSummary {
   status?: string;
@@ -35,9 +37,24 @@ const airedBy = (date: unknown, today: string) => isDate(date) && date < today &
 const record = (value: unknown): value is Record<string, unknown> => value !== null && typeof value === 'object' && !Array.isArray(value);
 const positiveId = (id: unknown): id is number => Number.isSafeInteger(id) && (id as number) > 0;
 
-// Japanese-language animation is the same scope as the discovery feed, not an exhaustive definition of anime.
+const FOREIGN = ['ko', 'zh'];
+/** The country of a Korean- or Chinese-language title, from TMDB; undefined for a Japanese one or when TMDB gives none. */
+const foreignHome = (v: { original_language?: unknown; origin_country?: unknown }): string | undefined => {
+  const first: unknown = FOREIGN.includes(v.original_language as string) && Array.isArray(v.origin_country) ? v.origin_country[0] : undefined;
+  return typeof first === 'string' && /^[A-Z]{2}$/.test(first) ? first : undefined;
+};
+
+/**
+ * The site's scope: Japanese-language animation, and (owner decision 2026-12-12) Korean or Chinese animation that TMDB
+ * tags "based on manhwa". TMDB's lists carry no tags, so there a Korean or Chinese title is only a `manhwaCandidate`
+ * until its own record is loaded.
+ */
 export function isAnime(value: unknown): value is Record<string, unknown> {
-  return record(value) && value.adult !== true && value.original_language === 'ja' &&
+  return isAnimation(value) && (value.original_language === 'ja' || (foreignHome(value) !== undefined && keywordNames(value.keywords).includes(MANHWA.name)));
+}
+const manhwaCandidate = (value: unknown): value is Record<string, unknown> => isAnimation(value) && FOREIGN.includes(value.original_language as string);
+function isAnimation(value: unknown): value is Record<string, unknown> {
+  return record(value) && value.adult !== true &&
     (Array.isArray(value.genre_ids) ? value.genre_ids.includes(ANIMATION)
       : Array.isArray(value.genres) && value.genres.some((g: unknown) => record(g) && g.id === ANIMATION));
 }
@@ -55,24 +72,30 @@ export async function searchTmdb(token: string, query: string, page = 1, fetchIm
   const current = Number.isInteger(page) && page >= 1 && page <= 500 ? page : 1;
   const empty: Seed = { fictional: false, anime: [], events: [], evidence: [] };
   if (!q) return { seed: empty, page: current, hasMore: false };
+  const unverified = new Set<string>(); // Korean and Chinese hits: shown only if their own record proves them
   const responses = await Promise.all((['tv', 'movie'] as const).map(async (kind) => {
     const params = new URLSearchParams({ query: q, page: String(current), include_adult: 'false', language: 'en-US' });
     const data = await tmdbGet<unknown>(`/search/${kind}?${params}`, token, fetchImpl);
     if (!record(data) || !Array.isArray(data.results)) throw new Error('Invalid TMDB search response');
     const anime: Anime[] = [];
     for (const item of data.results) {
-      if (!isAnime(item) || !positiveId(item.id)) continue;
+      if (!isAnime(item) && !manhwaCandidate(item)) continue;
+      if ( !positiveId(item.id)) continue;
       const name = kind === 'tv' ? item.name : item.title;
       if (!nonEmpty(name)) continue;
       const original = kind === 'tv' ? item.original_name : item.original_title;
+      if (item.original_language !== 'ja') unverified.add(`tmdb-${kind}-${item.id}`);
       anime.push({ id: `tmdb-${kind}-${item.id}`, slug: `tmdb-${kind}-${item.id}`,
-        titles: titles(name, nonEmpty(original) ? original : name), format: kind === 'tv' ? 'TV' : 'MOVIE',
+        titles: titles(name, nonEmpty(original) ? original : name, item.original_language), format: kind === 'tv' ? 'TV' : 'MOVIE',
         ...(kind === 'tv' && airedBy(item.first_air_date, new Date().toISOString().slice(0, 10))) });
     }
     return { anime, hasMore: typeof data.total_pages === 'number' && current < Math.min(data.total_pages, 500) };
   }));
-  const hits = [...new Map(responses.flatMap((r) => r.anime).map((a) => [a.id, a])).values()];
-  const details = await inBatches(hits, 4, (a) => fetchTmdbTitle(token, a.id, new Date().toISOString(), fetchImpl));
+  const found = [...new Map(responses.flatMap((r) => r.anime).map((a) => [a.id, a])).values()];
+  const loaded = await inBatches(found, 4, (a) => fetchTmdbTitle(token, a.id, new Date().toISOString(), fetchImpl));
+  const kept = found.map((hit, i) => ({ hit, detail: loaded[i] })).filter(({ hit, detail }) => detail || !unverified.has(hit.id));
+  const hits = kept.map((k) => k.hit);
+  const details = kept.map((k) => k.detail);
   const seed: Seed = { ...empty,
     anime: hits.map((hit, i) => details[i]?.anime[0] ?? hit),
     events: details.flatMap((s) => s?.events ?? []), evidence: details.flatMap((s) => s?.evidence ?? []),
@@ -95,9 +118,11 @@ export async function findTmdbTitle(token: string, { titles, kind, unreleased }:
   for (const query of new Set([titles[0]!, titles.at(-1)!])) {
     const params = new URLSearchParams({ query: query.slice(0, 100), include_adult: 'false', language: 'en-US' });
     const data = await tmdbGet<unknown>(`/search/${kind}?${params}`, token, fetchImpl);
-    const hits = (record(data) && Array.isArray(data.results) ? data.results : [])
-      .filter((r) => isAnime(r) && positiveId(r.id) && [r.name, r.original_name, r.title, r.original_title].some((t) => nonEmpty(t) && wanted.has(fold(t))))
+    const named = (record(data) && Array.isArray(data.results) ? data.results : [])
+      .filter((r) => (isAnime(r) || manhwaCandidate(r)) && positiveId(r.id) && [r.name, r.original_name, r.title, r.original_title].some((t) => nonEmpty(t) && wanted.has(fold(t))))
       .filter((r) => !unreleased || !airedBy(kind === 'tv' ? r.first_air_date : r.release_date, today));
+    const japanese = named.filter(isAnime);
+    const hits = japanese.length > 0 ? japanese : named; // fetchTmdbTitle below verifies a Korean or Chinese one
     if (hits.length > 1) return null;
     if (hits[0]) return fetchTmdbTitle(token, `tmdb-${kind}-${hits[0].id}`, new Date().toISOString(), fetchImpl);
   }
@@ -120,7 +145,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
   if (!nonEmpty(identity.kind === 'tv' ? data.name : data.title)) throw new Error('Invalid TMDB title name');
   // Normalize optional fields before the existing typed mapper; malformed nested rows cannot crash it.
   const mapped = identity.kind === 'tv'
-    ? mapTv({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
+    ? mapTv({ original_language: data.original_language, origin_country: data.origin_country, poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, name: data.name as string, original_name: nonEmpty(data.original_name) ? data.original_name : data.name as string,
       first_air_date: isDate(data.first_air_date) ? data.first_air_date : undefined,
       status: typeof data.status === 'string' ? data.status : undefined,
       production_companies: Array.isArray(data.production_companies) ? data.production_companies.filter((c: unknown) => record(c) && nonEmpty(c.name)) as Array<{ name: string }> : [],
@@ -131,7 +156,7 @@ export async function fetchTmdbTitle(token: string, animeId: string, now = new D
         episode_number: positiveId(data.next_episode_to_air.episode_number) ? data.next_episode_to_air.episode_number : undefined,
         season_number: positiveId(data.next_episode_to_air.season_number) ? data.next_episode_to_air.season_number : undefined,
       } : null }, now)
-    : mapMovie({ poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
+    : mapMovie({ original_language: data.original_language, origin_country: data.origin_country, poster_path: data.poster_path, overview: data.overview, genres: data.genres, popularity: data.popularity, keywords: data.keywords, id: identity.id, title: data.title as string, original_title: nonEmpty(data.original_title) ? data.original_title : data.title as string,
       status: typeof data.status === 'string' ? data.status : undefined }, normalizeReleaseDates(data.release_dates), now);
   if (!mapped) return null;
   mapped.anime.slug = animeId;
@@ -151,8 +176,8 @@ function slugFor(name: string, id: number): string {
   return short ? `${short}-${id}` : `title-${id}`; // id keeps slugs unique
 }
 
-function titles(name: string, original: string): Record<string, string> {
-  return original && original !== name ? { en: name, ja: original } : { en: name };
+function titles(name: string, original: string, language: unknown): Record<string, string> {
+  return original && original !== name ? { en: name, [FOREIGN.includes(language as string) ? language as string : 'ja']: original } : { en: name };
 }
 
 // Synopses ship to every browser with the schedule, so they are kept short and cut at a word.
@@ -161,7 +186,7 @@ const OVERVIEW_MAX = 300;
 const names = (list: unknown): string[] => (Array.isArray(list) ? list.flatMap((x: unknown) => (record(x) && nonEmpty(x.name) ? [x.name] : [])) : []);
 const keywordNames = (k: unknown): string[] => (record(k) ? names(k.results ?? k.keywords) : []);
 
-function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity' | 'tags' | 'manhwa'> {
+function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' | 'popularity' | 'tags' | 'manhwa' | 'country'> {
   const text = nonEmpty(d.overview) ? d.overview.trim().replace(/\s+/g, ' ') : '';
   const overview = text.length > OVERVIEW_MAX ? `${text.slice(0, OVERVIEW_MAX + 1).replace(/\s+\S*$/, '')}…` : text;
   const genres = Array.isArray(d.genres)
@@ -174,7 +199,8 @@ function details(d: Details): Pick<Anime, 'posterPath' | 'overview' | 'genres' |
     // Only with real genre names or keywords: a list row with genre IDs alone gets no tags rather than wrong ones.
     ...((Array.isArray(d.genres) || record(d.keywords)) && { tags: animeTags(names(d.genres), keywordNames(d.keywords)) }),
     // Not "based on webcomic or webtoon": that one covers Japanese web comics too (checked 2026-12-12).
-    ...(keywordNames(d.keywords).includes('based on manhwa') && { manhwa: true as const }),
+    ...(keywordNames(d.keywords).includes(MANHWA.name) && { manhwa: true as const }),
+    ...(foreignHome(d) && { country: foreignHome(d) }),
   };
 }
 
@@ -190,14 +216,16 @@ export function mapTv(tv: TvDetails, now: string): { anime: Anime; events: Relea
     claim: 'Broadcast dates listed on TMDB', observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
   };
   const anime: Anime = {
-    id, slug: slugFor(tv.name, tv.id), titles: titles(tv.name, tv.original_name), format: 'TV',
+    id, slug: slugFor(tv.name, tv.id), titles: titles(tv.name, tv.original_name, tv.original_language), format: 'TV',
     studios: tv.production_companies?.map((c) => c.name).filter(nonEmpty).slice(0, 3), ...details(tv),
     ...airedBy(tv.first_air_date, now.slice(0, 10)),
   };
   const today = now.slice(0, 10);
   const next = tv.next_episode_to_air;
-  const network = tv.networks?.find((n) => n.origin_country === 'JP')?.name;
-  const base = { animeId: id, kind: 'TV_BROADCAST' as const, region: 'JP', platform: network, evidenceIds: [evidence.id], lastVerifiedAt: now, updatedAt: now };
+  const region = homeOf(anime);
+  const day = (localDate: string) => ({ precision: 'DAY' as const, localDate, ...(HOME_ZONE[region] && { timezone: HOME_ZONE[region] }) });
+  const network = tv.networks?.find((n) => n.origin_country === region)?.name;
+  const base = { animeId: id, kind: 'TV_BROADCAST' as const, region, platform: network, evidenceIds: [evidence.id], lastVerifiedAt: now, updatedAt: now };
   const events: ReleaseEvent[] = [];
   const futureSeasons = (Array.isArray(tv.seasons) ? tv.seasons : [])
     .filter((s) => record(s) && positiveId(s.season_number) && isDate(s.air_date) && s.air_date >= today);
@@ -207,17 +235,17 @@ export function mapTv(tv: TvDetails, now: string): { anime: Anime; events: Relea
       episode: Number.isInteger(next.episode_number) && next.episode_number! > 0 ? next.episode_number : undefined,
       season: positiveId(next.season_number) ? next.season_number : undefined,
       // TMDB gives the date in the broadcaster's country with no time.
-      window: { precision: 'DAY', localDate: next.air_date, timezone: 'Asia/Tokyo' }, status: 'SCHEDULED',
+      window: day(next.air_date), status: 'SCHEDULED',
     });
   } else if (isDate(tv.first_air_date) && tv.first_air_date >= today) {
-    events.push({ ...base, id: `${id}-premiere`, episode: 1, window: { precision: 'DAY', localDate: tv.first_air_date, timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' });
-  } else if (futureSeasons.length === 0 && tv.status && TV_STATUS[tv.status]) {
+    events.push({ ...base, id: `${id}-premiere`, episode: 1, window: day(tv.first_air_date), status: 'SCHEDULED' });
+  } else if (futureSeasons.length === 0 && !anime.aired && tv.status && TV_STATUS[tv.status]) { // once it has aired, "In Production" is out of date
     events.push({ ...base, id: `${id}-announced`, window: { precision: 'TBA' }, status: TV_STATUS[tv.status]! });
   }
   for (const season of futureSeasons) {
     if (events.some((e) => e.season === season.season_number || (season.season_number === 1 && e.id === `${id}-premiere`))) continue;
     events.push({ ...base, id: `${id}-s${season.season_number}-premiere`, episode: 1, season: season.season_number,
-      window: { precision: 'DAY', localDate: season.air_date!, timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' });
+      window: day(season.air_date!), status: 'SCHEDULED' });
   }
   return { anime, events, evidence };
 }
@@ -231,11 +259,11 @@ export function mapMovie(movie: MovieSummary & { status?: string }, dates: Relea
     id: `ev-${id}`, sourceName: 'TMDB', url: `https://www.themoviedb.org/movie/${movie.id}`,
     claim: 'Release dates by country listed on TMDB', observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
   };
-  const anime: Anime = { id, slug: slugFor(movie.title, movie.id), titles: titles(movie.title, movie.original_title), format: 'MOVIE', ...details(movie) };
+  const anime: Anime = { id, slug: slugFor(movie.title, movie.id), titles: titles(movie.title, movie.original_title, movie.original_language), format: 'MOVIE', ...details(movie) };
   const today = now.slice(0, 10);
   const events: ReleaseEvent[] = [];
   for (const country of Array.isArray(dates?.results) ? dates.results : []) {
-    if (!MOVIE_REGIONS.includes(country.iso_3166_1)) continue;
+    if (!MOVIE_REGIONS.includes(country.iso_3166_1) && country.iso_3166_1 !== anime.country) continue;
     // Types 2 and 3 are limited and wide theatrical releases; the time part TMDB sends is not meaningful.
     const first = (country.release_dates ?? [])
       .filter((r) => (r.type === 2 || r.type === 3) && typeof r.release_date === 'string')
@@ -281,7 +309,7 @@ const MAX_DISCOVER_PAGES = 10;
 
 const addDays = (date: string, days: number) => new Date(Date.parse(`${date}T00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
 
-/** Upcoming Japanese animation from TMDB as a Seed. Records that fail validation are dropped and logged. */
+/** Upcoming anime from TMDB as a Seed (the scope of isAnime). Records that fail validation are dropped and logged. */
 // shortcut: 10% (and always 2 allowed) is a guess at "TMDB is struggling" versus a few broken records; tune it from the logged counts.
 const MAX_MISSING = 0.1;
 
@@ -307,25 +335,32 @@ export async function fetchTmdbSeed(token: string, now = new Date().toISOString(
     return [first, ...rest].flatMap((r) => (Array.isArray(r.results) ? r.results : []));
   };
 
-  const [airing, premieres, movies] = await Promise.all([
+  // Manhwa adaptations by TMDB's own tag: Korean and Chinese ones, and undated Japanese ones the date-based lists miss.
+  const tagged = `with_genres=${ANIMATION}&with_keywords=${MANHWA.id}&with_original_language=ja|${FOREIGN.join('|')}&language=en-US&include_adult=false&sort_by=popularity.desc`;
+  const [airing, premieres, dated, manhwaTv, manhwaMovies] = await Promise.all([
     allPages<TvSummary>(`/discover/tv?${common}&air_date.gte=${today}&air_date.lte=${addDays(today, 14)}&sort_by=popularity.desc`),
     allPages<TvSummary>(`/discover/tv?${common}&first_air_date.gte=${today}&sort_by=popularity.desc`),
     allPages<MovieSummary>(`/discover/movie?${common}&primary_release_date.gte=${today}&sort_by=popularity.desc`),
+    allPages<TvSummary>(`/discover/tv?${tagged}&with_status=0|1|2`), // returning, planned, in production
+    allPages<MovieSummary>(`/discover/movie?${tagged}`),
   ]);
+  const listed = new Set([...airing, ...premieres].map((t) => `tmdb-tv-${t.id}`).concat(dated.map((m) => `tmdb-movie-${m.id}`)));
+  const movies = [...new Map([...dated, ...manhwaMovies].map((m) => [m.id, m])).values()];
 
-  const tvIds = [...new Set([...airing, ...premieres].map((t) => t.id).filter(Number.isInteger))];
+  const tvIds = [...new Set([...airing, ...premieres, ...manhwaTv].map((t) => t.id).filter(Number.isInteger))];
   // Keywords ride along on the same detail request (append_to_response), so tags cost no extra calls.
   const tvDetails = await inBatches(tvIds, 8, (id) => get<TvDetails>(`/tv/${id}?language=en-US&append_to_response=keywords`));
   const movieList = movies.filter((m) => Number.isInteger(m.id));
-  const movieDetails = await inBatches(movieList, 8, (m) => get<MovieSummary & { release_dates?: unknown }>(`/movie/${m.id}?language=en-US&append_to_response=release_dates,keywords`));
+  const movieDetails = await inBatches(movieList, 8, (m) => get<MovieSummary & { status?: string; release_dates?: unknown }>(`/movie/${m.id}?language=en-US&append_to_response=release_dates,keywords`));
 
   assertComplete(tvIds.length + movieList.length, [...tvDetails, ...movieDetails].filter((d) => d === null).length);
 
   const mapped = [
-    ...tvDetails.map((tv) => (tv ? mapTv(tv, now) : null)),
+    ...tvDetails.map((tv) => (tv && (listed.has(`tmdb-tv-${tv.id}`) || isAnime(tv)) ? mapTv(tv, now) : null)),
     // Details carry genre names (the discover list has only IDs), keywords and per-country dates in one response.
-    ...movieList.map((m, i) => { const d = movieDetails[i]; return d ? mapMovie({ ...m, genres: d.genres, keywords: d.keywords }, normalizeReleaseDates(d.release_dates), now) : null; }),
-  ].filter((m) => m !== null);
+    ...movieList.map((m, i) => { const d = movieDetails[i]; return d && (listed.has(`tmdb-movie-${m.id}`) || isAnime(d)) ? mapMovie({ ...m, status: d.status, genres: d.genres, keywords: d.keywords, origin_country: d.origin_country }, normalizeReleaseDates(d.release_dates), now) : null; }),
+  ].filter((m) => m !== null)
+    .filter((m) => listed.has(m.anime.id) || m.events.length > 0); // a tagged title with nothing ahead is for search only
 
   const seed: Seed = {
     fictional: false,

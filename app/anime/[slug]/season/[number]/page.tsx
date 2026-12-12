@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
+import { countryName, firstShown, homeOf } from '../../../../../lib/home';
 import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
 import type { SeasonDetail } from '../../../../../lib/extras';
 import { stillUrl } from '../../../../../lib/poster';
@@ -50,7 +51,7 @@ async function tmdbView(a: Anime, n: number, back: string): Promise<View | null>
   return {
     name: season.name,
     facts: [`${season.episodes.length} ${season.episodes.length === 1 ? 'episode' : 'episodes'}`,
-      started && `${started > today ? 'Starts on Japan TV' : 'Japan TV from'} ${calendarDate(started)}`].filter(Boolean).join(' · '),
+      started && firstShown(calendarDate(started), started <= today, homeOf(a))].filter(Boolean).join(' · '),
     nav: seasons.length > 1 ? seasons.map((s) => ({ href: `${back}/season/${s.number}`, name: s.name, current: s.number === n })) : [],
     ...(season.overview && { overview: season.overview }),
     episodes: season.episodes,
@@ -73,7 +74,7 @@ async function anilistView(a: Anime, id: number, back: string): Promise<View | n
   const checked = loaded.flatMap((r) => (r ? [r.checkedAt] : [])).sort()[0] ?? new Date().toISOString();
   return {
     name: season.name,
-    facts: aniSeasonFacts(season),
+    facts: aniSeasonFacts(season, homeOf(a)),
     nav: al.seasons.length > 1 ? al.seasons.map((s) => ({ href: `${back}/season/al-${s.anilistId}`, name: s.name, current: s.anilistId === id })) : [],
     episodes,
     checkedAt: checked,
@@ -127,7 +128,7 @@ export default async function SeasonPage({ params }: Props) {
           {view.officialSite && <a className="btn" href={view.officialSite} rel="noopener noreferrer">Official site</a>}
         </div>
       )}
-      <p className="meta">Dates are Japan TV broadcast dates; streaming where you live may be later or not offered.</p>
+      <p className="meta">Dates are {homeOf(a) === 'JP' ? 'Japan TV broadcast dates' : `first-release dates in ${countryName(homeOf(a))}`}; streaming where you live may be later or not offered.</p>
       {view.trailer && <TrailerPlayer trailers={[{ youtubeKey: view.trailer, name: `${view.name} trailer` }]} title={titleOf(a)} backdropPath={backdrop} />}
 
       {view.episodes.length === 0 ? (

@@ -188,6 +188,11 @@ describe('withUpcomingSeasons', () => {
     const dated: Seed = { ...base, events: [{ ...base.events[0]!, episode: 1, window: { precision: 'DAY', localDate: '2027-04-05', timezone: 'Asia/Tokyo' }, status: 'SCHEDULED' }] };
     expect(withUpcomingSeasons(dated, fresh, NOW)).toBe(dated); // TMDB's own date wins
   });
+  it('places a Korean title’s season in Korea, not Japan', () => {
+    const korean: Seed = { ...base, anime: [{ ...base.anime[0]!, country: 'KR' }] };
+    const [event] = withUpcomingSeasons(korean, [parseMalUpcoming(sequel({ start_date: '2027-01-10' }), NOW)!], NOW).events;
+    expect(event).toMatchObject({ region: 'KR', window: { localDate: '2027-01-10', timezone: 'Asia/Seoul' } });
+  });
   it('ignores films and unmatched titles', () => {
     const film: Seed = { ...base, anime: [{ ...base.anime[0]!, format: 'MOVIE' }] };
     expect(withUpcomingSeasons(film, upcoming, NOW)).toBe(film);

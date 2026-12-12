@@ -2,6 +2,7 @@
 
 import { useSyncExternalStore } from 'react';
 import { approxTarget, countdownPhase, countdownTarget, type CountdownTarget } from '../lib/countdown';
+import { countryName, HOME_ZONE } from '../lib/home';
 import { daysUntil } from '../lib/showcase';
 import type { ReleaseEvent } from '../lib/types';
 import { whenLabel, windowLabel } from '../lib/universe';
@@ -45,7 +46,8 @@ const Sep = () => <span className="cd-sep" aria-hidden="true">:</span>;
 function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, local: boolean): string {
   const w = event.window;
   if (w.precision === 'MONTH' || w.precision === 'SEASON' || w.precision === 'YEAR') {
-    const where = target.timezone === 'Asia/Tokyo' ? ', Japan time' : local ? ', your time' : '';
+    const home = Object.keys(HOME_ZONE).find((c) => HOME_ZONE[c] === target.timezone);
+    const where = home ? `, ${countryName(home)} time` : local ? ', your time' : '';
     const season = w.precision === 'SEASON' ? ` (${SEASON_START[w.season]} 1)` : '';
     return `Approximate · counting to the start of ${windowLabel(w, zone)}${season}${where}`;
   }

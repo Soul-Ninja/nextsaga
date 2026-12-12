@@ -8,6 +8,7 @@ import { titleFaq } from '../../../lib/faq';
 import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
+import { homeOf } from '../../../lib/home';
 import { dateMoved, seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
 import { CalendarLink } from '../../CalendarLink';
 import { FollowButton } from '../../FollowButton';
@@ -149,7 +150,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
                 {characters.seasons.map((s) => (
                   <li key={s.anilistId}>
                     <Link href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
-                    <span className="season-facts">{aniSeasonFacts(s)}</span>
+                    <span className="season-facts">{aniSeasonFacts(s, homeOf(anime))}</span>
                     {s.trailer && (
                       <TrailerLink className="season-trailer" youtubeKey={s.trailer}>
                         Trailer<span className="sr-only"> for {s.name}</span>
@@ -166,7 +167,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
                 {extras.seasons.map((s) => (
                   <li key={s.number}>
                     <Link href={`/anime/${anime.slug}/season/${s.number}`}>{s.name}</Link>
-                    <span className="season-facts">{seasonFacts(s, view.now)}</span>
+                    <span className="season-facts">{seasonFacts(s, view.now, homeOf(anime))}</span>
                   </li>
                 ))}
               </ul>

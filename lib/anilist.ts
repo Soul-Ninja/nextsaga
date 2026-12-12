@@ -1,4 +1,5 @@
 import { filmTitles, fold } from './mal';
+import { firstShown, HOME_ZONE, homeOf } from './home';
 import type { ReleaseEvent, ReleaseWindow, Season, Seed, SourceEvidence } from './types';
 import { span } from './universe';
 
@@ -249,13 +250,13 @@ export function partialLabel(d: PartialDate): string {
 }
 
 /** "25 episodes · Japan TV from Apr 4, 2016", "Announced · 2027", "Cancelled". */
-export function aniSeasonFacts(s: AniSeason): string {
+export function aniSeasonFacts(s: AniSeason, home = 'JP'): string {
   const when = s.start ? partialLabel(s.start) : '';
   const state =
     s.status === 'NOT_YET_RELEASED' ? ['Announced', when].filter(Boolean).join(' · ')
     : s.status === 'CANCELLED' ? 'Cancelled'
-    : s.status === 'HIATUS' ? ['On hiatus', when && `Japan TV from ${when}`].filter(Boolean).join(' · ')
-    : when && `Japan TV from ${when}`;
+    : s.status === 'HIATUS' ? ['On hiatus', when && firstShown(when, true, home)].filter(Boolean).join(' · ')
+    : when && firstShown(when, true, home);
   return [s.episodes && s.status !== 'NOT_YET_RELEASED' && `${s.episodes} ${s.episodes === 1 ? 'episode' : 'episodes'}`, state].filter(Boolean).join(' · ');
 }
 
@@ -270,8 +271,8 @@ export function seasonNumberOf(name: string): number | undefined {
   return m ? Number(m[1] ?? m[2] ?? m[3]) : undefined;
 }
 
-function windowOf(d: PartialDate | undefined, quarter?: AniSeason['quarter']): ReleaseWindow {
-  if (d?.day) return { precision: 'DAY', localDate: earliestDay(d), timezone: 'Asia/Tokyo' };
+function windowOf(d: PartialDate | undefined, quarter?: AniSeason['quarter'], home = 'JP'): ReleaseWindow {
+  if (d?.day) return { precision: 'DAY', localDate: earliestDay(d), timezone: HOME_ZONE[home] };
   if (d?.month) return { precision: 'MONTH', year: d.year, month: d.month };
   if (quarter && (!d || d.year === quarter.year)) return { precision: 'SEASON', ...quarter };
   return d ? { precision: 'YEAR', year: d.year } : { precision: 'TBA' };
@@ -285,6 +286,7 @@ const lastDay = (d: PartialDate) => d.day ? earliestDay(d) : `${d.year}-${String
  * known only by name, any other new-season premiere. A dateless TMDB "announced" entry is replaced.
  */
 export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSeason[], now = new Date().toISOString()): Seed {
+  const home = homeOf(seed.anime.find((a) => a.id === animeId));
   const own = seed.events.filter((e) => e.animeId === animeId);
   const premieres = own.filter((e) => e.episode === 1 && (e.season ?? 1) > 1);
   // The latest dated release TMDB or MyAnimeList already lists: a season starting before it is already tracked there.
@@ -303,9 +305,9 @@ export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSe
       observedAt: now, confidence: 'SECONDARY', rightsStatus: 'APPROVED',
     });
     added.push({
-      id: `${animeId}-al-${s.anilistId}`, animeId, kind: 'TV_BROADCAST', region: 'JP', episode: 1,
+      id: `${animeId}-al-${s.anilistId}`, animeId, kind: 'TV_BROADCAST', region: home, episode: 1,
       ...(n !== undefined ? { season: n } : { seasonName: s.name }),
-      window: windowOf(s.start, s.quarter), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
+      window: windowOf(s.start, s.quarter, home), status: 'ANNOUNCED', evidenceIds: [evidenceId], lastVerifiedAt: now, updatedAt: now,
     });
   }
   if (added.length === 0) return seed;

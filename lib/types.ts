@@ -34,6 +34,7 @@ export interface Anime {
   popularity?: number; // TMDB's own popularity score (a relative trend signal, not a count of people)
   anticipation?: number; // how widely fans list its unreleased title on MAL and AniList (lib/anticipation.ts); only orders titles, never shown
   manhwa?: true; // adapted from a Korean comic, per TMDB's "based on manhwa" keyword or AniList's link to the source comic
+  country?: string; // ISO code of where it is made, only for a Korean or Chinese title; absent means Japan (lib/home.ts)
   aired?: true; // a series TMDB says has already started, so it is not the new series of the same name
   relations?: Array<{ animeId: string; type: 'SEQUEL' | 'PREQUEL' | 'ADAPTATION' | 'OTHER' }>;
 }

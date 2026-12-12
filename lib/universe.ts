@@ -1,3 +1,4 @@
+import { firstShown } from './home';
 import type { Anime, ReleaseEvent, ReleaseWindow, Season, Seed } from './types';
 
 const SEASON_MONTH: Record<Season, number> = { WINTER: 1, SPRING: 4, SUMMER: 7, FALL: 10 };
@@ -81,11 +82,11 @@ export const calendarDate = (date: string) =>
   new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' }).format(new Date(`${date}T00:00Z`));
 
 /** "12 episodes · Japan TV from Jul 3, 2024", or "starts" for a season that has not begun. */
-export function seasonFacts(s: { episodeCount: number; airDate?: string }, now: string): string {
-  const started = s.airDate && s.airDate <= now.slice(0, 10);
+export function seasonFacts(s: { episodeCount: number; airDate?: string }, now: string, home = 'JP'): string {
+  const started = !!s.airDate && s.airDate <= now.slice(0, 10);
   return [
     s.episodeCount > 0 && `${s.episodeCount} ${s.episodeCount === 1 ? 'episode' : 'episodes'}`,
-    s.airDate && `${started ? 'Japan TV from' : 'Starts on Japan TV'} ${calendarDate(s.airDate)}`,
+    s.airDate && firstShown(calendarDate(s.airDate), started, home),
   ].filter(Boolean).join(' · ');
 }
 
