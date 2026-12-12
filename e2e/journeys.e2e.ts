@@ -235,7 +235,7 @@ test.describe('with a fixed timezone', () => {
 test('the privacy notice shows once, links to the privacy page, and stays closed after a reload', async ({ page }) => {
   await page.goto('/');
   const notice = page.getByRole('complementary', { name: 'Privacy notice' });
-  await expect(notice).toContainText('no cookies or tracking');
+  await expect(notice).toContainText('no cookies and no ads');
   await notice.getByRole('button', { name: 'Got it' }).click();
   await expect(notice).toHaveCount(0);
   await page.reload();

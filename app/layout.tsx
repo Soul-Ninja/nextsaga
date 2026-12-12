@@ -10,6 +10,7 @@ import { MainNav } from './MainNav';
 import { NavSkeleton } from './NavSkeleton';
 import { PrivacyNotice } from './PrivacyNotice';
 import { SeedProvider } from './SeedProvider';
+import { VisitCounter } from './VisitCounter';
 import { Mark, Wordmark } from './Wordmark';
 import './globals.css';
 
@@ -102,6 +103,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
           )}
         </footer>
         <PrivacyNotice />
+        <VisitCounter />
       </body>
     </html>
   );

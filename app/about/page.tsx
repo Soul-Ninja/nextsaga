@@ -55,7 +55,7 @@ export default async function AboutPage() {
       </ul>
 
       <h2 id="privacy">Privacy</h2>
-      <p>No accounts, cookies, ads or tracking; your follows stay in this browser. The <Link href="/privacy">privacy page</Link> has the details, and the <Link href="/terms">terms of use</Link> are short.</p>
+      <p>No accounts, cookies or ads, and page views are counted anonymously; your follows stay in this browser. The <Link href="/privacy">privacy page</Link> has the details, and the <Link href="/terms">terms of use</Link> are short.</p>
 
       <h2 id="corrections">Report a correction</h2>
       <p>Spotted a wrong date, time or source? <a href={CORRECTIONS_URL} rel="noopener noreferrer">Report it here</a>, with a link to the source if you have one.</p>

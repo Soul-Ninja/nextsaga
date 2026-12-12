@@ -19,8 +19,8 @@ const seen = () => {
 };
 
 /**
- * A one-time note that Nextsaga uses no cookies or tracking (owner decision 2026-12-09: there is nothing to consent
- * to, so it informs rather than asks). Not a modal: it never blocks the page, and closing it is remembered here only.
+ * A one-time note that Nextsaga uses no cookies and counts page views anonymously (owner decisions 2026-12-09 and
+ * 2026-12-12: it informs rather than asks). Not a modal: it never blocks the page, and closing it is remembered here only.
  */
 export function PrivacyNotice() {
   const alreadySeen = useSyncExternalStore(subscribe, seen, () => true);
@@ -36,7 +36,7 @@ export function PrivacyNotice() {
   };
   return (
     <aside className="notice" aria-label="Privacy notice">
-      <p>Nextsaga uses no cookies or tracking. Your follows stay in this browser. <Link href="/privacy">Privacy</Link></p>
+      <p>Nextsaga uses no cookies and no ads, and counts page views anonymously. Your follows stay in this browser. <Link href="/privacy">Privacy</Link></p>
       <button type="button" className="btn" onClick={close}>Got it</button>
     </aside>
   );

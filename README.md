@@ -17,7 +17,7 @@ Live deployment: https://nextsaga.vercel.app
 - **Horizon (`/horizon`):** Upcoming releases grouped into `This season`, `Next season`, `Later`, and `Date not announced` (`TBA`), with a season-jump strip, format filters (`TV`, `Movies`, `OVA`, `ONA`, `Specials`), and genre/tag filters—implemented with plain links so filtering works without JavaScript.
 - **Title Pages (`/anime/[slug]`):** Release timeline with source evidence and date-change history, AniList season structure with TMDB episodes placed by Japan air date, characters and cast, staff, recommendations, and official YouTube trailer link-outs.
 - **Search (`/search`):** Direct search across TMDB Japanese-language animation (TV and film) with an `Upcoming` filter, pagination, and in-app rate limiting (`20/min`).
-- **My Universe (`/my-universe`):** One-click follow/unfollow persisted in `localStorage`—no accounts, cookies, or tracking. Surfaces upcoming milestones and date changes for followed titles.
+- **My Universe (`/my-universe`):** One-click follow/unfollow persisted in `localStorage`—no accounts or cookies. Surfaces upcoming milestones and date changes for followed titles.
 - **Date-Change History (`/api/history/refresh`):** Cron job (`vercel.json`, every 6 hours) that snapshots release windows to a private Vercel Blob store so postponements and date changes are preserved rather than silently overwritten.
 
 ---
