@@ -56,8 +56,8 @@ const withMal = async (seed: Seed): Promise<Seed> => {
   return mal ? withUpcomingSeasons(withBroadcastTimes(seed, mal.shows), mal.upcoming) : seed;
 };
 
-// AniList's 100 most popular upcoming series and films (owner-approved 2026-12-08, widened 2026-12-12); none if AniList is down.
-const sharedAniListUpcoming = lastGood(() => fetchAniListUpcoming(), 'anilist-upcoming-v2');
+// AniList's 200 most popular upcoming series and 100 films (owner-approved 2026-12-08, widened 2026-12-12); none if AniList is down.
+const sharedAniListUpcoming = lastGood(() => fetchAniListUpcoming(), 'anilist-upcoming-v3');
 const aniListUpcoming = cache(async (): Promise<AniUpcoming[]> =>
   sharedAniListUpcoming().catch((error) => { console.warn('AniList: upcoming list skipped:', String(error)); return []; }));
 /** MAL broadcast times and announced seasons, then AniList's: every page that shows a title's releases goes through this, so they agree. */
@@ -124,7 +124,7 @@ const liveSeed = unstable_cache(
     return withHistory(full, await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v11'], // v11: new series and films, how awaited each title is, manhwa adaptations
+  ['live-seed-v12'], // v12: AniList's top 200; v11: new series and films, how awaited each title is, manhwa adaptations
   { revalidate: 6 * 3600 },
 );
 

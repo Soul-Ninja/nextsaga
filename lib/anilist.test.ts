@@ -275,9 +275,10 @@ describe('upcoming sequels', () => {
     expect(withUpcomingSequels(twoSeries, [parseUpcoming(upcomingEntry())!], NOW)).toBe(twoSeries); // ambiguous: left out
   });
   it('reads two pages of the upcoming list, series and films in the same requests', async () => {
-    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [upcomingEntry()] }, films: { media: [fresh({ id: 51, format: 'MOVIE' })] } } })));
-    expect((await fetchAniListUpcoming(fetchImpl as unknown as typeof fetch)).map((u) => u.season.anilistId)).toEqual([50, 51]);
-    expect(fetchImpl).toHaveBeenCalledTimes(2);
+    const fetchImpl = vi.fn(async () => new Response(JSON.stringify({ data: { Page: { media: [upcomingEntry()] }, later: { media: [fresh({ id: 52 })] }, films: { media: [fresh({ id: 51, format: 'MOVIE' })] } } })));
+    expect((await fetchAniListUpcoming(fetchImpl as unknown as typeof fetch)).map((u) => u.season.anilistId)).toEqual([50, 52, 51]);
+    const asked = fetchImpl.mock.calls.map((c) => JSON.parse(String((c as unknown as [string, RequestInit])[1].body)).variables);
+    expect(asked).toEqual([{ page: 1, later: 3 }, { page: 2, later: 4 }]); // four pages of series in two requests
   });
 });
 

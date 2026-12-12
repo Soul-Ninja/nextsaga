@@ -316,17 +316,19 @@ export function withAnnouncedSeasons(seed: Seed, animeId: string, seasons: AniSe
 // ---- AniList's upcoming list: announced sequels and new series for Horizon and the home page (owner-approved 2026-12-08, 2026-12-12).
 
 const T = 'title { english romaji native }';
-const upcomingOf = (formats: string) => `Page(page: $page, perPage: 50) {
+const upcomingOf = (page: string, formats: string) => `Page(page: ${page}, perPage: 50) {
     media(type: ANIME, status: NOT_YET_RELEASED, sort: POPULARITY_DESC, isAdult: false, format_in: [${formats}]) {
       id idMal format popularity season seasonYear startDate { year month day } ${T}
       relations { edges { relationType(version: 2) node { type format countryOfOrigin ${T} relations { edges { relationType node { format ${T} } } } } } }
     }
   }`;
-const UPCOMING_QUERY = `query ($page: Int) {
-  ${upcomingOf('TV, TV_SHORT, ONA')}
-  films: ${upcomingOf('MOVIE')}
+const UPCOMING_QUERY = `query ($page: Int, $later: Int) {
+  ${upcomingOf('$page', 'TV, TV_SHORT, ONA')}
+  later: ${upcomingOf('$later', 'TV, TV_SHORT, ONA')}
+  films: ${upcomingOf('$page', 'MOVIE')}
 }`;
-// shortcut: the 100 most popular upcoming series and films (2 requests per refresh); add pages if fans miss titles.
+// shortcut: the 200 most popular upcoming series and 100 films. Three lists share each of the 2 requests per refresh: every
+// build process asks once, so more requests could pass AniList's 30 a minute.
 const UPCOMING_PAGES = 2;
 // "Season 2", "3rd Season", "Part 2", "Cour 2", "Final Season", possibly two ("Season 2 Part 2").
 const SUFFIX = /\s*[:\-–]?\s*(?:season\s*\d{1,2}|\d{1,2}(?:st|nd|rd|th)\s+season|(?:part|cour)\s*\d{1,2}|final\s+season)\s*$/i;
@@ -404,12 +406,12 @@ export function sequelName(u: AniUpcoming, seriesTitles: string[]): string {
   return u.ownTitles.map((t) => splitSeasonSuffix(t).suffix).find(Boolean) ?? u.ownTitles[0]!;
 }
 
-/** The 100 most popular upcoming series (sequels and new ones) and films on AniList: two requests per refresh. Throws if AniList fails. */
+/** The 200 most popular upcoming series (sequels and new ones) and 100 films on AniList: two requests per refresh. Throws if AniList fails. */
 export async function fetchAniListUpcoming(fetchImpl: typeof fetch = fetch): Promise<AniUpcoming[]> {
   const found = new Map<number, AniUpcoming>();
   for (let page = 1; page <= UPCOMING_PAGES; page++) {
-    const data = await post(UPCOMING_QUERY, { page }, fetchImpl);
-    const lists = row(data) && row(data.data) ? [data.data.Page, data.data.films] : [];
+    const data = await post(UPCOMING_QUERY, { page, later: page + UPCOMING_PAGES }, fetchImpl);
+    const lists = row(data) && row(data.data) ? [data.data.Page, data.data.later, data.data.films] : [];
     for (const m of lists.flatMap((l) => rows(row(l) ? l.media : undefined))) {
       const u = parseUpcoming(m);
       if (u && !found.has(u.season.anilistId)) found.set(u.season.anilistId, u);
