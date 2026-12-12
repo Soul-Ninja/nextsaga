@@ -2,6 +2,7 @@
 
 import { useEffect } from 'react';
 import { POSTER } from '../lib/follows';
+import { tagsOf } from '../lib/genres';
 import { useFollows } from './useFollows';
 import { useSeed } from './SeedProvider';
 
@@ -10,8 +11,8 @@ export function FollowButton({ animeId, title, primary }: { animeId: string; tit
   const { ids, ready, toggle, remember } = useFollows();
   const anime = useSeed().anime.find((a) => a.id === animeId);
   const following = ids.includes(animeId);
-  // Title, link and poster are kept with the follow, so My Universe can show titles that leave the schedule.
-  const label = anime && { title, slug: anime.slug, ...(anime.posterPath && POSTER.test(anime.posterPath) && { posterPath: anime.posterPath }) };
+  // Title, link, poster and genres are kept with the follow, so My Universe and suggestions work for titles that leave the schedule.
+  const label = anime && { title, slug: anime.slug, ...(anime.posterPath && POSTER.test(anime.posterPath) && { posterPath: anime.posterPath }), ...(tagsOf(anime).length > 0 && { tags: tagsOf(anime) }) };
   const labelKey = label && JSON.stringify(label);
   useEffect(() => {
     if (following && labelKey) remember(animeId, JSON.parse(labelKey));

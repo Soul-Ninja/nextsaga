@@ -80,3 +80,17 @@ describe('a date gaining its time zone', () => {
     expect(updateSnapshot(before, seed, '2026-12-12T00:00:00Z').changes).toBe(0);
   });
 });
+
+describe('when a release joined the schedule', () => {
+  const ev = (id: string) => ({ id, animeId: 'a', kind: 'TV_BROADCAST' as const, window: { precision: 'TBA' as const }, status: 'ANNOUNCED' as const, evidenceIds: ['e'], updatedAt: 'x' });
+  const seed = (...ids: string[]) => ({ fictional: false, anime: [], evidence: [], events: ids.map(ev) });
+  it('is recorded for a newcomer only, not for everything in the first snapshot', () => {
+    const first = updateSnapshot(emptySnapshot(), seed('old'), '2026-12-01T00:00:00Z').snapshot;
+    expect(first.events.old!.firstSeen).toBeUndefined();
+    const second = updateSnapshot(first, seed('old', 'new'), '2026-12-02T00:00:00Z').snapshot;
+    const third = updateSnapshot(second, seed('old', 'new'), '2026-12-03T00:00:00Z').snapshot;
+    expect([third.events.old!.firstSeen, third.events.new!.firstSeen]).toEqual([undefined, '2026-12-02T00:00:00Z']);
+    expect(withHistory(seed('new'), third).events[0]!.firstSeen).toBe('2026-12-02T00:00:00Z');
+  });
+});
+

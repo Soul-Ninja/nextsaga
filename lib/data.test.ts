@@ -87,10 +87,6 @@ describe('server data selection', () => {
     vi.mocked(fetchAniList).mockRejectedValue(new Error('AniList failed: HTTP 429'));
     expect(await loadAniList(anime)).toBeNull();
     expect(touched).toContain('page-retry');
-    touched.length = 0;
-    vi.stubEnv('NEXT_PHASE', 'phase-production-build');
-    expect(await loadAniList(anime)).toBeNull();
-    expect(touched).toEqual(['page-retry']); // built pages never ask AniList, and retry soon after the deploy
     vi.unstubAllGlobals();
   });
 });

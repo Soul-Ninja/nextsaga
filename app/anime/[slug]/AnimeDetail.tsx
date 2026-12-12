@@ -9,6 +9,7 @@ import { tagsOf } from '../../../lib/genres';
 import { backdropUrl, profileUrl } from '../../../lib/poster';
 import type { Anime } from '../../../lib/types';
 import { dateMoved, seasonFacts, span, STATUS_LABEL, titleOf, upcomingFor, whenLabel, whereLabel, windowLabel } from '../../../lib/universe';
+import { CalendarLink } from '../../CalendarLink';
 import { FollowButton } from '../../FollowButton';
 import { ShelfPicker } from '../../ShelfPicker';
 import { HeroPinButton } from '../../HeroPinButton';
@@ -118,6 +119,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
                     </h3>
                     <p>{whereLabel(e)} · {STATUS_LABEL[e.status]}</p>
                     <Sources event={e} zone={view.zone} />
+                    <CalendarLink anime={anime} event={e} />
                     {e.history && e.history.length > 0 && (
                       <div>
                         <p className="badge-line"><span className="badge">{dateMoved(e) ? 'Date changed' : 'Date announced'}</span></p>

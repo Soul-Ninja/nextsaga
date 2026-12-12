@@ -4,47 +4,20 @@ import Link from 'next/link';
 import { useRef, useState, type ReactNode } from 'react';
 import { episodeLabel, titleOf, upcomingFor, whenLabel, type UniverseItem } from '../../lib/universe';
 import { withFollowTitles } from '../../lib/follows';
-import { calendarFor } from '../../lib/calendar';
-import { SITE_URL } from '../../lib/site';
 import { mergeBackup, onShelf, parseBackup, SHELF_LABEL, SHELVES, toBackup, withSavedTitles, type Shelf } from '../../lib/lists';
+import type { NewsItem } from '../../lib/news';
 import { AnticipatedRail } from '../Discover';
 import { FollowButton } from '../FollowButton';
+import { PickedForYou } from '../Personal';
 import { Poster } from '../Poster';
 import { useSeed } from '../SeedProvider';
 import { ShelfPicker } from '../ShelfPicker';
 import { useFollows } from '../useFollows';
 import { useLists } from '../useLists';
+import { Dashboard } from './Dashboard';
+import { saveFile } from './saveFile';
 
 type Tab = 'following' | Shelf;
-
-/** Saves a file to the visitor's downloads. */
-function saveFile(text: string, type: string, name: string) {
-  const url = URL.createObjectURL(new Blob([text], { type }));
-  Object.assign(document.createElement('a'), { href: url, download: name }).click();
-  URL.revokeObjectURL(url);
-}
-
-/**
- * Followed releases as a calendar file for Google, Apple or Outlook calendars, which then do the reminding. A
- * snapshot, not a subscription: a subscription address would have to carry the follow list in its URL.
- */
-function CalendarExport({ ids }: { ids: string[] }) {
-  const seed = useSeed();
-  const [status, setStatus] = useState('');
-  const download = () => {
-    const { ics, events, undated } = calendarFor(seed, ids, new Date().toISOString(), SITE_URL);
-    if (events === 0) { setStatus('None of your follows has a release day announced yet, so there is nothing to add.'); return; }
-    saveFile(ics, 'text/calendar', 'nextsaga-follows.ics');
-    setStatus(`Saved ${events} ${events === 1 ? 'release' : 'releases'} to a calendar file. Open it to add them to your calendar.${undated ? ` ${undated} without a release day yet ${undated === 1 ? 'was' : 'were'} left out.` : ''}`);
-  };
-  return (
-    <div className="calendar-export">
-      <button type="button" className="btn" onClick={download}>Add to calendar</button>
-      <p className="calendar-note">Each release becomes a calendar event with a reminder, so your calendar can tell you even with Nextsaga closed. Dates can change, so add it again after a delay.</p>
-      <p className="backup-status" role="status">{status}</p>
-    </div>
-  );
-}
 
 // Only rendered in the browser (both stores are ready only there), so the viewer's zone and clock are safe to read.
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -74,7 +47,6 @@ function Following() {
           return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<FollowButton animeId={item.anime.id} title={title} />} />;
         })}
       </ul>
-      <CalendarExport ids={ids} />
     </>
   );
 }
@@ -164,7 +136,7 @@ function Backup() {
   );
 }
 
-function Universe() {
+function Universe({ news }: { news: NewsItem[] }) {
   const follows = useFollows();
   const { lists, ready } = useLists();
   const [tab, setTab] = useState<Tab>('following');
@@ -181,6 +153,8 @@ function Universe() {
         {total === 0 ? 'Nothing saved yet.' : `${total} ${total === 1 ? 'title' : 'titles'} in your universe · ${counts.following} followed · ${counts.watched} completed`}
         <span className="universe-local"> Saved in this browser only.</span>
       </p>
+      {counts.following > 0 && <Dashboard news={news} />}
+      <h2 className="mine-library">Your library</h2>
       <div className="universe-tabs" role="group" aria-label="Your lists">
         {tabs.map(([id, label]) => (
           <button key={id} type="button" aria-pressed={tab === id} onClick={() => setTab(id)}>
@@ -189,16 +163,17 @@ function Universe() {
         ))}
       </div>
       {tab === 'following' ? <Following /> : <ShelfList shelf={tab} />}
+      <PickedForYou builtAt="" />
       <Backup />
     </>
   );
 }
 
-export function MyUniverse() {
+export function MyUniverse({ news }: { news: NewsItem[] }) {
   return (
     <section aria-labelledby="universe-heading">
       <h1 id="universe-heading">My Universe</h1>
-      <Universe />
+      <Universe news={news} />
     </section>
   );
 }

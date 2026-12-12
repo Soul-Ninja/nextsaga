@@ -2,7 +2,7 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { aniSeasonFacts, episodesInSeason } from '../../../../../lib/anilist';
-import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras, retryPageSoon } from '../../../../../lib/data';
+import { loadAniList, loadAnimeSeed, loadSeason, loadTitleExtras } from '../../../../../lib/data';
 import type { SeasonDetail } from '../../../../../lib/extras';
 import { stillUrl } from '../../../../../lib/poster';
 import type { Anime } from '../../../../../lib/types';
@@ -61,7 +61,7 @@ async function tmdbView(a: Anime, n: number, back: string): Promise<View | null>
 /** One AniList season, with TMDB's episodes that aired between its start and the next season's. */
 async function anilistView(a: Anime, id: number, back: string): Promise<View | null> {
   const al = await loadAniList(a);
-  if (!al) throw new Error('AniList unavailable'); // shown as a retry message, never as a missing page
+  if (!al) throw new Error('AniList unavailable'); // an outage, never a missing page
   const index = al.seasons.findIndex((s) => s.anilistId === id);
   const season = al.seasons[index];
   if (!season) return null;
@@ -100,14 +100,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 export default async function SeasonPage({ params }: Props) {
   const { slug, number } = await params;
   const back = `/anime/${slug}`;
-  let view: View | null;
-  let a: Anime | null;
-  try {
-    [view, a] = await Promise.all([load(slug, number), anime(slug)]);
-  } catch {
-    await retryPageSoon(); // an outage must not stay on the cached page for hours
-    return <main><h1>Episodes unavailable</h1><p role="alert">The episode list could not be loaded. <Link href={`${back}/season/${number}`}>Try again</Link> or <Link href={back}>go back to the title</Link>.</p></main>;
-  }
+  // An outage throws: Next then keeps the last good page instead of saving an error.
+  const [view, a] = await Promise.all([load(slug, number), anime(slug)]);
   if (!view || !a) notFound();
   const today = new Date().toISOString().slice(0, 10);
   const summaries = view.episodes.length <= SUMMARY_LIMIT;

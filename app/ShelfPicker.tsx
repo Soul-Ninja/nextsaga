@@ -1,14 +1,13 @@
 'use client';
 
-import { SHELF_LABEL, SHELVES, type Shelf } from '../lib/lists';
-import type { Anime } from '../lib/types';
+import { SHELF_LABEL, SHELVES, type ListedAnime, type Shelf } from '../lib/lists';
 import { useLists } from './useLists';
 
 /**
  * Save a title to one of the visitor's lists: continue watching, plan to watch, completed or dropped. A native select, so it works the same
  * with a keyboard, a screen reader and a phone's own picker. Independent of Follow.
  */
-export function ShelfPicker({ anime, title }: { anime: Pick<Anime, 'id' | 'slug' | 'posterPath'>; title: string }) {
+export function ShelfPicker({ anime, title }: { anime: ListedAnime; title: string }) {
   const { lists, ready, shelve } = useLists();
   const shelf = lists[anime.id]?.shelf ?? '';
   return (

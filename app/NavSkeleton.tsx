@@ -9,6 +9,7 @@ function skeletonFor(path: string) {
   if (path === '/') return <HomeSkeleton />;
   if (path === '/radar') return <ListSkeleton what="this week’s releases" />;
   if (path === '/horizon') return <ListSkeleton what="Horizon" />;
+  if (path === '/news') return <ListSkeleton what="news" />;
   if (path === '/search') return <ListSkeleton what="search results" />;
   if (/^\/anime\/[^/]+\/season\/[^/]+$/.test(path)) return <ListSkeleton what="episodes" />;
   if (/^\/anime\/[^/]+$/.test(path)) return <TitleSkeleton />;

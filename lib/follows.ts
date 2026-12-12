@@ -1,9 +1,10 @@
+import { TAGS } from './genres';
 import type { Seed } from './types';
 
 // Keys keep the site's former name on purpose: renaming them would erase every visitor's saved follows.
 export const FOLLOWS_KEY = 'nextwatch:follows';
 export const FOLLOW_TITLES_KEY = 'nextwatch:follow-titles';
-export type FollowTitles = Record<string, { title: string; slug: string; posterPath?: string }>;
+export type FollowTitles = Record<string, { title: string; slug: string; posterPath?: string; tags?: string[] }>;
 /** A TMDB poster file path, never a full address (so a stored value cannot point anywhere else). */
 export const POSTER = /^\/[A-Za-z0-9_-]{1,100}\.(jpg|jpeg|png|webp)$/;
 
@@ -17,7 +18,7 @@ export function parseFollowTitles(raw: string | null): FollowTitles {
       typeof entry.title === 'string' && entry.title.trim().length > 0 && entry.title.length <= 500 &&
       typeof entry.slug === 'string' && /^[a-z0-9]+(-[a-z0-9]+)*$/.test(entry.slug) && entry.slug.length <= 150)
       .map(([id, entry]) => [id, { title: entry.title as string, slug: entry.slug as string,
-        ...(typeof entry.posterPath === 'string' && POSTER.test(entry.posterPath) && { posterPath: entry.posterPath }) }]));
+        ...(typeof entry.posterPath === 'string' && POSTER.test(entry.posterPath) && { posterPath: entry.posterPath }), ...(Array.isArray(entry.tags) && { tags: entry.tags.filter((t: unknown): t is string => typeof t === 'string' && TAGS.includes(t)) }) }]));
   } catch {
     return {};
   }
@@ -26,7 +27,7 @@ export function parseFollowTitles(raw: string | null): FollowTitles {
 export function withFollowTitles(seed: Seed, titles: FollowTitles): Seed {
   const known = new Set(seed.anime.map((a) => a.id));
   return { ...seed, anime: [...seed.anime, ...Object.entries(titles).filter(([id]) => !known.has(id))
-    .map(([id, entry]) => ({ id, slug: entry.slug, titles: { en: entry.title }, ...(entry.posterPath && { posterPath: entry.posterPath }) }))] };
+    .map(([id, entry]) => ({ id, slug: entry.slug, titles: { en: entry.title }, ...(entry.posterPath && { posterPath: entry.posterPath }), ...(entry.tags && { tags: entry.tags }) }))] };
 }
 
 /** Stored follow list -> anime ids. Anything unreadable becomes an empty list rather than an error. */

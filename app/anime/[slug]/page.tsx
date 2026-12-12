@@ -1,16 +1,16 @@
 import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
-import Link from 'next/link';
 import { withAnnouncedSeasons } from '../../../lib/anilist';
-import { loadAnimeSeed, loadAniList, loadDiscovery, loadSeed, loadTitleExtras, loadTrending, loadWikidata, retryPageSoon } from '../../../lib/data';
+import { loadAnimeSeed, loadAniList, loadDiscovery, loadTitleExtras, loadTrending, loadWikidata } from '../../../lib/data';
 import { titleOf } from '../../../lib/universe';
 import { AnimeDetail } from './AnimeDetail';
 import { SeedProvider } from '../../SeedProvider';
 
 type Props = { params: Promise<{ slug: string }> };
 
-export const dynamicParams = true; // search can resolve TMDB IDs that were not in the build-time selection
-export const generateStaticParams = async () => (await loadSeed()).anime.map((a) => ({ slug: a.slug }));
+// Made on the first visit, not during the build: a build would render ~200 titles at once against AniList's 30 requests
+// a minute, so every page shipped without characters and seasons and its first visitor after each deploy saw that copy.
+export const generateStaticParams = async () => [];
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const { slug } = await params;
@@ -21,13 +21,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 export default async function AnimePage({ params }: Props) {
   const { slug } = await params;
-  let seed;
-  try {
-    seed = await loadAnimeSeed(slug);
-  } catch {
-    await retryPageSoon(); // an outage must not stay on the cached page for hours
-    return <main><h1>Release details unavailable</h1><p role="alert">Release details could not be loaded. <Link href={`/anime/${encodeURIComponent(slug)}`}>Try again</Link>. Your saved follows have not changed.</p></main>;
-  }
+  const seed = await loadAnimeSeed(slug); // a TMDB outage throws: Next then keeps the last good page instead of saving an error
   const anime = seed?.anime.find((a) => a.slug === slug);
   if (!seed || !anime) notFound();
   // Banner, trailer, staff, cast, tags and similar anime; both loaders return empty rather than fail the page.

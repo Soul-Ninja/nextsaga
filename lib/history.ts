@@ -4,6 +4,7 @@ import type { ReleaseEvent, ReleaseWindow, Seed } from './types';
 export interface HistoryEntry {
   window: ReleaseWindow;
   lastSeen: string;
+  firstSeen?: string; // unknown for releases already there when recording began
   history: NonNullable<ReleaseEvent['history']>;
 }
 
@@ -41,16 +42,17 @@ export function parseSnapshot(raw: unknown): HistorySnapshot {
 export function updateSnapshot(snapshot: HistorySnapshot, seed: Seed, now: string): { snapshot: HistorySnapshot; changes: number } {
   const events: Record<string, HistoryEntry> = {};
   let changes = 0;
+  const recording = Object.keys(snapshot.events).length > 0; // in the very first snapshot everything would look new
   for (const e of seed.events) {
     const old = snapshot.events[e.id];
     if (!old) {
-      events[e.id] = { window: e.window, lastSeen: now, history: [] };
+      events[e.id] = { window: e.window, lastSeen: now, ...(recording && { firstSeen: now }), history: [] };
     } else if (sameWindow(old.window, e.window)) {
       events[e.id] = { ...old, lastSeen: now };
     } else {
       changes += 1;
       events[e.id] = {
-        window: e.window, lastSeen: now,
+        ...old, window: e.window, lastSeen: now,
         history: [...old.history, { changedAt: now, previous: old.window, evidenceId: e.evidenceIds[0]! }],
       };
     }
@@ -79,7 +81,8 @@ export function withHistory(seed: Seed, snapshot: HistorySnapshot): Seed {
     ...seed,
     events: seed.events.map((e) => {
       const stored = snapshot.events[e.id]?.history.filter((h) => evidenceIds.has(h.evidenceId)) ?? [];
-      return stored.length ? { ...e, history: [...(e.history ?? []), ...stored] } : e;
+      const firstSeen = snapshot.events[e.id]?.firstSeen;
+      return { ...e, ...(firstSeen && { firstSeen }), ...(stored.length > 0 && { history: [...(e.history ?? []), ...stored] }) };
     }),
   };
 }

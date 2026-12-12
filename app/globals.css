@@ -74,6 +74,8 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
   .header-star { grid-column: 2; grid-row: 2; justify-self: end; width: 44px; justify-content: center; padding: 0; }
   .header-star .gh-label, .header-star .star { display: none; }
   .site-search { width: 100%; }
+  .main-nav { gap: 0; }
+  .main-nav a { padding: 0 0.6rem; } /* four links beside the star on a 375px phone */
   .site-search input { padding-inline: 0.6rem; }
   .site-search input::placeholder { font-size: 0.875rem; } /* "Search 11,000+ anime" fits a 375px phone */
   .wordmark { height: 1.15rem; }
@@ -455,7 +457,7 @@ main.wide > * { max-width: none; }
 .season-strip a { display: grid; gap: 0.15rem; padding: 0.85rem 0 0.25rem; border-top: 2px solid var(--line); color: var(--text); text-decoration: none; transition: border-color 0.15s; }
 .season-strip a:hover { border-top-color: var(--text); }
 .season-strip a:focus-visible { outline-offset: 4px; border-radius: 2px; }
-.season-strip li:first-child a { border-top-color: var(--signal); } /* the season we are in */
+.season-strip a[aria-current], .season-strip:not(:has([aria-current])) li:first-child a { border-top-color: var(--signal); } /* the chosen season, else the one we are in */
 .season-label { color: var(--muted); font-size: 0.78rem; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase; }
 .season-name { font-family: var(--display); font-size: clamp(1.5rem, 3vw, 2rem); font-weight: 700; line-height: 1.05; text-transform: uppercase; }
 .season-count { color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
@@ -475,7 +477,7 @@ main.wide > * { max-width: none; }
   .genre-chips li { flex: none; }
 }
 
-.horizon-bucket { margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 1.25rem; border-top: 1px solid var(--line); scroll-margin-top: 1rem; }
+.horizon-bucket { margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 1.25rem; border-top: 1px solid var(--line); }
 .bucket-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.25rem 1rem; }
 .bucket-head h2 { font-size: clamp(1.9rem, 4.5vw, 2.75rem); }
 .bucket-sub { color: var(--muted); font-weight: 600; font-variant-numeric: tabular-nums; }
@@ -862,3 +864,58 @@ html[data-navigating] body > main { display: none; }
 .similar .poster-grid { margin-top: 1.25rem; }
 .similar-label { margin: 0; color: var(--radar); font-size: 0.85rem; font-weight: 600; }
 .similar-why::first-letter { text-transform: uppercase; }
+
+/* ---- News: the headline carries each card. A label says how sure the story is, in words as well as colour. */
+.news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 clamp(1.5rem, 3vw, 2.5rem); list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.news-grid > li, .news-list > li { display: grid; border-top: 1px solid var(--line); }
+.news-list { list-style: none; margin: 0.75rem 0 0; padding: 0; }
+.news-card { position: relative; display: grid; align-content: start; padding: 1rem 0; }
+.news-has-art { grid-template-columns: 4.5rem minmax(0, 1fr); gap: 1rem; }
+.news-art { display: block; width: 100%; height: auto; aspect-ratio: 2 / 3; object-fit: cover; border-radius: 6px; background: var(--surface); }
+.news-body { display: grid; align-content: start; gap: 0.4rem; min-width: 0; }
+.news-card h3 { font-size: 1.02rem; line-height: 1.35; overflow-wrap: anywhere; text-wrap: pretty; }
+.news-card h3 a { color: var(--text); text-decoration: none; }
+.news-card h3 a::after { content: ''; position: absolute; inset: 0; }
+.news-card:hover h3 a { text-decoration: underline; text-underline-offset: 0.2em; }
+.news-card h3 a:focus-visible { outline: none; }
+.news-card h3 a:focus-visible::after { outline: 2px solid var(--radar); outline-offset: 2px; border-radius: 6px; }
+.news-tags { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; font-size: 0.82rem; font-weight: 600; }
+.news-status { color: var(--muted); font-weight: 600; }
+.news-confirmed, .news-mine { color: var(--radar); }
+.news-rumour { color: var(--pink); }
+.news-prediction { color: #b48cff; } /* the brand violet, lifted to read on black */
+.news-note { font-size: 0.92rem; }
+.news-source { font-size: 0.85rem; }
+.news-lead { margin-top: 1.5rem; padding: clamp(1rem, 3vw, 2rem); border-radius: 14px; background: var(--surface); grid-template-columns: clamp(5.5rem, 26%, 15rem) minmax(0, 1fr); gap: clamp(1rem, 4vw, 3rem); align-items: center; }
+.news-lead .news-art { border-radius: 10px; }
+.news-lead h3 { font-family: var(--display); font-size: clamp(1.35rem, 4vw, 2.9rem); font-weight: 700; line-height: 1.08; text-wrap: balance; }
+.news-lead .news-body { gap: 0.8rem; align-content: center; }
+.news-nav { margin: 0.25rem 0 0; }
+.news-heading { margin-top: 2rem; }
+.news-key { display: grid; gap: 0.35rem; margin: 3rem 0 0; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.9rem; }
+.news-key div { display: flex; flex-wrap: wrap; gap: 0 0.6rem; }
+.news-key dd { margin: 0; }
+
+/* ---- For you: what comes from the visitor's follows sits on its own panel, so it never reads as what everyone sees. */
+.for-you { margin-block: clamp(2rem, 5vw, 3.5rem); padding: clamp(1rem, 3vw, 1.75rem); border: 1px solid rgb(79 224 204 / 0.3); border-radius: 14px; background: rgb(79 224 204 / 0.05); }
+.for-you-next { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 20rem), 1fr)); gap: 0 clamp(1.5rem, 3vw, 2.5rem); margin-top: 0.5rem; }
+.for-you .news-grid { margin-top: 1rem; }
+.for-you .news-grid > li, .for-you .preview-link { border-color: rgb(79 224 204 / 0.16); }
+.pick-why { color: var(--radar); font-size: 0.85rem; font-weight: 600; overflow-wrap: anywhere; }
+
+/* ---- My Universe: what is next beside what is new, then the library at full width. */
+.mine-top { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 2.5rem clamp(2rem, 5vw, 4.5rem); align-items: start; margin-bottom: clamp(2.5rem, 6vw, 4rem); }
+@media (max-width: 62rem) { .mine-top { grid-template-columns: minmax(0, 1fr); } }
+.mine-next { display: grid; grid-template-columns: clamp(6.5rem, 24vw, 12rem) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2rem); align-items: center; margin: 1rem 0 0.75rem; }
+.mine-next .poster { border-radius: 10px; }
+.mine-next h3 { font-family: var(--display); font-size: clamp(1.4rem, 3vw, 2.1rem); line-height: 1.1; text-wrap: balance; }
+.mine-next h3 a { color: var(--text); text-decoration: none; }
+.mine-next h3 a:hover { text-decoration: underline; text-underline-offset: 0.2em; }
+.calendar-link { display: inline-flex; align-items: center; min-height: 36px; font-size: 0.9rem; font-weight: 600; }
+@media (pointer: coarse) { .calendar-link { min-height: 44px; } }
+.mine-next .calendar-link { margin-top: 0.75rem; }
+/* In a row the link belongs to the title above it: lined up with its text, with the divider below both. */
+.mine-top .preview-list li { border-bottom: 1px solid var(--line); }
+.mine-top .preview-link { border-bottom: 0; }
+.mine-top .preview-list .calendar-link { margin: -0.5rem 0 0.4rem 3.6rem; }
+.mine-library { margin-bottom: 0.75rem; }

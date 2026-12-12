@@ -3,13 +3,14 @@
 import Link from 'next/link';
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { isPosterPath, posterUrl } from '../lib/poster';
-import { heroSlides, pinnedHighlight, releaseLabel } from '../lib/showcase';
+import { daysUntil, heroSlides, pinnedHighlight, releaseLabel } from '../lib/showcase';
 import { titleOf, whereLabel } from '../lib/universe';
 import { FeaturedCountdown } from './Countdown';
 import { FollowButton } from './FollowButton';
 import { Poster } from './Poster';
 import { useSeed } from './SeedProvider';
 import { useHeroPin } from './useHeroPin';
+import { useMine } from './useMine';
 import { useViewer } from './useViewer';
 
 const ROTATE_MS = 20_000; // slow on purpose: the hero changes rarely enough to read, and pinning stops it
@@ -43,6 +44,7 @@ export function Apex({ builtAt, trending }: { builtAt: string; trending: string[
   const seed = useSeed();
   const view = useViewer(builtAt);
   const { pin, ready, setPin } = useHeroPin();
+  const mine = useMine(view.now);
   const reduced = useReducedMotion();
   const [index, setIndex] = useState(0);
   const [hovered, setHovered] = useState(false);
@@ -56,7 +58,11 @@ export function Apex({ builtAt, trending }: { builtAt: string; trending: string[
     requestAnimationFrame(() => hero.current?.querySelector<HTMLElement>(focus)?.focus());
   };
 
-  const slides = heroSlides(seed, view.now, trending);
+  // A followed title with a release in the next two weeks opens the slideshow; the rest stays what everyone sees.
+  const soon = mine.ready ? mine.next().find((i) => i.next && (daysUntil(i.next, view.now, view.zone) ?? 99) <= 14) : undefined;
+  const own = soon && pinnedHighlight(seed, view.now, soon.anime.id);
+  const general = heroSlides(seed, view.now, trending);
+  const slides = own ? [own, ...general.filter((h) => h.anime.id !== own.anime.id)].slice(0, Math.max(general.length, 1)) : general;
   const pinned = pin ? pinnedHighlight(seed, view.now, pin) : null;
   const pinGone = pin !== null && !pinned; // the pinned title has nothing upcoming any more
   const count = pinned ? 1 : slides.length;
@@ -80,7 +86,7 @@ export function Apex({ builtAt, trending }: { builtAt: string; trending: string[
 
   const { anime, next } = item;
   const title = titleOf(anime);
-  const facts = [releaseLabel(item), whereLabel(next)].filter(Boolean).join(' · ');
+  const facts = [item === own && 'You follow this', releaseLabel(item), whereLabel(next)].filter(Boolean).join(' · ');
   const go = (to: number) => {
     const n = (to + count) % count;
     setMoved(true);

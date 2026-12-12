@@ -33,7 +33,7 @@ export const viewport: Viewport = { themeColor: '#000000', colorScheme: 'dark' }
 
 // Every link goes to a real page or filter on the site; nothing here promises a page that does not exist.
 const FOOTER_LINKS: Array<[heading: string, links: Array<[label: string, href: string]>]> = [
-  ['Release dates', [['This week on the Radar', '/radar'], ['All upcoming anime', '/horizon'], ['Upcoming movies', '/horizon?format=MOVIE'], ['TV series and seasons', '/horizon?format=TV'], ['Trending this week', '/#trending']]],
+  ['Release dates', [['This week on the Radar', '/radar'], ['All upcoming anime', '/horizon'], ['Upcoming movies', '/horizon?format=MOVIE'], ['TV series and seasons', '/horizon?format=TV'], ['Trending this week', '/#trending'], ['News', '/news']]],
   ['Genres', [['Action', '/horizon?genre=Action'], ['Fantasy', '/horizon?genre=Fantasy'], ['Isekai', '/horizon?genre=Isekai'], ['Romance', '/horizon?genre=Romance'], ['Comedy', '/horizon?genre=Comedy'], ['Sci-Fi', '/horizon?genre=Sci-Fi']]],
   ['Your universe', [['My Universe', '/my-universe'], ['Search all anime', '/search'], ['Report a correction', CORRECTIONS_URL]]],
   ['Nextsaga', [['About', '/about'], ['How dates work', '/about#method'], ['Data sources', '/about#data'], ['Privacy', '/privacy'], ['Terms of use', '/terms']]],
@@ -93,7 +93,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                   {/* eslint-disable-next-line @next/next/no-img-element -- a 2 KB SVG; next/image does not optimise SVG */}
                   <img src="/tmdb-logo.svg" alt="TMDB" width={47} height={20} className="tmdb-logo-img" />
                 </a>
-                <span>Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>; streaming data from <a href="https://www.justwatch.com" rel="noopener noreferrer">JustWatch</a>. Artwork © its rights holders.</span>
+                <span>Data and images from <a href="https://www.themoviedb.org" rel="noopener noreferrer">TMDB</a>, <a href="https://anilist.co" rel="noopener noreferrer">AniList</a> and <a href="https://myanimelist.net" rel="noopener noreferrer">MyAnimeList</a>; streaming data from <a href="https://www.justwatch.com" rel="noopener noreferrer">JustWatch</a>; news from <a href="https://www.animenewsnetwork.com" rel="noopener noreferrer">Anime News Network</a>. Artwork © its rights holders.</span>
               </p>
             )}
           </div>

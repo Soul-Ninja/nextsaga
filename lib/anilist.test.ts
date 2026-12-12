@@ -299,3 +299,15 @@ describe('AniList by Wikidata ID', () => {
     expect(JSON.parse(String((fetchImpl.mock.calls[0] as unknown as [string, RequestInit])[1].body)).variables).toEqual({ id: 42 });
   });
 });
+
+describe('several AniList entries with the same title', () => {
+  const same = (id: number, format: string) => ({ id, format, title: { romaji: 'Tanuki to Kitsune', native: 'タヌキとキツネ' } });
+  const pick = (...media: unknown[]) => pickCharacters({ data: { Page: { media } } }, ['Tanuki and Kitsune', 'タヌキとキツネ'], 'TV')?.anilistId;
+  it('takes the one made for TV over a web short, as TMDB files it as a TV series', () => {
+    expect(pick(same(121802, 'ONA'), same(218011, 'TV_SHORT'))).toBe(218011);
+  });
+  it('still gives none when two TV series, or only web entries, share the title', () => {
+    expect(pick(same(1, 'TV'), same(2, 'TV'))).toBeUndefined();
+    expect(pick(same(1, 'ONA'), same(2, 'ONA'))).toBeUndefined();
+  });
+});

@@ -53,16 +53,18 @@ const text = (v: unknown): v is string => typeof v === 'string' && v.trim().leng
 
 /**
  * The characters of the one AniList entry titled exactly like this title (and of the same kind, film or series), or
- * null when none or several match: a wrong title's characters are worse than none. With `anilistId` (from Wikidata)
+ * null when none or several match: a wrong title's characters are worse than none. Between a TV series and a web short
+ * of the same name the TV one is meant, as TMDB files it. With `anilistId` (from Wikidata)
  * that entry is taken instead of matching titles. Main characters come first.
  */
 export function pickCharacters(data: unknown, titles: string[], format: 'TV' | 'MOVIE', anilistId?: number): AniListTitle | null {
   const wanted = new Set(titles.map(fold).filter(Boolean));
-  const media = rows(row(data) && row(data.data) && row(data.data.Page) ? data.data.Page.media : undefined).filter((m) => {
+  const matches = rows(row(data) && row(data.data) && row(data.data.Page) ? data.data.Page.media : undefined).filter((m) => {
     const t = row(m.title) ? m.title : {};
     return Number.isSafeInteger(m.id) && (m.id as number) > 0 && (format === 'MOVIE') === (m.format === 'MOVIE') &&
       (anilistId !== undefined ? m.id === anilistId : [t.english, t.romaji, t.native].some((x) => text(x) && wanted.has(fold(x))));
   });
+  const media = matches.length > 1 ? matches.filter((m) => m.format === 'TV' || m.format === 'TV_SHORT') : matches;
   if (media.length !== 1) return null;
   const m = media[0]!;
   const characters = rows(row(m.characters) ? m.characters.edges : undefined).flatMap((e): Character[] => {

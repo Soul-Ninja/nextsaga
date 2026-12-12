@@ -1,4 +1,5 @@
 import type { Anime, Seed } from './types';
+import { TAGS, tagsOf } from './genres';
 import { parseFollows, parseFollowTitles, POSTER, type FollowTitles } from './follows';
 
 /**
@@ -11,7 +12,7 @@ export const LISTS_KEY = 'nextsaga:lists';
 export const SHELVES = ['watching', 'plan', 'watched', 'dropped'] as const;
 export type Shelf = (typeof SHELVES)[number];
 export const SHELF_LABEL: Record<Shelf, string> = { watching: 'Continue watching', plan: 'Plan to watch', watched: 'Completed', dropped: 'Dropped' };
-export interface Saved { shelf: Shelf; title: string; slug: string; posterPath?: string; savedAt: string }
+export interface Saved { shelf: Shelf; title: string; slug: string; posterPath?: string; tags?: string[]; savedAt: string }
 export type Lists = Record<string, Saved>;
 
 const ID = /^[a-z0-9-]{1,100}$/;
@@ -24,7 +25,7 @@ function entry(value: unknown): Saved | null {
   if (!isShelf(v.shelf) || typeof v.title !== 'string' || !v.title.trim() || v.title.length > 500) return null;
   if (typeof v.slug !== 'string' || !SLUG.test(v.slug) || v.slug.length > 150) return null;
   const savedAt = typeof v.savedAt === 'string' && !Number.isNaN(Date.parse(v.savedAt)) ? v.savedAt : new Date(0).toISOString();
-  return { shelf: v.shelf, title: v.title, slug: v.slug, ...(typeof v.posterPath === 'string' && POSTER.test(v.posterPath) && { posterPath: v.posterPath }), savedAt };
+  return { shelf: v.shelf, title: v.title, slug: v.slug, ...(typeof v.posterPath === 'string' && POSTER.test(v.posterPath) && { posterPath: v.posterPath }), ...(Array.isArray(v.tags) && { tags: v.tags.filter((t: unknown): t is string => typeof t === 'string' && TAGS.includes(t)) }), savedAt };
 }
 
 /** Stored lists -> lists. Anything unreadable is dropped, never an error, so one bad entry cannot lose the rest. */
@@ -41,12 +42,14 @@ export function parseLists(raw: string | null): Lists {
   }
 }
 
+export type ListedAnime = Pick<Anime, 'id' | 'slug' | 'posterPath' | 'tags' | 'genres'>;
+
 /** Puts a title on a shelf, moves it, or (shelf null) takes it off its shelf. */
-export function setShelf(lists: Lists, anime: Pick<Anime, 'id' | 'slug' | 'posterPath'>, title: string, shelf: Shelf | null, now: string): Lists {
+export function setShelf(lists: Lists, anime: ListedAnime, title: string, shelf: Shelf | null, now: string): Lists {
   const rest = { ...lists };
   delete rest[anime.id];
   if (!shelf) return rest;
-  return { ...rest, [anime.id]: { shelf, title, slug: anime.slug, ...(anime.posterPath && POSTER.test(anime.posterPath) && { posterPath: anime.posterPath }), savedAt: now } };
+  return { ...rest, [anime.id]: { shelf, title, slug: anime.slug, ...(anime.posterPath && POSTER.test(anime.posterPath) && { posterPath: anime.posterPath }), ...(tagsOf(anime).length > 0 && { tags: tagsOf(anime) }), savedAt: now } };
 }
 
 /** The ids on one shelf, most recently saved first. */
@@ -57,7 +60,7 @@ export const onShelf = (lists: Lists, shelf: Shelf) =>
 export function withSavedTitles(seed: Seed, lists: Lists): Seed {
   const known = new Set(seed.anime.map((a) => a.id));
   return { ...seed, anime: [...seed.anime, ...Object.entries(lists).filter(([id]) => !known.has(id))
-    .map(([id, s]) => ({ id, slug: s.slug, titles: { en: s.title }, ...(s.posterPath && { posterPath: s.posterPath }) }))] };
+    .map(([id, s]) => ({ id, slug: s.slug, titles: { en: s.title }, ...(s.posterPath && { posterPath: s.posterPath }), ...(s.tags && { tags: s.tags }) }))] };
 }
 
 // ---- Backup: one file holding follows and lists, since nothing is stored anywhere but this browser.

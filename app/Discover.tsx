@@ -64,7 +64,7 @@ export function Explore({ builtAt }: { builtAt: string }) {
       <ul className="explore-list">
         {groups.map((g) => (
           <li key={g.bucket}>
-            <Link href={`/horizon#h-${g.bucket}`}>{g.heading}</Link>
+            <Link href={`/horizon?season=${g.bucket}`}>{g.heading}</Link>
             <span className="count"><span className="sr-only">Titles: </span>{g.items.length}</span>
           </li>
         ))}

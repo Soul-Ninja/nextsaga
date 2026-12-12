@@ -1,8 +1,7 @@
 'use client';
 
 import { useSyncExternalStore } from 'react';
-import { LISTS_KEY, parseLists, setShelf, type Lists, type Shelf } from '../lib/lists';
-import type { Anime } from '../lib/types';
+import { LISTS_KEY, parseLists, setShelf, type ListedAnime, type Lists, type Shelf } from '../lib/lists';
 
 // The same shape as useFollows: one shared copy of the browser's saved lists for every component on the page.
 interface ListsState { lists: Lists; ready: boolean }
@@ -50,7 +49,7 @@ function save(lists: Lists) {
   publish({ lists, ready: true });
 }
 
-const shelve = (anime: Pick<Anime, 'id' | 'slug' | 'posterPath'>, title: string, shelf: Shelf | null) =>
+const shelve = (anime: ListedAnime, title: string, shelf: Shelf | null) =>
   save(setShelf(getSnapshot().lists, anime, title, shelf, new Date().toISOString()));
 
 /** The visitor's saved lists (plan to watch, watched, dropped), kept in this browser's localStorage. */

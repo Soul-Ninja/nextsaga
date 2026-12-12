@@ -44,7 +44,7 @@ test.describe('with a fixed timezone', () => {
 
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Universe' }).click();
     await expect(page).toHaveURL(/\/my-universe$/);
-    await expect(page.getByRole('main').getByRole('link', { name: 'Starfall Courier' })).toBeVisible();
+    await expect(page.locator('.shelf-grid').getByRole('link', { name: 'Starfall Courier' })).toBeVisible();
     await page.getByRole('button', { name: 'Following Starfall Courier' }).click();
     await expect(page.getByText('You’re not following anything yet.')).toBeVisible();
   });
@@ -100,7 +100,7 @@ test.describe('with a fixed timezone', () => {
     await page.getByRole('button', { name: 'Follow Starfall Courier' }).first().click();
     await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Universe' }).click();
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Add to calendar' }).click();
+    await page.getByRole('button', { name: 'Download all as a calendar file' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toBe('nextsaga-follows.ics');
     const ics = (await import('node:fs')).readFileSync(await file.path(), 'utf8');
@@ -150,6 +150,42 @@ test.describe('with a fixed timezone', () => {
     await expect(page).toHaveURL(/\/horizon\?genre=Fantasy$/);
     await expect(page.getByRole('main').getByRole('link', { name: 'Glass Orchard Season 2' })).toBeVisible();
     await expect(page.getByRole('main').getByRole('link', { name: 'Lantern Tide' })).toHaveCount(0);
+  });
+
+  test('choosing a season on Horizon shows only it, without moving the page, and keeps the format', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/horizon?format=TV');
+    const strip = page.getByRole('navigation', { name: 'Filter by season' }).getByRole('link');
+    const buckets = page.locator('.horizon-bucket');
+    await expect(page.getByText(/until the page finishes loading/)).toHaveCount(0); // the browser's date decides the seasons
+    const all = await buckets.count();
+    expect(all).toBeGreaterThan(1);
+    await strip.last().click();
+    await expect(buckets).toHaveCount(1);
+    await expect(page).toHaveURL(/format=TV&season=/);
+    expect(await page.evaluate(() => scrollY)).toBe(0);
+    await expect(strip).toHaveCount(all); // the others stay one click away
+    await page.getByRole('link', { name: 'Show all seasons' }).click();
+    await expect(buckets).toHaveCount(all);
+  });
+
+  test('following a title gives the home page and My Universe their own sections, and News a page with its sources', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/');
+    await expect(page.getByRole('heading', { name: 'For you', exact: true })).toHaveCount(0); // nobody to personalise for yet
+    await page.addInitScript(() => localStorage.setItem('nextwatch:follows', JSON.stringify(['a-lantern', 'a-starfall'])));
+    await page.reload();
+    const mine = page.getByRole('region', { name: 'For you', exact: true });
+    await expect(mine.getByRole('link', { name: /Lantern Tide/ }).first()).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'This week’s Radar' })).toBeVisible(); // what everyone sees stays
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'My Universe' }).click();
+    await expect(page.getByRole('heading', { name: 'Upcoming for you' })).toBeVisible();
+    await expect(page.getByRole('region', { name: 'News on your titles' })).toContainText('Lantern Tide');
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'News' }).click();
+    await expect(page).toHaveURL(/\/news$/);
+    const story = page.getByRole('article').filter({ hasText: 'Lantern Tide' }).first();
+    await expect(story).toContainText('Reported');
+    await expect(story).toContainText('Nextsaga, from');
   });
 
   test('pin a title to the hero from its page, keep it after a reload, go back to the slideshow', async ({ page }) => {

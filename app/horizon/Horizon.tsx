@@ -93,19 +93,19 @@ function HorizonRow({ item, zone, now }: { item: Highlight; zone: string; now: s
 const plural = (n: number) => `${n} ${n === 1 ? 'title' : 'titles'}`;
 
 /**
- * Everything coming up, by when it can happen. A strip of seasons to jump between, filters for format and genre, then
+ * Everything coming up, by when it can happen. Filters for season, format and genre, then
  * each season as its own section: new series, new seasons and films as dated rows, weekly episodes as a compact list.
  * Dates stay exactly as precise as the source, and the filters are plain links, so all of it works without JavaScript.
  */
-export function Horizon({ format: param, genre: genreParam, builtAt }: { format?: string; genre?: string; builtAt: string }) {
+export function Horizon({ format: param, genre: genreParam, season: seasonParam, builtAt }: { format?: string; genre?: string; season?: string; builtAt: string }) {
   const seed = useSeed();
   const view = useViewer(builtAt);
   // Only offer formats that exist in the data, so no filter can lead to a guaranteed empty page.
   const FORMATS = [...new Set(seed.anime.flatMap((a) => a.format ?? []))];
 
   const format = FORMATS.find((f) => f === param); // ignore unknown values instead of showing nothing
-  const href = (f?: string, g?: string) => {
-    const q = new URLSearchParams({ ...(f && { format: f }), ...(g && { genre: g }) }).toString();
+  const href = (f?: string, g?: string, s = seasonParam) => {
+    const q = new URLSearchParams({ ...(f && { format: f }), ...(g && { genre: g }), ...(s && { season: s }) }).toString();
     return q ? `/horizon?${q}` : '/horizon';
   };
   const ofFormat = upcomingFor(seed, seed.anime.filter((a) => !format || a.format === format).map((a) => a.id), view.now)
@@ -122,6 +122,7 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
     if (genre) document.querySelector('.genre-chips a[aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   }, [genre]);
   const groups = horizonGroups(items, view.now).filter((g) => g.items.length > 0);
+  const season = groups.find((g) => g.bucket === seasonParam); // every season when none, or an empty one, is chosen
 
   return (
     <section aria-labelledby="horizon-heading" className="horizon">
@@ -132,17 +133,17 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
       </p>
 
       {groups.length > 0 && (
-        <nav aria-label="Jump to a season" className="season-strip">
+        <nav aria-label="Filter by season" className="season-strip">
           <ul>
             {groups.map((g) => {
               const [kicker, name] = g.season ? [g.label, g.season] : STRIP[g.bucket] ?? ['Coming up', g.label];
               return (
                 <li key={g.bucket}>
-                  <a href={`#h-${g.bucket}`}>
+                  <Link href={href(format, genre, g.bucket)} scroll={false} aria-current={g === season ? 'true' : undefined}>
                     <span className="season-label">{kicker}</span>
                     <span className="season-name">{name}</span>
                     <span className="season-count">{plural(g.items.length)}</span>
-                  </a>
+                  </Link>
                 </li>
               );
             })}
@@ -177,12 +178,13 @@ export function Horizon({ format: param, genre: genreParam, builtAt }: { format?
       </div>
 
       {groups.length === 0 && <p className="empty">No upcoming titles match this filter.</p>}
-      {groups.map((g) => {
+      {(season ? [season] : groups).map((g) => {
         return (
           <section key={g.bucket} id={`h-${g.bucket}`} className="horizon-bucket" aria-labelledby={`h-${g.bucket}-heading`}>
             <div className="bucket-head">
               <h2 id={`h-${g.bucket}-heading`}>{g.label}</h2>
               <p className="bucket-sub">{[g.season, plural(g.items.length)].filter(Boolean).join(' · ')}</p>
+              {season && <Link href={href(format, genre, '')} scroll={false}>Show all seasons</Link>}
             </div>
             {KINDS.map(({ key, label }) => {
               const list = (g.items as Highlight[]).filter((i) => (releaseType(i) ?? 'EPISODE') === key);

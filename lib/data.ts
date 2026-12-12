@@ -11,6 +11,8 @@ import { fetchAniList, fetchAniListUpcoming, withUpcomingSequels, type AniListTi
 import type { Anime, Seed } from './types';
 import { shared } from './http';
 import { fetchPerson, fetchStudioTitles, fetchTheme, kindOf, rankSimilar, titleTrivia, type PersonWork, type SimilarTitle, type TriviaItem } from './discovery';
+import { fetchAnn, linkNews, mergeNews, releaseNews, type NewsItem } from './news';
+import { EDITORIAL } from './newsEditorial';
 import { titleOf } from './universe';
 import { playable } from './youtube';
 import { fetchWikidataLinks, type WikidataLink } from './wikidata';
@@ -24,14 +26,14 @@ import { fetchWikidataLinks, type WikidataLink } from './wikidata';
 const BURST_MS = 10 * 60_000;
 
 /**
- * Keeps a source's last good list for 6 hours. A failed or empty refresh throws inside the data cache, so Next keeps
+ * Keeps a source's last good list (for 6 hours unless it moves faster). A failed or empty refresh throws inside the data cache, so Next keeps
  * serving the previous list instead of storing nothing: one bad MAL or AniList response cannot erase their dates.
  */
-const lastGood = <T,>(fetchList: () => Promise<T[]>, key: string) => shared(unstable_cache(async () => {
+const lastGood = <T,>(fetchList: () => Promise<T[]>, key: string, revalidate = 6 * 3600) => shared(unstable_cache(async () => {
   const list = await fetchList();
   if (list.length === 0) throw new Error(`${key}: empty response, keeping the last good copy`);
   return list;
-}, [key], { revalidate: 6 * 3600 }), BURST_MS);
+}, [key], { revalidate }), BURST_MS);
 
 // MAL adds expected times and announced sequels' dates; if it is missing or down, TMDB data is shown unchanged.
 const malShows = lastGood(() => fetchMalShows(process.env.MAL_CLIENT_ID!), 'mal-shows-v1');
@@ -101,7 +103,7 @@ const liveSeed = unstable_cache(
     return withHistory(await withSequels(tmdb), await storedHistory());
   },
   // Bump the version whenever the stored shape changes, or the old copy keeps being served for up to 6 hours.
-  ['live-seed-v9'], // v9: film dates carry their country's time zone
+  ['live-seed-v10'], // v10: when a release joined the schedule
   { revalidate: 6 * 3600 },
 );
 
@@ -120,6 +122,21 @@ export const loadSeed = cache(async (): Promise<Seed> => {
     // shortcut: reached only when no good copy has ever been cached; the notice page may then stay until the next refresh.
     return { fictional: false, unavailable: true, anime: [], events: [], evidence: [] };
   }
+});
+
+const ann = lastGood(() => fetchAnn(), 'ann-news-v1', 3600); // one request an hour, however many people read the news
+const NEWS_DAYS = 10;
+
+/** Every current story, newest first: the newsfeed, changes in the release data and hand-added ones. The feed failing costs only its own. */
+export const loadNews = cache(async (): Promise<NewsItem[]> => {
+  const seed = await loadSeed();
+  if (seed.fictional) return mergeNews(releaseNews(seed)); // sample data, labelled as such on every page
+  const feed = await ann().catch(async (error) => { console.warn('News: feed skipped, retrying within 10 minutes:', String(error)); await retryPageSoon(); return []; });
+  const since = new Date(Date.now() - NEWS_DAYS * 86_400_000).toISOString();
+  // The trending and all-time lists are loaded for the home page anyway; they add posters for shows with nothing scheduled.
+  const famous = (await Promise.all([loadTrending(), loadAllTime()])).flat().map((t): Anime => ({ id: t.id, slug: t.id, titles: { en: t.title }, ...(t.posterPath && { posterPath: t.posterPath }) }));
+  const known = new Set(seed.anime.map((a) => a.id));
+  return mergeNews(linkNews([...feed, ...EDITORIAL], [...seed.anime, ...famous.filter((a) => !known.has(a.id))]), releaseNews(seed)).filter((n) => n.publishedAt >= since || EDITORIAL.some((e) => e.id === n.id));
 });
 
 export async function loadSearch(query: string, page: number): Promise<CatalogSearch> {
@@ -221,7 +238,7 @@ const cachedAniList = unstable_cache(
     const ok = new Set(await playable(title.seasons.flatMap((s) => s.trailer ?? []), (key) => key));
     return { ...title, seasons: title.seasons.map(({ trailer, ...s }) => ({ ...s, ...(trailer && ok.has(trailer) && { trailer }) })) };
   },
-  ['anilist-v8'], { revalidate: 6 * 3600 }, // v8: only playable season trailers
+  ['anilist-v9'], { revalidate: 6 * 3600 }, // v9: a TV series wins over a web short of the same name
 );
 
 // Wikidata's TMDB -> AniList ID and official-site table: one request a day; none (title matching only) if it fails.
@@ -237,22 +254,17 @@ export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
   }
 }
 
-// A page that rendered with a gap (no AniList, or TMDB down) calls this to be rebuilt soon: a cached value with a short
+// A page that rendered with a gap (no AniList, or no TMDB extras) calls this to be rebuilt soon: a cached value with a short
 // life lowers the whole page's refresh time (Next's ISR takes the shortest), so it retries in 10 minutes, not 6 hours.
 const quickRetry = unstable_cache(async () => true, ['page-retry'], { revalidate: 600 });
-export const retryPageSoon = async () => { await quickRetry(); };
+const retryPageSoon = async () => { await quickRetry(); };
 
 /**
- * A title's characters and seasons from AniList, or null. Skipped with fictional data and while building: a build
- * renders ~200 title pages at once and AniList allows 30 requests a minute. A page built without them, or whose
- * request was turned away, is refreshed again within 10 minutes and gets them once AniList answers.
+ * A title's characters and seasons from AniList, or null with fictional data. Title pages are made one at a time as they
+ * are visited, which keeps within AniList's 30 requests a minute; one turned away is rebuilt within 10 minutes.
  */
 export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   if (!process.env.TMDB_TOKEN) return null;
-  if (process.env.NEXT_PHASE === 'phase-production-build') {
-    await retryPageSoon();
-    return null;
-  }
   try {
     const { anilistId } = await loadWikidata(anime);
     return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV', anilistId);

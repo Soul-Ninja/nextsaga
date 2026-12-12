@@ -1,4 +1,4 @@
-import type { ReleaseEvent, Seed } from './types';
+import type { Anime, ReleaseEvent, Seed } from './types';
 import { episodeLabel, isUpcoming, titleOf, whereLabel } from './universe';
 
 /**
@@ -10,7 +10,7 @@ import { episodeLabel, isUpcoming, titleOf, whereLabel } from './universe';
 export interface CalendarExport { ics: string; events: number; undated: number }
 
 // Text values escape backslash, semicolon, comma and newlines (RFC 5545 §3.3.11).
-const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
+const esc = (s: string) => s.replace(/\\/g, '\\\\').replace(/;/g, '\\;').replace(/,/g, '\\,').replace(/\r?\n/g, '\\n');
 
 // Lines longer than 75 octets continue on the next line after a space (§3.1); counted in UTF-8 bytes, never splitting a character.
 function fold(line: string): string {
@@ -39,6 +39,26 @@ function when(event: ReleaseEvent): string[] | null {
   return null;
 }
 
+/** What the event is called and says. A time taken from the weekly slot is marked in the name, where every calendar shows it. */
+function describe(event: ReleaseEvent, a: Anime, siteUrl: string): { summary: string; details: string } {
+  const w = event.window;
+  const timeNote = w.precision === 'EXACT'
+    ? (event.expectedTime ? 'Expected time from the weekly broadcast slot, not yet confirmed.' : '')
+    : `Date only, no time announced${w.precision === 'DAY' && w.timezone ? ` (date in ${w.timezone.replace(/_/g, ' ')})` : ''}.`;
+  return {
+    summary: `${[titleOf(a), episodeLabel(event)].filter(Boolean).join(' · ')}${event.expectedTime ? ' (expected time)' : ''}`,
+    details: [whereLabel(event), timeNote, 'Dates can change: check the page before you rely on it.', `${siteUrl}/anime/${a.slug}`].filter(Boolean).join('\n'),
+  };
+}
+
+/** Google Calendar's "new event" page filled in with one release, or null when no day is known (never an invented one). */
+export function googleCalendarUrl(event: ReleaseEvent, a: Anime, siteUrl: string): string | null {
+  const dates = when(event)?.map((l) => l.slice(l.indexOf(':') + 1));
+  if (!dates) return null;
+  const { summary, details } = describe(event, a, siteUrl);
+  return `https://calendar.google.com/calendar/render?${new URLSearchParams({ action: 'TEMPLATE', text: summary, dates: `${dates[0]}/${dates[1] ?? dates[0]}`, details })}`;
+}
+
 export function calendarFor(seed: Seed, animeIds: string[], now: string, siteUrl: string): CalendarExport {
   const wanted = new Set(animeIds);
   const anime = new Map(seed.anime.map((a) => [a.id, a]));
@@ -50,14 +70,9 @@ export function calendarFor(seed: Seed, animeIds: string[], now: string, siteUrl
     if (!a || !wanted.has(event.animeId) || !isUpcoming(event, now)) continue;
     const dates = when(event);
     if (!dates) { undated++; continue; }
-    const what = episodeLabel(event);
-    const w = event.window;
-    const timeNote = w.precision === 'EXACT'
-      ? (event.expectedTime ? 'Expected time from the weekly broadcast slot, not yet confirmed.' : '')
-      : `Date only, no time announced${w.precision === 'DAY' && w.timezone ? ` (date in ${w.timezone.replace(/_/g, ' ')})` : ''}.`;
-    const description = [whereLabel(event), timeNote, 'Dates can change: download a fresh calendar from My Universe to update.', `${siteUrl}/anime/${a.slug}`].filter(Boolean).join('\n');
+    const { summary, details } = describe(event, a, siteUrl);
     lines.push('BEGIN:VEVENT', `UID:${event.id}@nextsaga`, `DTSTAMP:${stamp(new Date(now).toISOString())}`, ...dates,
-      `SUMMARY:${esc([titleOf(a), what].filter(Boolean).join(' · '))}`, `DESCRIPTION:${esc(description)}`, `URL:${siteUrl}/anime/${a.slug}`,
+      `SUMMARY:${esc(summary)}`, `DESCRIPTION:${esc(details)}`, `URL:${siteUrl}/anime/${a.slug}`,
       'TRANSP:TRANSPARENT', // a release never shows the viewer as busy
       // A reminder 30 minutes before a timed release, or at 9 AM on a date-only day; calendars that ignore imported reminders use their own.
       'BEGIN:VALARM', 'ACTION:DISPLAY', `TRIGGER:${event.window.precision === 'EXACT' ? '-PT30M' : 'PT9H'}`, `DESCRIPTION:${esc(titleOf(a))}`, 'END:VALARM',

@@ -58,13 +58,13 @@ function toggle(animeId: string, label?: Label) {
 }
 
 /**
- * Refreshes a followed title's stored label (title, link, poster) from the page being viewed, so follows saved before
+ * Refreshes a followed title's stored label (title, link, poster, genres) from the page being viewed, so follows saved before
  * posters were stored, or whose poster changed, show the current one in My Universe. Writes only when something differs.
  */
 function remember(animeId: string, label: Label) {
   const { ids, titles } = getSnapshot();
   const old = titles[animeId];
-  if (!ids.includes(animeId) || (old && old.title === label.title && old.slug === label.slug && old.posterPath === label.posterPath)) return;
+  if (!ids.includes(animeId) || JSON.stringify(old) === JSON.stringify(label)) return;
   const next = { ...titles, [animeId]: label };
   try {
     localStorage.setItem(FOLLOW_TITLES_KEY, JSON.stringify(next));

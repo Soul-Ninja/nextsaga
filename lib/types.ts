@@ -52,6 +52,7 @@ export interface ReleaseEvent {
   lastVerifiedAt?: string;
   updatedAt: string;
   history?: Array<{ changedAt: string; previous: ReleaseWindow; evidenceId: string }>;
+  firstSeen?: string; // when it joined the schedule, for releases that appeared after recording began
 }
 
 export interface SourceEvidence {
