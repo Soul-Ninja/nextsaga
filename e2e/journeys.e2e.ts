@@ -231,6 +231,26 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByRole('timer')).toHaveCount(0);
     await expect(page.getByText('The scheduled time has passed.')).toBeVisible();
   });
+
+  test('My Universe paginates large lists into 24-item pages', async ({ page }) => {
+    await page.addInitScript(() => {
+      const lists: Record<string, { shelf: string; title: string; slug: string; addedAt: string }> = {};
+      for (let i = 1; i <= 30; i++) {
+        lists[`tmdb-tv-${900 + i}`] = { shelf: 'watched', title: `Sample Title ${i}`, slug: `tmdb-tv-${900 + i}`, addedAt: '2026-12-01T00:00:00Z' };
+      }
+      localStorage.setItem('nextsaga:lists', JSON.stringify(lists));
+    });
+    await page.goto('/my-universe');
+    await page.getByRole('button', { name: /^Completed/ }).click();
+    const pager = page.getByRole('navigation', { name: 'Completed pages' });
+    await expect(pager).toContainText('1–24 of 30');
+    await expect(page.locator('.shelf-grid .shelf-tile')).toHaveCount(24);
+    await pager.getByRole('button', { name: 'Next' }).click();
+    await expect(pager).toContainText('25–30 of 30');
+    await expect(page.locator('.shelf-grid .shelf-tile')).toHaveCount(6);
+    await pager.getByRole('button', { name: '1', exact: true }).click();
+    await expect(pager).toContainText('1–24 of 30');
+  });
 });
 
 test('the privacy notice shows once, links to the privacy page, and stays closed after a reload', async ({ page }) => {

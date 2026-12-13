@@ -22,6 +22,75 @@ type Tab = 'following' | Shelf;
 // Only rendered in the browser (both stores are ready only there), so the viewer's zone and clock are safe to read.
 const zone = () => Intl.DateTimeFormat().resolvedOptions().timeZone;
 
+const PAGE_SIZE = 24;
+
+/** Compact page numbers with ellipsis for large libraries (e.g. 1 … 4 5 6 … 12). */
+function pageNumbers(current: number, total: number): Array<number | 'ellipsis'> {
+  if (total <= 7) return Array.from({ length: total }, (_, i) => i + 1);
+  const pages: Array<number | 'ellipsis'> = [1];
+  const left = Math.max(2, current - 1);
+  const right = Math.min(total - 1, current + 1);
+  if (left > 2) pages.push('ellipsis');
+  for (let p = left; p <= right; p++) pages.push(p);
+  if (right < total - 1) pages.push('ellipsis');
+  pages.push(total);
+  return pages;
+}
+
+function PagedGrid({ items, label, renderTile }: { items: UniverseItem[]; label: string; renderTile: (item: UniverseItem) => ReactNode }) {
+  const [page, setPage] = useState(1);
+  const gridRef = useRef<HTMLUListElement>(null);
+  const totalPages = Math.max(1, Math.ceil(items.length / PAGE_SIZE));
+  const current = Math.min(page, totalPages);
+  const start = (current - 1) * PAGE_SIZE;
+  const visible = items.slice(start, start + PAGE_SIZE);
+
+  const go = (next: number) => {
+    setPage(next);
+    const top = gridRef.current?.getBoundingClientRect().top ?? 0;
+    if (top < 0) gridRef.current?.scrollIntoView({ block: 'start', behavior: 'auto' });
+  };
+
+  return (
+    <>
+      <h2 className="sr-only">{label}</h2>
+      <ul ref={gridRef} className="poster-grid shelf-grid">
+        {visible.map(renderTile)}
+      </ul>
+      {totalPages > 1 && (
+        <nav className="pager" aria-label={`${label} pages`}>
+          <p className="pager-range">
+            {start + 1}–{start + visible.length} of {items.length}
+          </p>
+          <div className="pager-controls">
+            <button type="button" className="btn pager-step" disabled={current <= 1} onClick={() => go(current - 1)}>
+              Previous
+            </button>
+            {pageNumbers(current, totalPages).map((entry, idx) =>
+              entry === 'ellipsis' ? (
+                <span key={`e-${idx}`} className="pager-ellipsis" aria-hidden="true">…</span>
+              ) : (
+                <button
+                  key={entry}
+                  type="button"
+                  className="btn pager-num"
+                  aria-current={entry === current ? 'page' : undefined}
+                  onClick={() => go(entry)}
+                >
+                  {entry}
+                </button>
+              ),
+            )}
+            <button type="button" className="btn pager-step" disabled={current >= totalPages} onClick={() => go(current + 1)}>
+              Next
+            </button>
+          </div>
+        </nav>
+      )}
+    </>
+  );
+}
+
 function Following() {
   const seed = useSeed();
   const { ids, titles } = useFollows();
@@ -39,15 +108,14 @@ function Following() {
     );
   }
   return (
-    <>
-      <h2 className="sr-only">Titles you follow</h2>
-      <ul className="poster-grid shelf-grid">
-        {items.map((item) => {
-          const title = titleOf(item.anime);
-          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<FollowButton animeId={item.anime.id} title={title} />} />;
-        })}
-      </ul>
-    </>
+    <PagedGrid
+      items={items}
+      label="Titles you follow"
+      renderTile={(item) => {
+        const title = titleOf(item.anime);
+        return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<FollowButton animeId={item.anime.id} title={title} />} />;
+      }}
+    />
   );
 }
 
@@ -87,15 +155,14 @@ function ShelfList({ shelf }: { shelf: Shelf }) {
   const items = upcomingFor(withSavedTitles(seed, lists), onShelf(lists, shelf), new Date().toISOString());
   if (items.length === 0) return <p className="empty shelf-empty">{EMPTY[shelf]}</p>;
   return (
-    <>
-      <h2 className="sr-only">{SHELF_LABEL[shelf]}</h2>
-      <ul className="poster-grid shelf-grid">
-        {items.map((item) => {
-          const title = lists[item.anime.id]?.title ?? titleOf(item.anime);
-          return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<ShelfPicker anime={item.anime} title={title} />} />;
-        })}
-      </ul>
-    </>
+    <PagedGrid
+      items={items}
+      label={SHELF_LABEL[shelf]}
+      renderTile={(item) => {
+        const title = lists[item.anime.id]?.title ?? titleOf(item.anime);
+        return <UniverseTile key={item.anime.id} item={item} title={title} emptyWhen="Nothing new announced" action={<ShelfPicker anime={item.anime} title={title} />} />;
+      }}
+    />
   );
 }
 
@@ -162,7 +229,7 @@ function Universe({ news }: { news: NewsItem[] }) {
           </button>
         ))}
       </div>
-      {tab === 'following' ? <Following /> : <ShelfList shelf={tab} />}
+      {tab === 'following' ? <Following /> : <ShelfList key={tab} shelf={tab} />}
       <PickedForYou builtAt="" />
       <Backup />
     </>

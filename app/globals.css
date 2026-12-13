@@ -411,6 +411,15 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .shelf-tile .shelf-picker select { min-height: 40px; font-size: 0.9rem; }
 @media (pointer: coarse) { .shelf-tile .shelf-picker select { min-height: 44px; } }
 .shelf-empty { max-width: 46ch; padding: 2rem 0; }
+.pager { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0.75rem 1rem; margin-top: 1.75rem; padding-top: 1.25rem; border-top: 1px solid var(--line); }
+.pager-range { margin: 0; color: var(--muted); font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.pager-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 0.35rem; }
+.pager-controls .btn { min-height: 44px; min-width: 44px; padding: 0 0.75rem; font-size: 0.9rem; font-variant-numeric: tabular-nums; }
+.pager-controls .btn:disabled { opacity: 0.4; cursor: default; }
+.pager-controls .btn:disabled:hover { border-color: var(--line); background: transparent; }
+.pager-num[aria-current='page'] { border-color: var(--text); background: var(--text); color: #000; }
+.pager-num[aria-current='page']:hover { border-color: var(--text); background: var(--text); }
+.pager-ellipsis { display: inline-flex; align-items: center; justify-content: center; min-width: 1.75rem; color: var(--muted); user-select: none; }
 .calendar-export { margin-top: 1.5rem; }
 .calendar-note { margin-top: 0.5rem; color: var(--muted); max-width: 60ch; }
 .backup { margin-top: clamp(2.5rem, 6vw, 4rem); padding-top: 1.5rem; border-top: 1px solid var(--line); }
