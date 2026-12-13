@@ -1,7 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { shared } from './http';
+import { getJson, shared } from './http';
 
 afterEach(() => vi.useRealTimers());
+
+describe('getJson', () => {
+  it('uses cache: no-store so callers inside unstable_cache or search do not double-write to the Next Data Cache', async () => {
+    const fetchImpl = vi.fn<typeof fetch>(async () => new Response(JSON.stringify({ ok: true }), { status: 200 }));
+    await getJson('test', 'https://example.com/data.json', {}, fetchImpl);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    const init = fetchImpl.mock.calls[0]?.[1] as (RequestInit & { next?: unknown }) | undefined;
+    expect(init?.cache).toBe('no-store');
+    expect(init?.next).toBeUndefined();
+  });
+});
 
 describe('shared', () => {
   it('sends one request for everyone asking at once, and reuses it until it is stale', async () => {

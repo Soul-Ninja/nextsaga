@@ -1,5 +1,3 @@
-const REVALIDATE_SECONDS = 6 * 3600; // provider data is refreshed every 6 hours
-
 /**
  * GET JSON from an external API, retrying dropped connections, timeouts, 429 and 5xx (3 attempts, honouring
  * Retry-After). Throws "<label> failed: ..." so a broken feed is loud, not silent.
@@ -14,8 +12,9 @@ export async function getJson<T>(
       res = await fetchImpl(url, {
         headers: { Accept: 'application/json', ...headers },
         signal: AbortSignal.timeout(10_000),
-        next: { revalidate: REVALIDATE_SECONDS },
-      } as RequestInit);
+        // Callers wrap processed results in unstable_cache or page ISR; caching raw responses here double-writes to Vercel's Data Cache.
+        cache: 'no-store',
+      });
     } catch (error) {
       if (attempt >= 3) throw new Error(`${label} failed: ${String(error)}`);
       await sleep(1000 * attempt);
