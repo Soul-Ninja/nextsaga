@@ -62,7 +62,6 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
               <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><circle cx="10.5" cy="10.5" r="6.5" /><path d="m15.5 15.5 5 5" /></svg>
             </button>
           </form>
-          <GitHubStar className="header-star" label="Star" />
         </div></header>
         {seed.fictional && (
           <p role="note" className="banner">

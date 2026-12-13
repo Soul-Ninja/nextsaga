@@ -23,7 +23,7 @@
 }
 
 * { box-sizing: border-box; }
-html { scrollbar-color: #33333d var(--bg); }
+html { scrollbar-color: #33333d var(--bg); -webkit-tap-highlight-color: transparent; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 400 16px/1.55 var(--font-body), system-ui, sans-serif; -webkit-font-smoothing: antialiased;
   overflow-x: clip; } /* the hero's blurred backdrop bleeds past the edges by design; never let it scroll the page sideways */
 ::selection { background: var(--violet); color: #fff; }
@@ -45,7 +45,7 @@ h3 { font-size: 1.05rem; font-weight: 600; }
 main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable line length */
 .site-header { position: relative; z-index: 1; background: var(--bg); } /* sits above the hero's backdrop wash, which bleeds upward through main's padding */
 .site-header::after { content: ''; position: absolute; inset: auto 0 0; height: 1px; background: var(--dusk); opacity: 0.75; }
-.site { display: grid; grid-template-columns: auto 1fr auto auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
+.site { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 0.25rem 1.5rem; padding-block: 0.5rem; }
 .brand { display: inline-flex; align-items: center; gap: 0.6rem; min-height: 44px; color: var(--text); text-decoration: none; }
 .wordmark { display: block; height: 1.35rem; width: auto; fill: currentColor; }
 .mark { display: block; height: 2rem; width: auto; fill: currentColor; }
@@ -60,22 +60,12 @@ main:not(.home) > * { max-width: 50rem; } /* reading pages keep a comfortable li
 .site-search button { display: grid; place-items: center; min-width: 44px; min-height: 44px; border: 1px solid var(--line); border-radius: 0 8px 8px 0; background: var(--surface); color: var(--text); cursor: pointer; }
 .site-search button svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; }
 .site-search button:hover { background: var(--raised); }
-/* GitHub star: the same height and border as the search box beside it. */
-.header-star { display: inline-flex; align-items: center; gap: 0.45rem; min-height: 44px; padding: 0 0.8rem; border: 1px solid var(--line); border-radius: 8px; color: var(--text); font-weight: 600; text-decoration: none; transition: background-color 0.15s, border-color 0.15s; }
-.header-star:hover { border-color: var(--muted); background: var(--raised); }
-.header-star:focus-visible { outline-color: var(--text); }
-.header-star .gh-mark { fill: currentColor; }
-.header-star .star { fill: none; stroke: var(--muted); stroke-width: 1.8; stroke-linejoin: round; transition: fill 0.15s, stroke 0.15s; }
-.header-star:hover .star { fill: var(--text); stroke: var(--text); }
 @media (max-width: 40rem) {
   .site { grid-template-columns: auto minmax(0, 1fr); column-gap: 0.75rem; }
   .site > nav { grid-column: 1 / -1; grid-row: 2; margin-inline: -0.75rem; }
-  /* Phones: the star sits at the right end of the nav row, as an icon. */
-  .header-star { grid-column: 2; grid-row: 2; justify-self: end; width: 44px; justify-content: center; padding: 0; }
-  .header-star .gh-label, .header-star .star { display: none; }
   .site-search { width: 100%; }
   .main-nav { gap: 0; }
-  .main-nav a { padding: 0 0.6rem; } /* four links beside the star on a 375px phone */
+  .main-nav a { padding: 0 0.75rem; }
   .site-search input { padding-inline: 0.6rem; }
   .site-search input::placeholder { font-size: 0.875rem; } /* "Search 11,000+ anime" fits a 375px phone */
   .wordmark { height: 1.15rem; }
@@ -276,7 +266,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 /* position: relative keeps the absolutely positioned sr-only labels inside the scroller, or they widen the page. */
 .rail { position: relative; display: grid; grid-auto-flow: column; grid-auto-columns: clamp(8.5rem, 36vw, 11rem); gap: 1.1rem; list-style: none;
   margin: 0 calc(-1 * var(--gutter)); padding: 1rem var(--gutter) 0.75rem; overflow-x: auto; overscroll-behavior-x: contain;
-  scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: thin; }
+  scroll-snap-type: x mandatory; scroll-padding-inline: var(--gutter); scrollbar-width: none; }
+.rail::-webkit-scrollbar { display: none; }
 .tile { display: grid; grid-template-rows: auto auto auto 1fr; gap: 0.2rem; scroll-snap-align: start; }
 .tile-link { display: grid; gap: 0.6rem; color: var(--text); text-decoration: none; }
 .tile-link .poster { border-radius: 8px; box-shadow: 0 0 0 1px rgb(255 255 255 / 0.06); transition: transform 0.3s var(--ease-out), box-shadow 0.3s var(--ease-out); }
@@ -615,7 +606,7 @@ main:not(.home) > h1, main:not(.home) > section > h1 { margin-top: 1rem; }
 
 @media (prefers-reduced-motion: reduce) {
   .cd::after, .cd-digits, .hero-enter, .hero-backdrop-enter { animation: none; }
-  .tile-link .poster, .hero-title a, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .hero-dots button::before, .github-star .star, .header-star, .header-star .star { transition: none; }
+  .tile-link .poster, .hero-title a, .follow, .btn, .days a, .chips a, .segmented button, .season-strip a, .hero-arrow, .hero-dots button::before, .github-star .star { transition: none; }
   .tile-link:hover .poster { transform: none; }
 }
 
