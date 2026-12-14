@@ -62,7 +62,16 @@ async function tmdbView(a: Anime, n: number, back: string): Promise<View | null>
 /** One AniList season, with TMDB's episodes that aired between its start and the next season's. */
 async function anilistView(a: Anime, id: number, back: string): Promise<View | null> {
   const al = await loadAniList(a);
-  if (!al) throw new Error('AniList unavailable'); // an outage, never a missing page
+  if (!al) {
+    // Graceful fallback while AniList is rate-limited; loadAniList already scheduled a 10-minute rebuild.
+    return {
+      name: 'Season details',
+      facts: 'Season details are temporarily unavailable while our upstream source catches up.',
+      nav: [],
+      episodes: [],
+      checkedAt: new Date().toISOString(),
+    };
+  }
   const index = al.seasons.findIndex((s) => s.anilistId === id);
   const season = al.seasons[index];
   if (!season) return null;
