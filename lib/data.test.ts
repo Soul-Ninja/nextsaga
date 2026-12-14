@@ -101,6 +101,9 @@ describe('server data selection', () => {
     vi.mocked(fetchAniList).mockRejectedValue(new Error('AniList failed: HTTP 429'));
     expect(await loadAniList(anime)).toBeNull();
     expect(touched).toContain('page-retry');
+    vi.mocked(fetchAniList).mockClear();
+    expect(await loadAniList(anime)).toBeNull();
+    expect(fetchAniList).not.toHaveBeenCalled(); // backed off for 60s instead of hammering AniList
     vi.unstubAllGlobals();
   });
 });

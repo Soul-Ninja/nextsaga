@@ -305,16 +305,23 @@ export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
 const quickRetry = unstable_cache(async () => true, ['page-retry'], { revalidate: 600 });
 const retryPageSoon = async () => { await quickRetry(); };
 
+let aniListBackoffUntil = 0;
+
 /**
  * A title's characters and seasons from AniList, or null with fictional data. Title pages are made one at a time as they
  * are visited, which keeps within AniList's 30 requests a minute; one turned away is rebuilt within 10 minutes.
  */
 export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   if (!process.env.TMDB_TOKEN) return null;
+  if (Date.now() < aniListBackoffUntil) {
+    await retryPageSoon();
+    return null;
+  }
   try {
     const { anilistId } = await loadWikidata(anime);
     return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV', anilistId);
   } catch (error) {
+    aniListBackoffUntil = Date.now() + 60_000;
     console.warn('AniList: characters and seasons skipped, retrying within 10 minutes:', anime.id, String(error));
     await retryPageSoon();
     return null;
