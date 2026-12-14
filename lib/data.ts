@@ -185,10 +185,20 @@ export async function loadSearch(query: string, page: number): Promise<CatalogSe
   return { seed: { ...fictionalSeed, anime: searchAnime(fictionalSeed, query) }, page: 1, hasMore: false };
 }
 
+const cachedTitle = unstable_cache(
+  async (slug: string) => fetchTmdbTitle(process.env.TMDB_TOKEN!, slug),
+  ['tmdb-title-v1'],
+  { revalidate: 6 * 3600 },
+);
+
+/**
+ * A single title's seed: from TMDB (and MAL/AniList sequels + recorded history) when `slug` is a TMDB identity,
+ * or from the shared upcoming schedule otherwise. Throws when TMDB is unavailable so error pages are never cached.
+ */
 export const loadAnimeSeed = cache(async (slug: string): Promise<Seed | null> => {
   const token = process.env.TMDB_TOKEN;
   if (token && tmdbIdentity(slug)) {
-    const seed = await fetchTmdbTitle(token, slug);
+    const seed = await cachedTitle(slug);
     return seed && withHistory(await withSequels(seed), await storedHistory());
   }
   const seed = await loadSeed();

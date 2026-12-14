@@ -16,6 +16,7 @@ export async function getJson<T>(
         cache: 'no-store',
       });
     } catch (error) {
+      if (error instanceof Error && 'digest' in error) throw error; // Next.js control-flow errors must not be retried
       if (attempt >= 3) throw new Error(`${label} failed: ${String(error)}`);
       await sleep(1000 * attempt);
       continue;
