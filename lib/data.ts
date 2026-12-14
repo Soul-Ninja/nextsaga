@@ -35,7 +35,7 @@ const lastGood = <T,>(fetchList: () => Promise<T[]>, key: string, revalidate = 6
   const list = await fetchList();
   if (list.length === 0) throw new Error(`${key}: empty response, keeping the last good copy`);
   return list;
-}, [key], { revalidate }), BURST_MS);
+}, [key], { revalidate }), BURST_MS, BURST_MS);
 
 // MAL adds expected times and announced titles' dates; if it is missing or down, TMDB data is shown unchanged.
 const malShows = lastGood(() => fetchMalShows(process.env.MAL_CLIENT_ID!), 'mal-shows-v1');
