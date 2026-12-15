@@ -12,7 +12,12 @@ const nextConfig: NextConfig = {
         { key: 'X-Frame-Options', value: 'DENY' },
         { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
       ],
-    }];
+    }, ...['/horizon', '/news'].map((source) => ({
+      // Rendered per request for their filters, so without this every visit rebuilt a page of up to 900 KB. Vercel's CDN keeps
+      // each address for an hour (the data underneath refreshes every 6 hours, news hourly); browsers are not told to cache.
+      source,
+      headers: [{ key: 'Vercel-CDN-Cache-Control', value: 'max-age=3600, stale-while-revalidate=21600' }],
+    }))];
   },
 };
 
