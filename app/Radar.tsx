@@ -54,7 +54,7 @@ function Row({ item, zone }: { item: RadarItem; zone: string }) {
       </p>
       <Poster anime={anime} size="w154" title={title} />
       <div className="row-body">
-        <h4 className="row-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h4>
+        <h4 className="row-title"><Link prefetch={false} href={`/anime/${anime.slug}`}>{title}</Link></h4>
         {what && <p className="row-when">{what}</p>}
         <p className="row-meta">{shortWhere(event)}{notable(event.status) && ` · ${STATUS_LABEL[event.status]}`}</p>
       </div>

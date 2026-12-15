@@ -1,7 +1,7 @@
 import { countdownTarget } from './countdown';
 import { describe, expect, it } from 'vitest';
 import { seed } from './seed';
-import { anticipated, daysUntil, genreCounts, heroSlides, manhwaAdaptations, pickFeatured, pinnedHighlight, releaseType, upcomingHighlights } from './showcase';
+import { anticipated, daysUntil, genreCounts, heroSlides, manhwaAdaptations, pickFeatured, pinnedHighlight, releaseLabel, releaseType, upcomingHighlights } from './showcase';
 import type { ReleaseEvent, Seed } from './types';
 
 const NOW = '2026-11-16T03:00:00Z';
@@ -97,6 +97,14 @@ describe('anticipated', () => {
     expect(manhwaAdaptations(upcomingHighlights(s, NOW))).toEqual([]);
     for (const a of s.anime) if (a.id === 'a-lantern' || a.id === 'a-starfall') a.manhwa = true; // Starfall only has episode 5 next
     expect(manhwaAdaptations(upcomingHighlights(s, NOW)).map((h) => h.anime.id)).toEqual(['a-lantern']);
+  });
+});
+
+describe('releaseLabel', () => {
+  it('never calls an episode TMDB counts on from season 1 "Season 1"', () => {
+    const h = (e: Partial<ReleaseEvent>) => ({ anime: seed.anime[0]!, next: event({ precision: 'TBA' }, e), dateChanged: false });
+    expect(releaseLabel(h({ season: 1, episode: 60 }))).toBe('Episode 60');
+    expect(releaseLabel(h({ season: 2, episode: 5 }))).toBe('Season 2 · Episode 5');
   });
 });
 

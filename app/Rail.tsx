@@ -35,7 +35,7 @@ export function ReleaseTile({ item, zone }: { item: Highlight; zone: string }) {
   const type = releaseType(item);
   return (
     <li className="tile">
-      <Link href={`/anime/${item.anime.slug}`} className="tile-link">
+      <Link prefetch={false} href={`/anime/${item.anime.slug}`} className="tile-link">
         <Poster anime={item.anime} size="w342" title={name} />
         <span className="tile-title">{name}</span>
       </Link>

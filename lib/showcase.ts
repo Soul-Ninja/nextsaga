@@ -2,7 +2,7 @@ import { countdownTarget } from './countdown';
 import { tagsOf } from './genres';
 import { localDate } from './radar';
 import type { ReleaseEvent, Seed } from './types';
-import { span, upcomingFor, windowLabel, type UniverseItem } from './universe';
+import { episodeLabel, span, upcomingFor, windowLabel, type UniverseItem } from './universe';
 
 /** A title together with the upcoming release it is being shown for. */
 export type Highlight = UniverseItem & { next: ReleaseEvent };
@@ -18,14 +18,14 @@ export function releaseType({ anime, next }: Highlight): ReleaseType | null {
 
 export const RELEASE_TYPE_LABEL: Record<ReleaseType, string> = { MOVIE: 'Movie', NEW_SEASON: 'New season', NEW_SERIES: 'New series' };
 
-/** "Season 3 premiere", "Series premiere", "Movie" or "Season 2 · Episode 5": what the release is, in a few words. */
+/** "Season 3 premiere", "Series premiere", "Movie", "Season 2 · Episode 5" or "Episode 60": what the release is, in a few words. */
 export function releaseLabel(h: Highlight): string {
   const type = releaseType(h);
   const e = h.next;
   if (type === 'NEW_SEASON') return e.season !== undefined ? `Season ${e.season} premiere` : `${e.seasonName ?? 'New season'} premiere`;
   if (type === 'NEW_SERIES') return 'Series premiere';
   if (type === 'MOVIE') return RELEASE_TYPE_LABEL.MOVIE;
-  return [e.season !== undefined && `Season ${e.season}`, e.episode !== undefined && `Episode ${e.episode}`].filter(Boolean).join(' · ');
+  return episodeLabel(e); // no "Season 1": TMDB often counts later seasons on as season 1 ("Season 1 · Episode 60")
 }
 
 /** Every title's soonest upcoming release. */

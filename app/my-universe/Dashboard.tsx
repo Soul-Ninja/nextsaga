@@ -57,7 +57,7 @@ export function Dashboard({ news }: { news: NewsItem[] }) {
             <div className="mine-next">
               <Poster anime={first.anime} size="w342" title={titleOf(first.anime)} />
               <div>
-                <h3><Link href={`/anime/${first.anime.slug}`}>{titleOf(first.anime)}</Link></h3>
+                <h3><Link prefetch={false} href={`/anime/${first.anime.slug}`}>{titleOf(first.anime)}</Link></h3>
                 <p className="meta">{releaseLabel({ ...first, next: first.next })} · {shortWhere(first.next)}</p>
                 <FeaturedCountdown event={first.next} zone={view.zone} local={view.local} now={view.now} />
                 <CalendarLink anime={first.anime} event={first.next} />

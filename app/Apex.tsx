@@ -113,13 +113,13 @@ export function Apex({ builtAt, trending }: { builtAt: string; trending: string[
         key={`copy-${anime.id}`} className={['hero-copy', enter].filter(Boolean).join(' ')}
         role="group" aria-roledescription="slide" aria-label={pinned ? 'Pinned by you' : `${i + 1} of ${count}`}
       >
-        <h2 className="hero-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h2>
+        <h2 className="hero-title"><Link prefetch={false} href={`/anime/${anime.slug}`}>{title}</Link></h2>
         <p className="hero-facts">{facts}</p>
         <FeaturedCountdown event={next} zone={view.zone} local={view.local} now={view.now} />
         {anime.overview && <p className="hero-overview">{anime.overview}</p>}
         <div className="hero-actions">
           <FollowButton animeId={anime.id} title={title} primary />
-          <Link className="btn" href={`/anime/${anime.slug}`}>Release details</Link>
+          <Link prefetch={false} className="btn" href={`/anime/${anime.slug}`}>Release details</Link>
           {!pinned && (
             <button
               type="button" className="btn hero-pin" disabled={!ready} title="Pin to the home page"

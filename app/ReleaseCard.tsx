@@ -18,7 +18,7 @@ export function ReleaseCard({ item, zone, compact, extra }: { item: UniverseItem
     <li className={compact ? 'card release-row release-row-compact' : 'card release-row'}>
       {!compact && <Poster anime={anime} size="w154" title={title} />}
       <div className="row-body">
-        <h3 className="row-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h3>
+        <h3 className="row-title"><Link prefetch={false} href={`/anime/${anime.slug}`}>{title}</Link></h3>
         {next ? (
           <>
             <p className="row-when">

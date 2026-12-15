@@ -11,7 +11,7 @@ export function SimilarAnime({ title, items }: { title: string; items: SimilarTi
       <ul className="poster-grid">
         {items.map((item) => (
           <li key={item.id} className="tile">
-            <Link href={`/anime/${item.id}`} className="tile-link">
+            <Link prefetch={false} href={`/anime/${item.id}`} className="tile-link">
               <Poster anime={{ id: item.id, slug: item.id, titles: { en: item.title }, ...(item.posterPath && { posterPath: item.posterPath }) }} size="w342" title={item.title} />
               <span className="tile-title">{item.title}</span>
             </Link>

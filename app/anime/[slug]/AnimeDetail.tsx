@@ -149,7 +149,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
               <ul className="seasons">
                 {characters.seasons.map((s) => (
                   <li key={s.anilistId}>
-                    <Link href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
+                    <Link prefetch={false} href={`/anime/${anime.slug}/season/al-${s.anilistId}`}>{s.name}</Link>
                     <span className="season-facts">{aniSeasonFacts(s, homeOf(anime))}</span>
                     {s.trailer && (
                       <TrailerLink className="season-trailer" youtubeKey={s.trailer}>
@@ -166,7 +166,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
               <ul className="seasons">
                 {extras.seasons.map((s) => (
                   <li key={s.number}>
-                    <Link href={`/anime/${anime.slug}/season/${s.number}`}>{s.name}</Link>
+                    <Link prefetch={false} href={`/anime/${anime.slug}/season/${s.number}`}>{s.name}</Link>
                     <span className="season-facts">{seasonFacts(s, view.now, homeOf(anime))}</span>
                   </li>
                 ))}
@@ -276,7 +276,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
               <h2 className="facts-heading">Related</h2>
               <ul className="relations">
                 {relations.map(([label, other]) => (
-                  <li key={`${label}-${other.id}`}>{label} <Link href={`/anime/${other.slug}`}>{titleOf(other)}</Link></li>
+                  <li key={`${label}-${other.id}`}>{label} <Link prefetch={false} href={`/anime/${other.slug}`}>{titleOf(other)}</Link></li>
                 ))}
               </ul>
             </div>

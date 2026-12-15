@@ -7,7 +7,7 @@ const day = (iso: string, timeZone: string) => new Intl.DateTimeFormat('en-US', 
 
 /** A story's link: our own pages open here, a publication's article on its own site. */
 function StoryLink({ item, children }: { item: NewsItem; children: ReactNode }) {
-  return item.url.startsWith('/') ? <Link href={item.url}>{children}</Link> : <a href={item.url} rel="noopener noreferrer">{children}</a>;
+  return item.url.startsWith('/') ? <Link prefetch={false} href={item.url}>{children}</Link> : <a href={item.url} rel="noopener noreferrer">{children}</a>;
 }
 
 /**

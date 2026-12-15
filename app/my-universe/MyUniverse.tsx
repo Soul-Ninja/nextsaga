@@ -132,7 +132,7 @@ function UniverseTile({ item, title, emptyWhen, action }: { item: UniverseItem; 
   const { next, dateChanged } = item;
   return (
     <li className="tile shelf-tile">
-      <Link href={`/anime/${item.anime.slug}`} className="tile-link">
+      <Link prefetch={false} href={`/anime/${item.anime.slug}`} className="tile-link">
         <Poster anime={item.anime} size="w342" title={title} />
         <span className="tile-title">{title}</span>
       </Link>

@@ -1,3 +1,4 @@
+import { WithSeed } from './WithSeed';
 import { loadAllTime, loadNews, loadTrending } from '../lib/data';
 import { Apex } from './Apex';
 import { HomeSplit } from './HomeSplit';
@@ -17,6 +18,7 @@ export default async function Home() {
   const [week, allTime, news] = await Promise.all([loadTrending(), loadAllTime(), loadNews()]);
   const trending = week.map((t) => t.id); // this week's trending anime, in rank order, for the hero
   return (
+    <WithSeed>
     <main className="home">
       <h1 className="sr-only">Nextsaga: upcoming anime and releases in your local time</h1>
       <Apex builtAt={builtAt} trending={trending} />
@@ -34,5 +36,6 @@ export default async function Home() {
       <Explore builtAt={builtAt} />
       <MoreRails builtAt={builtAt} trending={trending} />
     </main>
+    </WithSeed>
   );
 }

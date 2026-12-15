@@ -42,7 +42,7 @@ export function Top10({ week, allTime }: { week: TrendingTitle[]; allTime: Trend
       <ol id="top10-list" className={collapsible ? 'top10-list top10-collapsible' : 'top10-list'} aria-label={shown === 'week' ? 'Top 10 trending anime this week' : 'Top 10 anime of all time, by ratings on TMDB'}>
         {lists[shown].map((t) => (
           <li key={t.id} className={t.rank <= 3 ? 'top10-item top10-lead' : 'top10-item'}>
-            <Link href={`/anime/${t.id}`} className="top10-link">
+            <Link prefetch={false} href={`/anime/${t.id}`} className="top10-link">
               <span className="top10-rank" aria-hidden="true">{String(t.rank).padStart(2, '0')}</span>
               <Poster anime={{ id: t.id, slug: t.id, titles: { en: t.title }, ...(t.posterPath && { posterPath: t.posterPath }) }} size="w154" title={t.title} />
               <span className="top10-text">

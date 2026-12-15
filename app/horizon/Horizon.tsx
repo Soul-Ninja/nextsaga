@@ -74,7 +74,7 @@ function HorizonRow({ item, zone, now }: { item: Highlight; zone: string; now: s
       <DateBadge item={item} zone={zone} now={now} />
       <span className="horizon-poster"><Poster anime={anime} size="w154" title={title} /></span>
       <div className="horizon-body">
-        <h4 className="horizon-title"><Link href={`/anime/${anime.slug}`}>{title}</Link></h4>
+        <h4 className="horizon-title"><Link prefetch={false} href={`/anime/${anime.slug}`}>{title}</Link></h4>
         <p className="sr-only">{tileWhen(next, zone)}</p>
         {(studio || anime.overview) && (
           <p className="horizon-overview">{studio && <span className="horizon-studio">{studio}</span>}{studio && anime.overview && ' — '}{anime.overview}</p>

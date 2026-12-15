@@ -163,7 +163,7 @@ async function titleInHeadline(headline: string): Promise<Pick<LinkedTitle, 'id'
 export const loadNews = cache(async (): Promise<NewsItem[]> => {
   const seed = await loadSeed();
   if (seed.fictional) return mergeNews(releaseNews(seed)); // sample data, labelled as such on every page
-  const feed = await ann().catch(async (error) => { console.warn('News: feed skipped, retrying within 10 minutes:', String(error)); await retryPageSoon(); return []; });
+  const feed = await ann().catch(async (error) => { console.warn('News: feed skipped, retrying within the hour:', String(error)); await retryPageSoon(); return []; });
   const since = new Date(Date.now() - NEWS_DAYS * 86_400_000).toISOString();
   // The trending and all-time lists are loaded for the home page anyway; they add posters for shows with nothing scheduled.
   const famous = (await Promise.all([loadTrending(), loadAllTime()])).flat().map((t): Anime => ({ id: t.id, slug: t.id, titles: { en: t.title }, ...(t.posterPath && { posterPath: t.posterPath }) }));
@@ -219,7 +219,7 @@ export async function loadTitleExtras(animeId: string): Promise<TitleExtras | nu
   try {
     return await cachedExtras(animeId);
   } catch (error) {
-    console.warn('TMDB: title extras skipped, retrying within 10 minutes:', animeId, String(error));
+    console.warn('TMDB: title extras skipped, retrying within the hour:', animeId, String(error));
     await retryPageSoon(); // or the page would stay without its trailers, cast and suggestions for hours
     return null;
   }
@@ -236,7 +236,7 @@ function once<T>(key: string, fn: () => Promise<T>): Promise<T | null> {
   const running = (inFlight.get(key) ?? fn().finally(() => inFlight.delete(key))) as Promise<T>;
   inFlight.set(key, running);
   return running.catch(async (error) => {
-    console.warn('TMDB: discovery lookup skipped, retrying within 10 minutes:', key, String(error));
+    console.warn('TMDB: discovery lookup skipped, retrying within the hour:', key, String(error));
     await retryPageSoon();
     return null;
   });
@@ -300,16 +300,17 @@ export async function loadWikidata(anime: Anime): Promise<WikidataLink> {
   }
 }
 
-// A page that rendered with a gap (no AniList, or no TMDB extras) calls this to be rebuilt soon: a cached value with a short
-// life lowers the whole page's refresh time (Next's ISR takes the shortest), so it retries in 10 minutes, not 6 hours.
-const quickRetry = unstable_cache(async () => true, ['page-retry'], { revalidate: 600 });
+// A page that rendered with a gap (no AniList, or no TMDB extras) calls this to be rebuilt sooner: a cached value with a short
+// life lowers the whole page's refresh time (Next's ISR takes the shortest). An hour, not 10 minutes: every rebuild of a
+// title page is about 1 MB stored on Vercel, and while AniList is rate-limited most pages have that gap.
+const quickRetry = unstable_cache(async () => true, ['page-retry'], { revalidate: 3600 });
 const retryPageSoon = async () => { await quickRetry(); };
 
 let aniListBackoffUntil = 0;
 
 /**
  * A title's characters and seasons from AniList, or null with fictional data. Title pages are made one at a time as they
- * are visited, which keeps within AniList's 30 requests a minute; one turned away is rebuilt within 10 minutes.
+ * are visited, which keeps within AniList's 30 requests a minute; one turned away is rebuilt within the hour.
  */
 export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
   if (!process.env.TMDB_TOKEN) return null;
@@ -322,7 +323,7 @@ export async function loadAniList(anime: Anime): Promise<AniListTitle | null> {
     return await cachedAniList(Object.values(anime.titles), anime.format === 'MOVIE' ? 'MOVIE' : 'TV', anilistId);
   } catch (error) {
     aniListBackoffUntil = Date.now() + 60_000;
-    console.warn('AniList: characters and seasons skipped, retrying within 10 minutes:', anime.id, String(error));
+    console.warn('AniList: characters and seasons skipped, retrying within the hour:', anime.id, String(error));
     await retryPageSoon();
     return null;
   }

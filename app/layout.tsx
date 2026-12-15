@@ -9,7 +9,6 @@ import { GitHubStar } from './GitHubStar';
 import { MainNav } from './MainNav';
 import { NavSkeleton } from './NavSkeleton';
 import { PrivacyNotice } from './PrivacyNotice';
-import { SeedProvider } from './SeedProvider';
 import { VisitCounter } from './VisitCounter';
 import { Mark, Wordmark } from './Wordmark';
 import './globals.css';
@@ -52,7 +51,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
     <html lang="en" className={`${barlow.variable} ${barlowCondensed.variable}`}>
       <body>
         <header className="site-header"><div className="site">
-          <Link href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga</span></Link>
+          <Link prefetch={false} href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga</span></Link>
           <MainNav />
           {/* A plain GET form, so search works before (or without) JavaScript. */}
           <form action="/search" role="search" className="site-search">
@@ -70,11 +69,11 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
         )}
         {seed.unavailable && <p role="status" className="banner">The upcoming schedule could not be loaded. Search is still available; reload to retry the schedule.</p>}
         <NavSkeleton />
-        <SeedProvider seed={seed}>{children}</SeedProvider>
+        {children}
         <footer className="site-footer">
           <div className="footer-grid">
             <div className="footer-brand">
-              <Link href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga home</span></Link>
+              <Link prefetch={false} href="/" className="brand"><Mark /><Wordmark /><span className="sr-only">Nextsaga home</span></Link>
               <p className="footer-tagline">Upcoming anime broadcasts, new seasons and films, counted down in your own time zone. Refreshed every 6 hours.</p>
               <GitHubStar className="btn github-star" label="Star on GitHub" />
             </div>
@@ -83,7 +82,7 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
                 <h2 className="footer-heading">{heading}</h2>
                 <ul>
                   {links.map(([label, href]) => (
-                    <li key={href}>{href.startsWith('http') ? <a href={href} rel="noopener noreferrer">{label}</a> : <Link href={href}>{label}</Link>}</li>
+                    <li key={href}>{href.startsWith('http') ? <a href={href} rel="noopener noreferrer">{label}</a> : <Link prefetch={false} href={href}>{label}</Link>}</li>
                   ))}
                 </ul>
               </nav>

@@ -253,6 +253,22 @@ test.describe('with a fixed timezone', () => {
   });
 });
 
+// Each title page was about 1 MB to build and store on Vercel, and the full schedule rides along with Home, Radar and My
+// Universe: prefetching every visible link built hundreds of pages per visit.
+test('browsing does not download heavy pages before one is opened', async ({ page }) => {
+  const prefetched: string[] = [];
+  const heavy = /^\/(anime\/.*|radar|my-universe|)$/; // title pages, and pages carrying the whole schedule; other prefetches are a 2 KB shell
+  page.on('request', (r) => { const u = new URL(r.url()); if (u.searchParams.has('_rsc') && heavy.test(u.pathname)) prefetched.push(r.url()); });
+  for (const path of ['/', '/horizon']) {
+    await page.goto(path);
+    await page.evaluate(async () => { for (let y = 0; y < document.body.scrollHeight; y += 600) { scrollTo(0, y); await new Promise((r) => setTimeout(r, 50)); } });
+    await page.waitForTimeout(1500);
+  }
+  expect(prefetched).toEqual([]);
+  await page.getByRole('link', { name: 'Lantern Tide' }).first().click();
+  await expect(page.getByRole('heading', { name: 'Lantern Tide', level: 1 })).toBeVisible(); // a click still opens it
+});
+
 test('the privacy notice shows once, links to the privacy page, and stays closed after a reload', async ({ page }) => {
   await page.goto('/');
   const notice = page.getByRole('complementary', { name: 'Privacy notice' });

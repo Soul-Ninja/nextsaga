@@ -23,7 +23,7 @@ export function NextRow({ item, zone, now, action }: { item: UniverseItem; zone:
   const soon = next ? relativeDay(daysUntil(next, now, zone)) : null;
   return (
     <li>
-      <Link href={`/anime/${anime.slug}`} className="preview-link">
+      <Link prefetch={false} href={`/anime/${anime.slug}`} className="preview-link">
         <Poster anime={anime} size="w154" title={title} />
         <span className="preview-text">
           <span className="preview-title">{title}</span>
@@ -84,7 +84,7 @@ export function PickedForYou({ builtAt, limit = 12 }: { builtAt: string; limit?:
           const title = titleOf(item.anime);
           return (
             <li key={item.anime.id} className="tile">
-              <Link href={`/anime/${item.anime.slug}`} className="tile-link">
+              <Link prefetch={false} href={`/anime/${item.anime.slug}`} className="tile-link">
                 <Poster anime={item.anime} size="w342" title={title} />
                 <span className="tile-title">{title}</span>
               </Link>

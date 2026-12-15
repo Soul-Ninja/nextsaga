@@ -17,7 +17,7 @@ export function MainNav() {
       <ul className="main-nav">
         {LINKS.map(({ href, path, label }) => (
           <li key={href}>
-            <Link href={href} aria-current={pathname === path ? 'page' : undefined}>{label}</Link>
+            <Link prefetch={false} href={href} aria-current={pathname === path ? 'page' : undefined}>{label}</Link>
           </li>
         ))}
       </ul>

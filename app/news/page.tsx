@@ -1,3 +1,4 @@
+import { WithSeed } from '../WithSeed';
 import type { Metadata } from 'next';
 import { loadNews } from '../../lib/data';
 import { News } from './News';
@@ -13,8 +14,10 @@ type Props = { searchParams: Promise<{ category?: string | string[] }> };
 export default async function NewsPage({ searchParams }: Props) {
   const { category } = await searchParams;
   return (
+    <WithSeed>
     <main className="wide">
       <News news={await loadNews()} category={Array.isArray(category) ? category[0] : category} builtAt={new Date().toISOString()} />
     </main>
+    </WithSeed>
   );
 }
