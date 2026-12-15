@@ -213,6 +213,36 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByText(/time not announced|Release day|out now/i)).toHaveCount(0);
   });
 
+  test('a date with no time shows the days left and whose date it is, never a clock', async ({ page }) => {
+    await page.addInitScript(() => localStorage.setItem('nextsaga:hero-pin', JSON.stringify('a-starfall')));
+    await at(page, new Date('2026-11-20T16:00:00Z')); // Japan has aired it; next is the India streaming date, Nov 21
+    await page.goto('/');
+    const hero = page.getByRole('region', { name: 'Your pinned title' });
+    await expect(hero.getByText('Tomorrow', { exact: true })).toBeVisible();
+    await expect(hero.getByText(/India date · time TBA$/)).toBeVisible();
+    await expect(page.getByRole('timer')).toHaveCount(0);
+  });
+
+  test('followed shows stand out on the Radar and can be shown alone; listing or pinning a show follows it', async ({ page }) => {
+    await at(page, MONDAY);
+    await page.goto('/anime/lantern-tide');
+    await page.getByRole('combobox', { name: 'List for Lantern Tide' }).selectOption('plan');
+    await expect(page.getByRole('button', { name: 'Following Lantern Tide' }).first()).toBeVisible();
+
+    await page.goto('/radar'); // the sample week has one show, Starfall Courier, not followed yet
+    const starfall = page.locator('#radar .release-row').filter({ hasText: 'Starfall Courier' });
+    await expect(starfall.first()).not.toHaveClass(/followed/);
+    await page.getByRole('button', { name: 'My shows only' }).click();
+    await expect(page.getByRole('button', { name: 'My shows only' })).toHaveAttribute('aria-pressed', 'true');
+    await expect(starfall).toHaveCount(0);
+
+    await page.goto('/anime/starfall-courier');
+    await page.getByRole('button', { name: /^Pin(ned)? to home page/ }).click();
+    await expect(page.getByRole('button', { name: 'Following Starfall Courier' }).first()).toBeVisible();
+    await page.goto('/radar');
+    await expect(starfall.first()).toHaveClass(/followed/);
+  });
+
   test('a season-only release runs a full countdown to the start of the season, labelled approximate', async ({ page }) => {
     await page.addInitScript(() => localStorage.setItem('nextsaga:hero-pin', JSON.stringify('a-orchard-2')));
     await at(page, new Date('2026-11-20T06:00:00Z'));

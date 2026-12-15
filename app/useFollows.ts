@@ -57,6 +57,9 @@ function toggle(animeId: string, label?: Label) {
   publish({ ids, titles, ready: true });
 }
 
+/** Follows a title if it is not followed yet; never unfollows. */
+const follow = (animeId: string, label?: Label) => { if (!getSnapshot().ids.includes(animeId)) toggle(animeId, label); };
+
 /**
  * Refreshes a followed title's stored label (title, link, poster, genres) from the page being viewed, so follows saved before
  * posters were stored, or whose poster changed, show the current one in My Universe. Writes only when something differs.
@@ -87,5 +90,5 @@ function restore(ids: string[], titles: FollowTitles) {
 
 /** One shared follow list for every component, kept in this browser's localStorage. */
 export function useFollows() {
-  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle, remember, restore };
+  return { ...useSyncExternalStore(subscribe, getSnapshot, getServerSnapshot), toggle, follow, remember, restore };
 }

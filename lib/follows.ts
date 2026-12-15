@@ -1,5 +1,5 @@
-import { TAGS } from './genres';
-import type { Seed } from './types';
+import { TAGS, tagsOf } from './genres';
+import type { Anime, Seed } from './types';
 
 // Keys keep the site's former name on purpose: renaming them would erase every visitor's saved follows.
 export const FOLLOWS_KEY = 'nextwatch:follows';
@@ -23,6 +23,10 @@ export function parseFollowTitles(raw: string | null): FollowTitles {
     return {};
   }
 }
+
+/** What is stored with a follow, so My Universe can show the title after it leaves the schedule. */
+export const followLabel = (anime: Pick<Anime, 'slug' | 'posterPath' | 'tags' | 'genres'>, title: string): FollowTitles[string] =>
+  ({ title, slug: anime.slug, ...(anime.posterPath && POSTER.test(anime.posterPath) && { posterPath: anime.posterPath }), ...(tagsOf(anime).length > 0 && { tags: tagsOf(anime) }) });
 
 export function withFollowTitles(seed: Seed, titles: FollowTitles): Seed {
   const known = new Set(seed.anime.map((a) => a.id));

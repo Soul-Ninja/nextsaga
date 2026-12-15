@@ -62,8 +62,8 @@ function targetLine(event: ReleaseEvent, target: CountdownTarget, zone: string, 
 }
 
 /**
- * The featured-title countdown, for any release event. It runs DAYS : HOURS : MINUTES : SECONDS to an announced time,
- * or to the start of the listed day in the release's own zone when only the date is known, and says which. On the day
+ * The featured-title countdown, for any release event. It runs DAYS : HOURS : MINUTES : SECONDS to an announced time;
+ * when only the date is known it says how many days are left ("In 4 days · Japan date · time TBA"), no clock. On the day
  * it switches to a release-day state; after it, to a neutral "reached" state. It never declares a title released.
  * A month, season or year runs the same clock to the window's first moment (approxTarget), always labelled approximate
  * with what was announced; inside the window it says "expected this month". TBA gets no count at all.
@@ -117,6 +117,18 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
         <p className="cd-line">
           {target.time === 'DAY_START' ? 'See release details for where it can be watched.' : 'The scheduled time has passed. See release details for where it can be watched.'}
         </p>
+      </div>
+    );
+  }
+
+  // A date with no time (owner decision 2026-12-15): whole days, never a clock. Midnight in Japan is the afternoon of the day
+  // before for much of the world, and a clock hitting zero then sent people looking for something that was not out.
+  if (target.time === 'DAY_START') {
+    const days = daysUntil(event, now, zone) ?? 0;
+    return (
+      <div className="cd">
+        <p className="cd-word">{days <= 1 ? 'Tomorrow' : `In ${plural(days, 'day')}`}</p>
+        <p className="cd-line">{[line, event.region && `${countryName(event.region)} date`, 'time TBA'].filter(Boolean).join(' · ')}</p>
       </div>
     );
   }

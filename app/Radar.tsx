@@ -9,6 +9,7 @@ import { episodeLabel, shortWhere, STATUS_LABEL, titleOf } from '../lib/universe
 import { FollowButton } from './FollowButton';
 import { Poster } from './Poster';
 import { useSeed } from './SeedProvider';
+import { useFollows } from './useFollows';
 import { useViewer } from './useViewer';
 
 // Date-only strings are formatted in UTC so the label never shifts by a day.
@@ -43,12 +44,12 @@ const DAY_PREVIEW = 8; // rows are one compact line each, so a full evening fits
  * One release in the day's schedule: time, poster, title, the episode and where it airs, then Follow. Synopses live on
  * the title page; here a row only needs to say what is on and when, so a day scans at a glance.
  */
-function Row({ item, zone }: { item: RadarItem; zone: string }) {
+function Row({ item, zone, followed }: { item: RadarItem; zone: string; followed: boolean }) {
   const { event, anime } = item;
   const title = titleOf(anime);
   const what = [episodeLabel(event), tagsOf(anime).slice(0, 2).join(', ')].filter(Boolean).join(' · ');
   return (
-    <li className="row release-row">
+    <li className={followed ? 'row release-row followed' : 'row release-row'}>
       <p className="time">
         {item.instantUtc ? <><time dateTime={item.instantUtc}>{timeLabel(item.instantUtc, zone)}</time>{item.event.expectedTime && <span className="time-note">expected</span>}</> : untimedLabel(item)}
       </p>
@@ -71,7 +72,11 @@ export function Radar({ builtAt }: { builtAt: string }) {
   const seed = useSeed(); // shortcut: all upcoming data ships to the browser so it can regroup by local day; filter server-side once it grows.
   const view = useViewer(builtAt);
   const [weekOffset, setWeekOffset] = useState(0);
-  const week = radarWeek(seed, view.zone, view.now, weekOffset);
+  const { ids, ready } = useFollows();
+  const [mineOnly, setMineOnly] = useState(false);
+  const mine = new Set(ids);
+  const onlyMine = mineOnly && ids.length > 0;
+  const week = radarWeek(seed, view.zone, view.now, weekOffset).map((d) => (onlyMine ? { ...d, items: d.items.filter((i) => mine.has(i.anime.id)) } : d));
   const today = localDate(view.now, view.zone);
   const hash = useHash();
   const shown = week.find((d) => hash === `#day-${d.date}`)?.date ?? week[0]!.date;
@@ -92,6 +97,8 @@ export function Radar({ builtAt }: { builtAt: string }) {
           <button type="button" className="btn" onClick={() => setWeekOffset((w) => w - 1)}>← Previous week</button>
           {weekOffset !== 0 && <button type="button" className="btn" onClick={() => setWeekOffset(0)}>Back to this week</button>}
           <button type="button" className="btn" onClick={() => setWeekOffset((w) => w + 1)}>Next week →</button>
+          {/* Shown once the browser's follows are known, and only to someone who follows something. */}
+          {ready && ids.length > 0 && <button type="button" className="btn" aria-pressed={onlyMine} onClick={() => setMineOnly((m) => !m)}>My shows only</button>}
         </div>
       </div>
 
@@ -116,17 +123,17 @@ export function Radar({ builtAt }: { builtAt: string }) {
           <h3 id={`day-${day.date}-heading`}>{day.date === today ? 'Today · ' : ''}{dayLabel(day.date, 'long')}</h3>
           {day.items.length > 0 ? (
             <>
-              <ol>{day.items.slice(0, DAY_PREVIEW).map((item) => <Row key={item.event.id} item={item} zone={view.zone} />)}</ol>
+              <ol>{day.items.slice(0, DAY_PREVIEW).map((item) => <Row key={item.event.id} item={item} zone={view.zone} followed={mine.has(item.anime.id)} />)}</ol>
               {day.items.length > DAY_PREVIEW && (
                 // A native disclosure: works without JavaScript, and only extra titles hide behind it, never a day's facts.
                 <details className="day-more">
                   <summary>Show {day.items.length - DAY_PREVIEW} more on {dayLabel(day.date, 'short')}</summary>
-                  <ol>{day.items.slice(DAY_PREVIEW).map((item) => <Row key={item.event.id} item={item} zone={view.zone} />)}</ol>
+                  <ol>{day.items.slice(DAY_PREVIEW).map((item) => <Row key={item.event.id} item={item} zone={view.zone} followed={mine.has(item.anime.id)} />)}</ol>
                 </details>
               )}
             </>
           ) : (
-            <p className="empty">Nothing scheduled.</p>
+            <p className="empty">{onlyMine ? 'Nothing you follow.' : 'Nothing scheduled.'}</p>
           )}
         </section>
       ))}

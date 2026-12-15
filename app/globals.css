@@ -228,7 +228,7 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 .hero-pin:disabled { opacity: 0.5; cursor: default; }
 .hero-controls .btn .icon, .btn.pin-toggle .icon { margin-left: 0; }
 .pin-toggle { gap: 0.45rem; }
-.pin-toggle[aria-pressed='true'] { border-color: var(--radar); background: rgb(79 224 204 / 0.12); color: var(--radar); }
+.pin-toggle[aria-pressed='true'], .radar-head .btn[aria-pressed='true'] { border-color: var(--radar); background: rgb(79 224 204 / 0.12); color: var(--radar); }
 .pin-toggle:disabled { opacity: 0.5; cursor: default; }
 .hero-pin-note { display: inline-flex; align-items: center; gap: 0.45rem; color: var(--muted); font-weight: 600; }
 .hero-enter { animation: hero-in 0.55s var(--ease-out); }
@@ -372,6 +372,8 @@ input[type='search']:focus-visible { outline-offset: -1px; }
 /* One row shape for every release list (Radar, Horizon, My Universe, search): poster, what and when, Follow at the end. */
 .release-row { grid-template-columns: 3.5rem minmax(0, 1fr) auto; align-items: center; column-gap: 1rem; padding: 0.85rem 0; }
 .row.release-row { grid-template-columns: 4.75rem 3.5rem minmax(0, 1fr) auto; }
+/* A show the visitor follows stands out in a busy day, without relying on colour alone: the Follow button says Following. */
+.release-row.followed { background: rgb(79 224 204 / 0.07); box-shadow: inset 3px 0 0 var(--radar); padding-inline: 0.75rem; }
 .release-row-compact { grid-template-columns: minmax(0, 1fr) auto; }
 .release-row .row-body { gap: 0.15rem; align-content: center; }
 .release-row .row-title { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; overflow-wrap: anywhere; }

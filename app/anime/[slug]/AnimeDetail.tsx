@@ -97,7 +97,7 @@ export function AnimeDetail({ animeId, builtAt, extras, discovery, characters, o
           <div className="title-actions">
             <FollowButton animeId={anime.id} title={title} primary />
             <ShelfPicker anime={anime} title={title} />
-            {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton animeId={anime.id} title={title} />}
+            {upcomingFor(seed, [anime.id], view.now)[0]?.next && <HeroPinButton anime={anime} title={title} />}
           </div>
         </div>
       </div>

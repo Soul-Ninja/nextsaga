@@ -16,7 +16,7 @@ export default async function AboutPage() {
       <ul>
         <li>Exact times are stored in UTC and shown in your timezone, so the Radar groups releases by <em>your</em> calendar day.</li>
         <li>Dates are only as precise as the source: “Fall 2027”, “2027” or “Release date TBA” never become a made-up day. When only a month, season or year is announced, the countdown runs to the first moment of that window (the start of July, or April for a spring season, in Japan time for a Japanese release), marked approximate, because the release can fall anywhere in it. “Release date TBA” gets no countdown at all.</li>
-        <li>The home-page countdown runs to an announced time when there is one. When only the date is known, it runs to the start of that day in the release’s own timezone (for a Japanese broadcast, midnight in Japan), showing just the date. On the day itself it says what happens, such as “Airs today” for a TV broadcast, never “out now”: airing in Japan does not mean it can be watched everywhere.</li>
+        <li>The home-page countdown runs to an announced time when there is one. When only the date is known, it shows how many days are left until that date in the release’s own country (“In 4 days · Japan date · time TBA”), without a clock, because the time has not been announced. On the day itself it says what happens, such as “Airs today” for a TV broadcast, never “out now”: airing in Japan does not mean it can be watched everywhere.</li>
         <li>A Japanese TV broadcast, a streaming release in one country and a cinema opening are separate events. A broadcast airing does not mean the episode can be streamed where you are.</li>
         <li>When a date changes, the old date is kept and shown with the source that changed it.</li>
       </ul>
@@ -52,7 +52,7 @@ export default async function AboutPage() {
         <li>Genres such as Isekai, Mecha or Slice of Life come from TMDB’s genres and keywords for each title. A title gets a genre only when TMDB lists a matching genre or keyword, and a genre is offered only when at least one upcoming title has it.</li>
         <li>“More like this” is TMDB’s list of recommended titles, keeping only anime.</li>
         <li>The number in the search box is how many Japanese-language animated series and films TMDB lists, rounded down. Search looks through those, plus the Korean and Chinese manhwa adaptations described above.</li>
-        <li>The top of the home page shows five titles in turn, each with a running countdown: an editor’s pick when there is one, then this week’s trending titles and the most awaited (ranked as above) among premieres, new seasons and films with a known day or time, and shows already airing whose next episode is within a week. Anything with only a year, season or no date stays out. You can pin any title with an upcoming release there instead; that choice stays in your browser and is never sent to us.</li>
+        <li>The top of the home page shows five titles in turn, each with a countdown (or, when only the date is known, the days left): an editor’s pick when there is one, then this week’s trending titles and the most awaited (ranked as above) among premieres, new seasons and films with a known day or time, and shows already airing whose next episode is within a week. Anything with only a year, season or no date stays out. You can pin any title with an upcoming release there instead; that choice stays in your browser and is never sent to us.</li>
       </ul>
 
       <h2 id="privacy">Privacy</h2>

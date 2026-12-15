@@ -5,7 +5,8 @@ import { parseFollows, parseFollowTitles, POSTER, type FollowTitles } from './fo
 /**
  * A visitor's own shelves beside Following: what they are watching, plan to watch, have completed or dropped. One shelf per title,
  * kept in this browser only (localStorage), with the label needed to show it later even when the title has left the
- * upcoming schedule. Following stays separate: a watched series can still be followed for its next season.
+ * upcoming schedule. Continue watching and Plan to watch also follow the title (app/ShelfPicker.tsx); Completed and Dropped
+ * leave Following as it is, so a watched series can still be followed for its next season.
  */
 export const LISTS_KEY = 'nextsaga:lists';
 // 'watched' is shown as Completed; the stored value keeps its first name so saved lists survive the rename.
