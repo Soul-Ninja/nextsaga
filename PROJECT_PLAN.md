@@ -273,6 +273,33 @@ Weeks are planning targets, not commitments; provider permission or licensing wo
 **Gate:** enough real users, data quality, moderation capacity and reliable infrastructure. Do not delay first launch for these.
 
 ## 9. Tickets
+### January 2027 relaunch: smarter recommendations (planned, not started; owner decision 2026-12-16: planning only until the owner says build)
+Today "Picked for you" (`suggest` in `lib/personal.ts`) matches upcoming titles to the visitor's followed and listed titles by at least two shared genres or tags, rarer tags counting more, at most 3 picks per saved title, ties broken by `byAnticipation`. Dropped titles are left out of the tastes; Completed ones count. "If you like" on title pages (`rankSimilar` in `lib/discovery.ts`) already uses story themes, the original creator and the animation studio. Every ticket below keeps two existing rules: each pick names the saved title it resembles and why, and nothing is suggested without a checked connection. All of it runs in the browser from local follows and lists; nothing is sent to a server.
+
+### NW-018 — Picks favour titles fans are waiting for (planned)
+- Outcome: between two equally good matches, the more awaited one is picked, so suggestions lean towards titles worth following.
+- Scope: include the MAL/AniList anticipation score (`Anime.anticipation`) in the pick score as a small weight, not only as a tie-breaker. Excludes showing any count, and any new source or request.
+- Dependencies: anticipation ranking (2026-12-12) and the MAL list-count notice to MAL (sent 2026-12-16); if MAL objects to the counts, use AniList's alone.
+- Acceptance/checks: a strong taste match still beats a merely popular title; a weak match cannot enter on popularity alone; unit tests in `lib/personal.test.ts` for both; titles with no score are not penalised below the current behaviour.
+
+### NW-019 — Dropped titles steer picks away (planned)
+- Outcome: someone who dropped a romance comedy sees fewer titles like it, instead of the drop being ignored.
+- Scope: tags of Dropped titles count against a pick (a penalty, rarer tags weighing more, as for positive matches); a pick that mostly resembles a dropped title is left out. Excludes ratings, written feedback and anything stored outside the browser.
+- Dependencies: existing lists (`lib/lists.ts`).
+- Acceptance/checks: unit tests: a title sharing tags only with a dropped title is not picked; one sharing tags with both a followed and a dropped title still can be, with the followed title named as the reason; no change for visitors with no dropped titles.
+
+### NW-020 — Picks connect by creator, studio and source, like "If you like" (planned)
+- Outcome: "Picked for you" can say "same studio as Frieren" or "also adapted from a manhwa", not only shared genres.
+- Scope: reuse the connections `rankSimilar` already checks (original creator, studio) and the stored `manhwa` flag, for upcoming titles and the visitor's saved ones, using data already in the schedule (`Anime.studios`, `Anime.manhwa`). Excludes new per-visitor requests and any request to TMDB from the browser; if creator data is missing from the schedule, decide first whether adding it is worth the payload (pages were cut from ~570 KB on 2026-12-15).
+- Dependencies: NW-018 scoring shape; payload budget review.
+- Acceptance/checks: each such pick names the connection; unit tests for studio and manhwa matches; home page HTML size measured before and after, no material increase.
+
+### NW-021 — Unassisted check of the picks with fans (planned)
+- Outcome: evidence that picks feel relevant, not just that the code runs.
+- Scope: with at least five fans (section 4 prompts plus "Do these picks make sense for you?"), record which picks they would follow and which reasons confused them. Excludes analytics on individual visitors.
+- Dependencies: NW-018 to NW-020 released.
+- Acceptance/checks: findings written here; anything a tester calls irrelevant traced to its rule and fixed in the shared scoring, not per title.
+
 ### NW-017 — Surface upcoming releases in catalog search (implemented; reviewer/fan validation pending, 2026-11-17)
 - Outcome: a fan searching a franchise sees upcoming movies/seasons, including in-production titles with no exact date, before older catalog entries.
 - Scope: load source-backed release facts for search hits, upcoming filter and ordering, future season premiere dates when the provider lists them, plain status labels, and fewer repeated provider-name messages. Keep footer attribution and per-claim source links. Excludes guessed franchise relationships, inferred episode cadence, new sources and full-catalog ingestion.
@@ -392,6 +419,7 @@ Proposed and pending project-owner approval, except DEC-008.
 | DEC-006 | Visual enhancement budget: accurate content first, selective art and motion with reduced-motion fallback | — |
 | DEC-007 | UX-first (2026-11-16): usable Radar, Horizon, search, one-click follow and lightweight Apex before signature motion; five unassisted tests first | First beta has less spectacle |
 | DEC-008 | Simplest architecture first (2026-11-16, approved by project owner): static pages from a typed seed file in the repo, follows as IDs in localStorage. Replaces the earlier proposal of PostgreSQL, `/api/v1`, scheduled ingestion, IndexedDB and export/import, each now deferred behind a trigger in section 6 | Data is hand-curated; no offline event cache; follows cannot be exported yet |
+| DEC-009 | Stay on Vercel's free (Hobby) plan (owner decision 2026-12-16). The Dec 13–15 overrun of ISR writes and origin transfer, and the pause that followed, came from the site's design (every visible link prefetched its page, every page carried the ~500 KB schedule, 10-minute rebuilds while AniList rate-limited, Horizon and News rebuilt per visit), not from the size of the audience; all four were fixed 2026-12-15. New work must keep page weight and rebuild counts in budget and be checked against the free-tier limits before release | A traffic spike can still pause the site; usage needs watching, and features that add payload or rebuilds need a measured budget |
 
 ### Open questions
 - Which data provider(s) authorize this use and supply sufficient release coverage? What minimum data can be consistently and legally acquired to support weekly use?
