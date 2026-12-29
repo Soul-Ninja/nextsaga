@@ -70,7 +70,7 @@ Store source links and verification times per claim. Prefer official studio, pro
 - TMDB popularity score (2026-11-29): since 2026-12-12 only the fallback order for premieres on neither MyAnimeList's nor AniList's upcoming list; never shown as a count of people. It is part of the already-approved TMDB data.
 - Asset inventory: TMDB poster art (see the TMDB row above), hotlinked from `image.tmdb.org`; owner: the title's rights holders; limits: non-commercial, no rehosting or transformation. Only plain TMDB file paths are accepted (`lib/poster.ts`).
 - Maintain an inventory of assets: source, creator/owner, license or authorization, attribution, format and expiry/limits.
-- README screenshots (owner decision 2026-12-29): real release data, but every poster, banner, news picture and service logo is replaced by a plain tile before capture, so no third-party art is committed (`docs/screenshots/`).
+- README screenshots (owner request 2026-12-29, replacing the plain-tile versions): real pages with posters, banners and service logos visible (`docs/screenshots/`). This is an exception to "no rehosting", limited to screenshots of the site in the repository's README, with a credit to the rights holders. No provider has confirmed it; remove an image if its rights holder asks.
 - Prefer authorized official poster/key art URLs or licensed assets; do not assume any API image can be downloaded, rehosted, transformed or redistributed.
 - Embed official trailer videos where the host and owner permit embedding; use platform controls; respect privacy and autoplay policies.
 - Use original, commissioned or properly licensed art for general branding and atmospheric backgrounds.

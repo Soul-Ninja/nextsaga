@@ -12,7 +12,7 @@
 
 </div>
 
-![Nextsaga home page counting down to a followed premiere, with the time in the viewer's timezone marked as expected](docs/screenshots/home.png)
+![Nextsaga home page: Black Clover's next episode in 4 days, with its Japan date and the time still to be announced](docs/screenshots/home.jpg)
 
 Most anime sites are catalogues. Nextsaga is built around the release itself: what is coming, when, and how sure anyone is about that date. If only "October 2027" has been announced, it says October 2027. It never makes up a day to fill the gap.
 
@@ -20,38 +20,49 @@ It is free and non-commercial, with no accounts, cookies or ads. What you follow
 
 ## What you can do
 
+### Find what everyone is waiting for
+
+The home page ranks upcoming series, seasons and films by how many fans already have them on their MyAnimeList and AniList lists. Follow any of them with one click.
+
+![Most anticipated row with posters and release dates for Dan Da Dan, Frieren, Delicious in Dungeon and more](docs/screenshots/anticipated.jpg)
+
 ### See this week in your own time
 
 **Radar** groups the week's releases by your calendar day, not Japan's. Shows you follow are highlighted, and "My shows only" hides the rest. The Top 10 beside it lists what is trending this week, or the most-rated series of all time.
 
-![Radar for Monday, January 4 in India Standard Time, with two followed shows highlighted and the Top 10 beside it](docs/screenshots/radar.png)
+![Radar for Monday, January 4 in India Standard Time, with two followed shows highlighted and the Top 10 beside it](docs/screenshots/radar.jpg)
 
 ### Look further ahead
 
 **Horizon** lists everything upcoming by season, through to titles with no date yet. Filter by format or genre; the filters are plain links, so they work without JavaScript.
 
-![Horizon showing upcoming titles by season, from Fall 2026 to TBA, with format and genre filters](docs/screenshots/horizon.png)
+![Horizon on Winter 2027, with season, format and genre filters above the new series](docs/screenshots/horizon.jpg)
+
+### Get the full picture on a title
+
+**Title pages** list every known release and when it was last checked, along with past date changes, seasons and episodes, characters, cast, trailers, similar anime and where to watch in India.
+
+![Title page for Frieren: Beyond Journey's End with its Season 3 release window and where to watch](docs/screenshots/title.jpg)
 
 ### Keep track of what you follow
 
 **My Universe** shows your next releases and news about your titles. Sort titles into Continue watching, Plan to watch, Completed and Dropped, add dates to your calendar, and save a backup file to restore later or in another browser.
 
-![My Universe with a countdown to the next followed premiere, later releases below and news about followed titles](docs/screenshots/my-universe.png)
+![My Universe with the next followed release, later ones below it and news about followed titles](docs/screenshots/my-universe.jpg)
 
 ### And the rest
 
-- **Home:** five upcoming releases in turn, the most anticipated titles, adaptations from manhwa, and picks based on what you follow. Pin any upcoming title to the top.
-- **Title pages:** every known release and when it was last checked, past date changes, seasons and episodes, characters, cast, trailers, similar anime, and where to watch in India.
+- **Home:** five upcoming releases in turn, adaptations from manhwa, and picks based on what you follow. Pin any upcoming title to the top.
 - **News:** headlines labelled Confirmed, Reported, Rumour or Prediction, each linked to its source.
 - **Search:** Japanese animated series and films, plus Korean and Chinese manhwa adaptations.
 
 ## On your phone
 
-| Home | Radar | Horizon |
+| Home | My Universe | Title page |
 |:---:|:---:|:---:|
-| <img src="docs/screenshots/phone-home.png" alt="Home page on a phone with a countdown to a followed premiere" width="250"> | <img src="docs/screenshots/phone-radar.png" alt="Radar on a phone with the seven days of the week as buttons" width="250"> | <img src="docs/screenshots/phone-horizon.png" alt="Horizon on a phone with upcoming seasons in two columns" width="250"> |
+| <img src="docs/screenshots/phone-home.jpg" alt="Home page on a phone with a followed release at the top" width="250"> | <img src="docs/screenshots/phone-my-universe.jpg" alt="My Universe on a phone listing the next followed releases" width="250"> | <img src="docs/screenshots/phone-title.jpg" alt="Frieren title page on a phone" width="250"> |
 
-<sub>Screenshots taken December 29, 2026 with real release data. Poster art belongs to its rights holders, so plain tiles stand in for it here; the site itself shows the posters.</sub>
+<sub>Screenshots taken December 29, 2026. Posters and artwork belong to their respective rights holders and appear only to show the site in use.</sub>
 
 ## How dates work
 
@@ -80,7 +91,7 @@ The [About page](app/about/page.tsx) explains how titles are ranked and picked.
 | [Anime News Network](https://www.animenewsnetwork.com) | News headlines, linked to the original article |
 | [Wikidata](https://www.wikidata.org) | Matching the same title across sites |
 
-This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Artwork loads straight from TMDB and AniList and is never copied to this project. The terms checked for each source are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. On the site, artwork loads straight from TMDB and AniList. The terms checked for each source are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
 
 ## Run it locally
 
