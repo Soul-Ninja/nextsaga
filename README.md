@@ -1,96 +1,136 @@
+<div align="center">
+
+<img src="app/icon.svg" alt="" width="72" height="72">
+
 # Nextsaga
 
-**The Anime Anticipation & Live Release Radar**
+**Know when the anime you're waiting for comes out, in your own timezone.**
 
-> **Non-commercial prototype — live TMDB, MyAnimeList, and AniList integrations with clearly labelled fictional sample data when no `TMDB_TOKEN` is configured.**
+[Open the site](https://nextsaga.vercel.app) · [Run it locally](#run-it-locally) · [Report a wrong date](https://github.com/Soul-Ninja/nextsaga/issues/new)
 
-Nextsaga is an event-driven anime discovery and upcoming-release tracker built around **release events** rather than static catalog pages. Every date keeps its true precision (`EXACT`, `DAY`, `MONTH`, `SEASON`, `YEAR`, or `TBA`), separates Japanese TV broadcasts from regional streaming availability, and converts exact times into the viewer's local timezone.
+[![CI](https://github.com/Soul-Ninja/nextsaga/actions/workflows/ci.yml/badge.svg)](https://github.com/Soul-Ninja/nextsaga/actions/workflows/ci.yml)
 
-Live deployment: https://nextsaga.vercel.app
+</div>
 
----
+![Nextsaga home page counting down to a followed premiere, with the time in the viewer's timezone marked as expected](docs/screenshots/home.png)
 
-## Core Features
+Most anime sites are catalogues. Nextsaga is built around the release itself: what is coming, when, and how sure anyone is about that date. If only "October 2027" has been announced, it says October 2027. It never makes up a day to fill the gap.
 
-- **Apex (`/`):** Editorial hero slider featuring top upcoming premieres with live countdowns (only when an `EXACT` UTC timestamp is known). Auto-rotates while respecting `prefers-reduced-motion`, and lets visitors pin any upcoming title to the hero in `localStorage`.
-- **Radar (`/radar` and `/`):** Viewer-local 7-day release schedule grouped by the visitor's browser timezone (`Intl.DateTimeFormat`), distinguishing Japanese TV broadcasts from verified streaming/theatrical releases, paired with **Top 10 anime** (`This week` and `All time` from TMDB).
-- **Horizon (`/horizon`):** Upcoming releases grouped into `This season`, `Next season`, `Later`, and `Date not announced` (`TBA`), with a season-jump strip, format filters (`TV`, `Movies`, `OVA`, `ONA`, `Specials`), and genre/tag filters—implemented with plain links so filtering works without JavaScript.
-- **Title Pages (`/anime/[slug]`):** Release timeline with source evidence and date-change history, AniList season structure with TMDB episodes placed by Japan air date, characters and cast, staff, recommendations, and official YouTube trailer link-outs.
-- **Search (`/search`):** Direct search across TMDB Japanese-language animation (TV and film) with an `Upcoming` filter, pagination, and in-app rate limiting (`20/min`).
-- **My Universe (`/my-universe`):** One-click follow/unfollow persisted in `localStorage`—no accounts or cookies. Surfaces upcoming milestones and date changes for followed titles.
-- **Date-Change History (`/api/history/refresh`):** Cron job (`vercel.json`, every 6 hours) that snapshots release windows to a private Vercel Blob store so postponements and date changes are preserved rather than silently overwritten.
+It is free and non-commercial, with no accounts, cookies or ads. What you follow stays in your browser.
 
----
+## What you can do
 
-## Data Sources & Attribution
+### See this week in your own time
 
-Nextsaga enforces a strict provenance and licensing gate documented in [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md):
+**Radar** groups the week's releases by your calendar day, not Japan's. Shows you follow are highlighted, and "My shows only" hides the rest. The Top 10 beside it lists what is trending this week, or the most-rated series of all time.
 
-| Source | Role | Notes |
-|---|---|---|
-| **TMDB** (`TMDB_TOKEN`) | Catalog, upcoming feed, search, trending (`This week` / `All time`), backdrops, cast/crew, YouTube trailer keys, hotlinked `image.tmdb.org` artwork | Non-commercial use only; attribution required. Without `TMDB_TOKEN`, the app falls back to clearly labelled fictional fixtures (`lib/seed.ts`). |
-| **MyAnimeList API v2** (`MAL_CLIENT_ID`) | Expected weekly Japan broadcast slots and announced TV seasons, new series and films, with the list counts that rank them (`/anime/ranking?ranking_type=upcoming`) | Optional. Matched to TMDB titles; no MAL images are used. |
-| **AniList GraphQL** (`lib/anilist.ts`) | Title-page characters (hotlinked `s4.anilist.co` pictures) and season/sequel structure | Cached 6 hours; never called during builds; rate-limited to respect AniList's degraded 30 req/min limit. |
+![Radar for Monday, January 4 in India Standard Time, with two followed shows highlighted and the Top 10 beside it](docs/screenshots/radar.png)
 
----
+### Look further ahead
 
-## Getting Started
+**Horizon** lists everything upcoming by season, through to titles with no date yet. Filter by format or genre; the filters are plain links, so they work without JavaScript.
 
-### Prerequisites
-- **Node.js** `>= 20.19`
-- **npm**
+![Horizon showing upcoming titles by season, from Fall 2026 to TBA, with format and genre filters](docs/screenshots/horizon.png)
 
-### Local Setup
+### Keep track of what you follow
 
-1. Clone the repository and install dependencies:
-   ```bash
-   git clone https://github.com/Soul-Ninja/nextsaga.git
-   cd nextsaga
-   npm install
-   ```
+**My Universe** shows your next releases and news about your titles. Sort titles into Continue watching, Plan to watch, Completed and Dropped, add dates to your calendar, and save a backup file to restore later or in another browser.
 
-2. Configure environment variables by copying `.env.example` to `.env.local`:
-   ```bash
-   cp .env.example .env.local
-   ```
-   - `TMDB_TOKEN`: TMDB API Read Access Token (non-commercial). Leave blank to run with labelled fictional sample data.
-   - `MAL_CLIENT_ID`: *(Optional)* MyAnimeList Client ID (server-side only) for weekly broadcast times and announced `"Season N"` sequels.
-   - `NEXT_PUBLIC_SITE_URL`: Public URL used for `sitemap.ts` and metadata (defaults to `http://localhost:3000`).
-   - `CRON_SECRET` / `BLOB_READ_WRITE_TOKEN`: *(Optional, production/Blob only)* Enables date-change history snapshots via `/api/history/refresh`.
+![My Universe with a countdown to the next followed premiere, later releases below and news about followed titles](docs/screenshots/my-universe.png)
 
-3. Start the development server:
-   ```bash
-   npm run dev
-   ```
-   Open http://localhost:3000.
+### And the rest
 
----
+- **Home:** five upcoming releases in turn, the most anticipated titles, adaptations from manhwa, and picks based on what you follow. Pin any upcoming title to the top.
+- **Title pages:** every known release and when it was last checked, past date changes, seasons and episodes, characters, cast, trailers, similar anime, and where to watch in India.
+- **News:** headlines labelled Confirmed, Reported, Rumour or Prediction, each linked to its source.
+- **Search:** Japanese animated series and films, plus Korean and Chinese manhwa adaptations.
 
-## Scripts & Checks
+## On your phone
 
-| Command | Purpose |
+| Home | Radar | Horizon |
+|:---:|:---:|:---:|
+| <img src="docs/screenshots/phone-home.png" alt="Home page on a phone with a countdown to a followed premiere" width="250"> | <img src="docs/screenshots/phone-radar.png" alt="Radar on a phone with the seven days of the week as buttons" width="250"> | <img src="docs/screenshots/phone-horizon.png" alt="Horizon on a phone with upcoming seasons in two columns" width="250"> |
+
+<sub>Screenshots taken December 29, 2026 with real release data. Poster art belongs to its rights holders, so plain tiles stand in for it here; the site itself shows the posters.</sub>
+
+## How dates work
+
+A date is only ever as precise as its source, and the countdown follows it:
+
+| What was announced | What you see |
 |---|---|
-| `npm run dev` | Start Next.js dev server |
-| `npm run build` | Production build |
-| `npm run start` | Serve production build |
-| `npm run typecheck` | Run TypeScript type checking (`tsc`) |
-| `npm run lint` | Run ESLint (`eslint .`) |
-| `npm test` | Run Vitest unit tests (`vitest run`) |
-| `npm run e2e` | Run Playwright end-to-end tests (install Chromium first with `npx playwright install chromium`) |
+| Exact time | Days, hours, minutes and seconds, in your timezone |
+| Day only | Whole days left, such as "In 4 days · Japan date · time TBA" |
+| Month, season or year | A countdown to the start of that window, marked approximate |
+| Nothing yet | "Release date TBA", with no countdown |
 
----
+- **"Expected" means inferred.** When only the day is known, the time can come from the show's usual weekly slot, and it is labelled that way.
+- **Airing in Japan is not the same as streaming near you.** TV broadcasts, streaming releases and cinema openings are kept as separate events.
+- **Changed dates are not quietly overwritten.** The old date stays on the title page.
 
-## Project Structure
+The [About page](app/about/page.tsx) explains how titles are ranked and picked.
 
-- `app/` — Next.js App Router pages and UI components (`/`, `/radar`, `/horizon`, `/my-universe`, `/search`, `/anime/[slug]`, `/about`, `/privacy`, `/terms`, `/rate-limited`, `/api/history/refresh`).
-- `lib/` — Domain types (`types.ts`), validation (`validate.ts`), data loaders (`data.ts`), provider clients (`tmdb.ts`, `mal.ts`, `anilist.ts`, `extras.ts`), scheduling & formatting (`radar.ts`, `horizon.ts`, `showcase.ts`, `countdown.ts`, `universe.ts`), and history/rate-limit helpers (`history.ts`, `historyStore.ts`, `rateLimit.ts`, `firewallLimit.ts`).
-- `e2e/` — Playwright user-journey tests.
-- `docs/` — Data source register and asset policy (`docs/DATA_SOURCES.md`).
-- `proxy.ts` — Vercel Firewall request check for `/search` and `/anime/*`.
+## Where the data comes from
 
----
+| Source | Used for |
+|---|---|
+| [TMDB](https://www.themoviedb.org) | Titles, release dates, search, trending, artwork, cast, trailers; where to watch comes through it from JustWatch |
+| [MyAnimeList](https://myanimelist.net) | Weekly broadcast times, announced seasons and new titles, and how many fans list a title |
+| [AniList](https://anilist.co) | Characters, season structure, trailers, announced titles, and how many fans list a title |
+| [Anime News Network](https://www.animenewsnetwork.com) | News headlines, linked to the original article |
+| [Wikidata](https://www.wikidata.org) | Matching the same title across sites |
 
-## Rate Limiting on Vercel
+This product uses TMDB and the TMDB APIs but is not endorsed, certified, or otherwise approved by TMDB. Artwork loads straight from TMDB and AniList and is never copied to this project. The terms checked for each source are in [docs/DATA_SOURCES.md](docs/DATA_SOURCES.md).
+
+## Run it locally
+
+You need [Node.js](https://nodejs.org) 20.19 or newer. No API keys are required: without them the site runs on made-up titles, clearly labelled as sample data.
+
+```bash
+git clone https://github.com/Soul-Ninja/nextsaga.git
+cd nextsaga
+npm install
+npm run dev
+```
+
+Then open http://localhost:3000.
+
+For real data, copy `.env.example` to `.env.local` and fill in what you need:
+
+| Variable | What it does |
+|---|---|
+| `TMDB_TOKEN` | Turns on real data. Use a TMDB "API Read Access Token" (free for non-commercial use). |
+| `MAL_CLIENT_ID` | Optional. Adds MyAnimeList's broadcast times and announced titles. |
+| `NEXT_PUBLIC_SITE_URL` | The site's public address, for the sitemap and links. |
+| `CRON_SECRET`, `BLOB_READ_WRITE_TOKEN` | Optional. Record date changes over time. |
+
+Keep `.env.local` private; Git already ignores it.
+
+## Working on the code
+
+Built with Next.js 16, React 19 and TypeScript, hosted on Vercel.
+
+| Command | What it does |
+|---|---|
+| `npm run dev` | Start the development server |
+| `npm run build`, then `npm start` | Build and serve the production version |
+| `npm run typecheck` | Check types |
+| `npm run lint` | Run ESLint |
+| `npm test` | Run the unit tests |
+| `npm run e2e` | Build, then run the browser tests (first time: `npx playwright install chromium`) |
+
+```text
+app/     Pages and components
+lib/     Data sources, dates, ranking and their unit tests
+e2e/     Browser tests of the main journeys
+docs/    Data source rules and README screenshots
+proxy.ts Rate limiting for search and title pages
+```
+
+Read [AGENTS.md](AGENTS.md) before making changes: it holds the rules on dates, sources and testing. [PROJECT_PLAN.md](PROJECT_PLAN.md) covers what is planned and why.
+
+<details>
+<summary><strong>Setting up rate limiting on Vercel</strong></summary>
 
 Search and title pages are rate-limited per visitor IP using Vercel Firewall (`proxy.ts` + `lib/firewallLimit.ts`, `RATE_LIMIT_ID = 'pages'`). Over the limit, visitors are rewritten to Nextsaga's `/rate-limited` page (HTTP `429`) while keeping their requested URL in the address bar.
 
@@ -101,10 +141,4 @@ Search and title pages are rate-limited per visitor IP using Vercel Firewall (`p
 
 On Vercel Hobby (one rate-limit rule per project), replace any older path-based rule on `/search` or `/anime/*` so Vercel does not intercept with its generic 429 page first. Link prefetches (`next-router-prefetch`) are excluded, and if the firewall check fails or exceeds 400 ms, pages load normally. Search also enforces an in-app limit of 20 requests per minute.
 
----
-
-## Governing Documents
-
-1. [`AGENTS.md`](AGENTS.md) — Engineering rules, time/release-state invariants, checks, and sign-off boundaries.
-2. [`PROJECT_PLAN.md`](PROJECT_PLAN.md) — Product requirements, acceptance tests, domain model, architecture, and decisions.
-3. [`docs/DATA_SOURCES.md`](docs/DATA_SOURCES.md) — Provider evaluation register, provenance hierarchy, and asset/copyright rules.
+</details>
