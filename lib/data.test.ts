@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { loadAniList, loadAnimeSeed, loadSearch, loadSeed, loadTitleExtras } from './data';
+import { loadAniList, loadAnimeSeed, loadNews, loadSearch, loadSeed, loadTitleExtras } from './data';
 import { fetchTmdbSeed, fetchTmdbTitle, findTmdbTitle, searchTmdb } from './tmdb';
 import { fetchAniList, fetchAniListUpcoming, parseUpcoming } from './anilist';
 import { seed } from './seed';
@@ -104,6 +104,22 @@ describe('server data selection', () => {
     vi.mocked(fetchAniList).mockClear();
     expect(await loadAniList(anime)).toBeNull();
     expect(fetchAniList).not.toHaveBeenCalled(); // backed off for 60s instead of hammering AniList
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('news on stored pages', () => {
+  it('comes from its own 6-hour copy, so the hourly feed does not rebuild the whole page', async () => {
+    vi.stubEnv('TMDB_TOKEN', 'test');
+    vi.mocked(fetchTmdbSeed).mockResolvedValue({ fictional: false, anime: [], events: [], evidence: [] });
+    vi.stubGlobal('fetch', vi.fn(async () => new Response('<rss><channel></channel></rss>')));
+    await loadNews();
+    expect(touched).toContain('ann-6h-v1');
+    touched.length = 0;
+    vi.setSystemTime(Date.now() + 11 * 60_000);
+    await loadNews(true);
+    expect(touched).toContain('ann-news-v1');
+    expect(touched).not.toContain('ann-6h-v1');
     vi.unstubAllGlobals();
   });
 });

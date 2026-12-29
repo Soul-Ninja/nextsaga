@@ -16,7 +16,7 @@ export default async function NewsPage({ searchParams }: Props) {
   return (
     <WithSeed>
     <main className="wide">
-      <News news={await loadNews()} category={Array.isArray(category) ? category[0] : category} builtAt={new Date().toISOString()} />
+      <News news={await loadNews(true)} category={Array.isArray(category) ? category[0] : category} builtAt={new Date().toISOString()} />
     </main>
     </WithSeed>
   );

@@ -146,6 +146,9 @@ export const loadSeed = cache(async (): Promise<Seed> => {
 });
 
 const ann = lastGood(() => fetchAnn(), 'ann-news-v1', 3600); // one request an hour, however many people read the news
+// The copy for stored pages (home, My Universe), kept 6 hours: a page is rebuilt as often as its shortest-lived data, and each
+// rebuild stores about 1 MB on Vercel. Only the feed is wrapped: a cache inside another is skipped, which would repeat every lookup below.
+const slowAnn = lastGood(() => ann(), 'ann-6h-v1');
 const NEWS_DAYS = 10;
 
 // The anime a headline names, for its poster. Each name is looked up once a week, so an hour's new stories cost a few requests.
@@ -159,11 +162,11 @@ async function titleInHeadline(headline: string): Promise<Pick<LinkedTitle, 'id'
   return null;
 }
 
-/** Every current story, newest first: the newsfeed, changes in the release data and hand-added ones. The feed failing costs only its own. */
-export const loadNews = cache(async (): Promise<NewsItem[]> => {
+/** Every current story, newest first: the newsfeed, changes in the release data and hand-added ones. The feed failing costs only its own. `hourly` is for the News page, which Vercel does not store. */
+export const loadNews = cache(async (hourly = false): Promise<NewsItem[]> => {
   const seed = await loadSeed();
   if (seed.fictional) return mergeNews(releaseNews(seed)); // sample data, labelled as such on every page
-  const feed = await ann().catch(async (error) => { console.warn('News: feed skipped, retrying within the hour:', String(error)); await retryPageSoon(); return []; });
+  const feed = await (hourly ? ann : slowAnn)().catch(async (error) => { console.warn('News: feed skipped, retrying within the hour:', String(error)); await retryPageSoon(); return []; });
   const since = new Date(Date.now() - NEWS_DAYS * 86_400_000).toISOString();
   // The trending and all-time lists are loaded for the home page anyway; they add posters for shows with nothing scheduled.
   const famous = (await Promise.all([loadTrending(), loadAllTime()])).flat().map((t): Anime => ({ id: t.id, slug: t.id, titles: { en: t.title }, ...(t.posterPath && { posterPath: t.posterPath }) }));
