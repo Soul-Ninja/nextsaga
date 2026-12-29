@@ -252,6 +252,20 @@ test.describe('with a fixed timezone', () => {
     await expect(page.getByText('Only the season is announced, so it can arrive any time in Fall 2027.')).toBeVisible();
   });
 
+  test('the My Universe countdown fits narrow phones, with one-digit and three-digit days', async ({ page }) => {
+    await at(page, MONDAY);
+    for (const [slug, days] of [['glass-orchard-season-2', /^\d{3}$/], ['starfall-courier', /^\d$/]] as const) { // the sooner release takes over the clock
+      await page.goto(`/anime/${slug}`);
+      await page.getByRole('button', { name: /^Follow / }).first().click();
+      await page.goto('/my-universe');
+      await expect(page.locator('.mine-next .cd-digits').first()).toHaveText(days);
+      for (const width of [320, 360, 390, 430]) {
+        await page.setViewportSize({ width, height: 800 });
+        expect(await page.evaluate(() => document.documentElement.scrollWidth), `${slug} at ${width}px`).toBe(width);
+      }
+    }
+  });
+
   test('Apex counts down to an exact time, then makes no availability claim', async ({ page }) => {
     await at(page, new Date('2026-11-20T15:14:50Z'));
     await page.clock.pauseAt(new Date('2026-11-20T15:14:57Z')); // a slow page load must not run the clock out first

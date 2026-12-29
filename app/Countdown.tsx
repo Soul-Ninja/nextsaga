@@ -23,11 +23,11 @@ const pad = (n: number) => String(n).padStart(2, '0');
 const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
 /** One digit group. Keyed by its value, so only a group whose number changed replays the short settle-in. */
-function Part({ value, label }: { value: string; label: string }) {
+function Part({ value, label, short }: { value: string; label: string; short: string }) {
   return (
     <span className="cd-part">
       <span key={value} className="cd-digits">{value}</span>
-      <span className="cd-unit-label">{label}</span>
+      <span className="cd-unit-label"><span className="cd-unit-full">{label}</span><span className="cd-unit-short">{short}</span></span>
     </span>
   );
 }
@@ -143,10 +143,10 @@ export function FeaturedCountdown({ event, zone, local, now }: { event: ReleaseE
     <div className="cd">
       <div className="cd-clock" role="timer" aria-label={spoken ?? 'Countdown loading'}>
         <span className="cd-clock-digits" aria-hidden="true">
-          <Part value={parts[0]!} label="Days" /><Sep />
-          <Part value={parts[1]!} label="Hours" /><Sep />
-          <Part value={parts[2]!} label="Minutes" /><Sep />
-          <Part value={parts[3]!} label="Seconds" />
+          <Part value={parts[0]!} label="Days" short="Days" /><Sep />
+          <Part value={parts[1]!} label="Hours" short="Hrs" /><Sep />
+          <Part value={parts[2]!} label="Minutes" short="Min" /><Sep />
+          <Part value={parts[3]!} label="Seconds" short="Sec" />
         </span>
       </div>
       <p className="cd-line">{line}</p>
